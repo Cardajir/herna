@@ -1,6 +1,5 @@
 import { sfx, startMusic, stopMusic } from './audio'
 import { banner } from './fx'
-import { mountHub } from './hub3d'
 import { loadScores, onlineEnabled, submitScore } from './leaderboard'
 import { gameSkin, look, paintChrome, skinShop, skinUnlocked, THEME_SHOP, themeIndex, themeUnlocked, unlockGameSkin, unlockTheme } from './look'
 import { claimDaily, dailyState, markTutorial, qualitySetting, saveStars, seenTutorial, setQuality, type QSetting } from './meta'
@@ -28,7 +27,6 @@ let mode = store.get('mode', 'offline')
 let lbGame = store.get('lbGame', 'blocks')
 let nick = store.get('nick', '')
 let running: RunningGame | null = null
-let hub: { stop(): void } | null = null
 let current: GameDef | null = null
 let overlayAction: (() => void) | null = null
 
@@ -59,16 +57,19 @@ export function boot() {
   route(location.hash.slice(1))
 }
 
+function qLabel(v: string) {
+  return v === 'low' ? 'L' : v === 'med' ? 'M' : v === 'high' ? 'H' : 'A'
+}
+
 function render() {
   if (current) return
-  hub?.stop()
   const daily = dailyState()
   app.innerHTML = `
   <main class="home">
     <header class="topbar">
       <div class="coins" id="coins"><span>◆</span><b>${coins()}</b></div>
       <button class="icon-btn" id="shop" aria-label="Skins">◆</button>
-      <button class="icon-btn" id="quality" aria-label="Graphics quality">${qualitySetting()}</button>
+      <button class="icon-btn" id="quality" aria-label="Graphics quality">${qLabel(qualitySetting())}</button>
       <button class="icon-btn ${sfx.muted ? 'off' : ''}" id="mute" aria-label="Toggle sound">${sfx.muted ? '🔇' : '🔊'}</button>
     </header>
     <div class="logo"><h1>ARCADE</h1><p>The games from the ads. Without the ads.</p></div>
@@ -92,19 +93,16 @@ function render() {
     const order: QSetting[] = ['auto', 'low', 'med', 'high']
     const next = order[(order.indexOf(qualitySetting()) + 1) % order.length]
     setQuality(next)
-    document.getElementById('quality')!.textContent = next
+    document.getElementById('quality')!.textContent = qLabel(next)
   }
   document.getElementById('shop')!.onclick = () => openShop()
-  hub = mountHub(document.querySelector('.home')!)
-  startMusic('hub')
   if (!daily.claimed) {
     const box = document.createElement('div')
     box.className = 'daily'
-    box.innerHTML = `<b>Daily reward · day ${daily.next}</b><p>Come back each day. The streak climbs for a week.</p><button class="go" id="claim">Claim</button>`
-    document.querySelector('.home')!.append(box)
+    box.innerHTML = `<b>Daily reward · day ${daily.next}</b><button class="go" id="claim">Claim</button>`
+    document.getElementById('panel')!.before(box)
     document.getElementById('claim')!.onclick = () => {
       const reward = claimDaily()
-      addCoins(0)
       document.querySelector('#coins b')!.textContent = String(coins())
       box.remove()
       banner('+' + reward, '#ffd23f')
@@ -244,9 +242,6 @@ function refreshHomeLook() {
   paintChrome()
   const coin = document.querySelector('#coins b')
   if (coin) coin.textContent = String(store.get('coins', 0))
-  hub?.stop()
-  const home = document.querySelector('.home')
-  if (home) hub = mountHub(home as HTMLElement)
 }
 
 function openShop() {
@@ -316,8 +311,6 @@ function route(id: string) {
     render()
     return
   }
-  hub?.stop()
-  hub = null
   stopMusic()
   fade()
   current = g

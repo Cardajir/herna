@@ -132,17 +132,8 @@ const SCALES: Record<string, number[]> = {
   play: [330, 392, 494, 587, 494, 392],
 }
 
-export function startMusic(kind: 'hub' | 'crowd' | 'play' = 'play') {
+export function startMusic(_kind: 'hub' | 'crowd' | 'play' = 'play') {
   stopMusic()
-  if (sfx.muted) return
-  const scale = SCALES[kind]
-  musicTimer = window.setInterval(() => {
-    if (sfx.muted) return
-    sfx.unlock()
-    const f = scale[musicStep % scale.length]
-    musicStep++
-    sfx.note(f, 0.22, 0.028)
-  }, 420)
 }
 
 export function stopMusic() {

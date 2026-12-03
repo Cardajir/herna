@@ -25,7 +25,7 @@ export const snakeGame: GameDef = {
     const renderer = makeRenderer(canvas)
     const theme = look('snake')
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(theme.snake.sky)
+    scene.background = new THREE.Color(theme.snake.wood)
     glossyEnv(renderer, scene, bin)
     scene.add(new THREE.HemisphereLight(0xe8ffc8, 0x3a6a28, 0.85))
     const sun = new THREE.DirectionalLight(0xfff6dd, 1.3)
@@ -138,11 +138,24 @@ export const snakeGame: GameDef = {
     })
     placeFood()
     sync()
+    const pad = document.createElement('div')
+    pad.className = 'pad'
+    pad.innerHTML = '<span></span><button data-d="U">▲</button><span></span><button data-d="L">◀</button><button data-d="D">▼</button><button data-d="R">▶</button>'
+    stage.append(pad)
+    pad.addEventListener('pointerdown', (e) => {
+      const d = (e.target as HTMLElement).closest('button')?.getAttribute('data-d')
+      if (d) turn(d)
+    })
     const fit = () => {
       resize(renderer, camera, stage)
-      const dist = N * 0.72
-      camera.position.set(0, dist * 0.9, dist * 0.75)
-      camera.lookAt(0, 0, 0)
+      camera.fov = 40
+      const half = N / 2 + 0.8
+      const tan = Math.tan((camera.fov * Math.PI) / 360)
+      const aspect = Math.max(0.4, camera.aspect)
+      const dist = half / (tan * Math.min(aspect, 0.9))
+      camera.position.set(0, dist * 0.9, dist * 0.42)
+      camera.lookAt(0, 1.4, 0)
+      camera.updateProjectionMatrix()
       present.resize(stage.clientWidth, stage.clientHeight)
     }
     const ro = new ResizeObserver(fit)

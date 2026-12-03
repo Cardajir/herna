@@ -106,6 +106,7 @@ export const waterGame: GameDef = {
         const up = sel === i
         m.group.position.y += up ? 0.28 : 0
       })
+      fit()
     }
 
     function paint() {
@@ -274,10 +275,14 @@ export const waterGame: GameDef = {
 
     function fit() {
       resize(renderer, camera, stage)
-      const aspect = camera.aspect
-      camera.fov = aspect < 0.7 ? 48 : 40
-      camera.position.set(0, 0.4, aspect < 0.7 ? 12.5 : 10)
-      camera.lookAt(0, 0.2, 0)
+      const n = Math.max(1, tubes.length)
+      const cols = n <= 6 ? n : Math.ceil(n / 2)
+      const span = cols * 1.22 + 1
+      camera.fov = 40
+      const aspect = Math.max(0.35, camera.aspect)
+      const dist = (span / 2) / Math.tan((camera.fov * Math.PI) / 360) / aspect
+      camera.position.set(0, 0.1, dist)
+      camera.lookAt(0, 0.05, 0)
       camera.updateProjectionMatrix()
     }
     const ro = new ResizeObserver(fit)
