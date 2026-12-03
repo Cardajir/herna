@@ -1,11 +1,30 @@
-# Arcade – free games, zero ads
+# Arcade
 
-The mobile games you keep seeing in ads, without a single ad.
-Block Puzzle, Water Sort, Car Out, Mahjong, Crowd Run, 2048, Snake, Birdie and Memory.
-Each one has its own theme (Crowd Run is a castle siege), with sound, haptics and a mute button.
+The mobile games from the ads, without the ads. Block Puzzle, Water Sort, Car Out and Crowd Run are real-time 3D (Three.js). Mahjong, 2048, Snake, Birdie and Memory sit in the same shell.
 
 **Play:** https://cardajir.github.io/herna/
 
-- Works offline: on iPhone open it in Safari → Share → Add to Home Screen.
-- Online mode adds world leaderboards (powered by Supabase, see `supabase.sql`).
-- One HTML file, no build step, no tracking.
+- Offline PWA. On iPhone: Safari → Share → Add to Home Screen.
+- No ads, no tracking. Optional world leaderboards via Supabase (`supabase.sql`, keys in `src/leaderboard.ts`).
+- Coins and levels stay on the device.
+
+## Develop
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173/herna/`.
+
+```bash
+npm run build      # GitHub Pages, base /herna/
+npm run build:native   # relative base for a store wrapper
+npm run preview
+```
+
+## App stores later
+
+`capacitor.config.json` points `webDir` at `dist`. Build with `npm run build:native`, then add Capacitor (`npx cap add ios` / `android`) when you are ready to ship. The web build stays the source of truth.
+
+GitHub Pages is published by `.github/workflows/pages.yml` on every push to `main`.
