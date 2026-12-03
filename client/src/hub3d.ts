@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { Bin, glossyEnv, makeRenderer, plastic } from './three/kit'
+import { look } from './look'
 import { createPeople } from './three/people'
 
 export function mountHub(host: HTMLElement) {
@@ -20,12 +21,13 @@ export function mountHub(host: HTMLElement) {
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 40)
   camera.position.set(0, 2.4, 7.5)
   camera.lookAt(0, 0.6, 0)
-  const people = createPeople(scene)
-  const gem = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(0.7, 0.7, 0.7, 2, 0.12)), plastic(bin, '#5b8cff', 0.25))
+  const theme = look('crowd')
+  const people = createPeople(scene, theme.crowd)
+  const gem = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(0.7, 0.7, 0.7, 2, 0.12)), plastic(bin, theme.pieces[1], 0.25))
   gem.position.set(-2.2, 0.5, 0)
   const tube = new THREE.Mesh(bin.geo(new THREE.CylinderGeometry(0.22, 0.26, 1.3, 12, 1, true)), bin.mat(new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 0.05 })))
   tube.position.set(2.2, 0.8, 0)
-  const liquid = new THREE.Mesh(bin.geo(new THREE.CylinderGeometry(0.16, 0.18, 0.7, 12)), plastic(bin, '#3ecf8e', 0.2))
+  const liquid = new THREE.Mesh(bin.geo(new THREE.CylinderGeometry(0.16, 0.18, 0.7, 12)), plastic(bin, theme.pieces[3], 0.2))
   liquid.position.set(2.2, 0.5, 0)
   scene.add(gem, tube, liquid)
   const fit = () => {

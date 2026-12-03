@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import type { KnightColors } from '../look'
 import { crowdCap } from '../meta'
 
 export interface Unit {
@@ -59,11 +60,11 @@ const RUN: Pose[] = Array.from({ length: 8 }, (_, i) => {
   return { leg: s * 0.95, arm: -s * 0.75, bob: Math.abs(Math.cos((i / 8) * Math.PI * 2)) * 0.07, lean: 0.18 }
 })
 
-function character(team: 'ally' | 'foe', pose: Pose, mode: 'run' | 'fight' | 'cheer') {
-  const tunic = team === 'ally' ? '#3d6bff' : '#e11d48'
-  const metal = team === 'ally' ? '#e8eef8' : '#c5ced8'
-  const cloth = team === 'ally' ? '#1e3a8a' : '#7f1d1d'
-  const plume = team === 'ally' ? '#ffd56a' : '#fb923c'
+function character(team: 'ally' | 'foe', pose: Pose, mode: 'run' | 'fight' | 'cheer', colors: KnightColors) {
+  const tunic = team === 'ally' ? colors.ally : colors.foe
+  const metal = colors.metal
+  const cloth = team === 'ally' ? colors.clothAlly : colors.clothFoe
+  const plume = colors.plume
   const arm = mode === 'cheer' ? -2.2 : mode === 'fight' ? 1.15 : pose.arm
   const leg = mode === 'fight' ? 0.7 : pose.leg
   const lean = mode === 'fight' ? 0.55 : mode === 'cheer' ? -0.15 : pose.lean
@@ -88,19 +89,19 @@ function character(team: 'ally' | 'foe', pose: Pose, mode: 'run' | 'fight' | 'ch
   return merged
 }
 
-function impostor(team: 'ally' | 'foe') {
-  const tunic = team === 'ally' ? '#3d6bff' : '#e11d48'
+function impostor(team: 'ally' | 'foe', colors: KnightColors) {
+  const tunic = team === 'ally' ? colors.ally : colors.foe
   const parts = [
     put(torsoGeo, tunic, 0, 0.9, 0),
     put(headGeo, '#f0c7a4', 0, 1.3, 0),
-    put(helmGeo, '#e8eef8', 0, 1.38, 0),
+    put(helmGeo, colors.metal, 0, 1.38, 0),
   ]
   const merged = mergeGeometries(parts, false)!
   parts.forEach((p) => p.dispose())
   return merged
 }
 
-export function createPeople(scene: THREE.Scene) {
+export function createPeople(scene: THREE.Scene, colors: KnightColors) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08 })
   const max = 180
   const teams: ('ally' | 'foe')[] = ['ally', 'foe']
@@ -110,7 +111,7 @@ export function createPeople(scene: THREE.Scene) {
 
   for (const team of teams) {
     RUN.forEach((pose, frame) => {
-      const mesh = new THREE.InstancedMesh(character(team, pose, 'run'), mat, max)
+      const mesh = new THREE.InstancedMesh(character(team, pose, 'run', colors), mat, max)
       mesh.count = 0
       mesh.frustumCulled = false
       mesh.castShadow = false
@@ -118,13 +119,13 @@ export function createPeople(scene: THREE.Scene) {
       buckets.set(key(team, 'run', frame), mesh)
     })
     for (const mode of ['fight', 'cheer'] as const) {
-      const mesh = new THREE.InstancedMesh(character(team, RUN[0], mode), mat, max)
+      const mesh = new THREE.InstancedMesh(character(team, RUN[0], mode, colors), mat, max)
       mesh.count = 0
       mesh.frustumCulled = false
       scene.add(mesh)
       buckets.set(key(team, mode, 0), mesh)
     }
-    const imp = new THREE.InstancedMesh(impostor(team), mat, max)
+    const imp = new THREE.InstancedMesh(impostor(team, colors), mat, max)
     imp.count = 0
     imp.frustumCulled = false
     scene.add(imp)

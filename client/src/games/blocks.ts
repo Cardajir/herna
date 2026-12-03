@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { sfx } from '../audio'
 import { banner } from '../fx'
+import { look } from '../look'
 import { Bin, glossyEnv, makeRenderer, plastic, resize } from '../three/kit'
 import type { GameDef } from './types'
 
@@ -17,7 +18,6 @@ const SH: number[][][] = [
   [[0, 1], [1, 0], [1, 1], [1, 2]], [[0, 1], [0, 2], [1, 0], [1, 1]], [[0, 0], [0, 1], [1, 1], [1, 2]],
   [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]], [[0, 2], [1, 2], [2, 2], [2, 1], [2, 0]],
 ]
-const COLORS = ['#ff3b5c', '#2f7bff', '#ffc21a', '#1fd08f', '#ff7a1a', '#a259ff', '#ff5fc8', '#19c6e6']
 const GAP = 1.05
 
 type Piece = { cells: number[][]; color: string; group: THREE.Group }
@@ -41,8 +41,10 @@ export const blocksGame: GameDef = {
     stage.append(canvas)
     const bin = new Bin()
     const renderer = makeRenderer(canvas)
+    const theme = look('blocks')
+    const COLORS = theme.pieces
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x1a2378)
+    scene.background = new THREE.Color(theme.blocks.sky)
     glossyEnv(renderer, scene, bin)
     scene.add(new THREE.HemisphereLight(0xd0dcff, 0x1a1440, 0.7))
     const key = new THREE.DirectionalLight(0xffffff, 1.7)
@@ -53,12 +55,12 @@ export const blocksGame: GameDef = {
 
     const board = new THREE.Mesh(
       bin.geo(new RoundedBoxGeometry(9.3, 9.3, 0.45, 4, 0.18)),
-      plastic(bin, '#12183f', 0.55, 0.08),
+      plastic(bin, theme.blocks.board, 0.55, 0.08),
     )
     board.position.set(0, 1.1, -0.35)
     scene.add(board)
     const socketGeo = bin.geo(new RoundedBoxGeometry(0.9, 0.9, 0.16, 2, 0.1))
-    const socketMat = plastic(bin, '#0b102c', 0.85)
+    const socketMat = plastic(bin, theme.blocks.socket, 0.85)
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
       const s = new THREE.Mesh(socketGeo, socketMat)
       const p = cellPos(r, c)
@@ -67,7 +69,7 @@ export const blocksGame: GameDef = {
     }
     const rim = new THREE.Mesh(
       bin.geo(new RoundedBoxGeometry(9.7, 9.7, 0.3, 4, 0.12)),
-      plastic(bin, '#8eabff', 0.3, 0.2),
+      plastic(bin, theme.blocks.rim, 0.3, 0.2),
     )
     rim.position.set(0, 1.1, -0.55)
     scene.add(rim)

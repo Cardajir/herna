@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { sfx, startMusic, stopMusic } from '../audio'
 import { banner } from '../fx'
+import { look } from '../look'
 import { Bin, glossyEnv, labelTexture, makeRenderer, plastic, resize } from '../three/kit'
 import { createPresenter } from '../three/grade'
 import type { GameDef } from './types'
@@ -25,8 +26,9 @@ export const memoryGame: GameDef = {
     stage.append(canvas)
     const bin = new Bin()
     const renderer = makeRenderer(canvas)
+    const theme = look('memory')
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x4a1860)
+    scene.background = new THREE.Color(theme.memory.sky)
     glossyEnv(renderer, scene, bin)
     scene.add(new THREE.HemisphereLight(0xf0c8ff, 0x2a1038, 0.8))
     const key = new THREE.DirectionalLight(0xfff0ff, 1.3)
@@ -36,7 +38,7 @@ export const memoryGame: GameDef = {
     camera.position.set(0, 7.2, 7.4)
     camera.lookAt(0, 0, 0)
     const present = createPresenter(renderer, scene, camera)
-    const table = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(8.2, 0.3, 8.2, 3, 0.1)), plastic(bin, '#3a1248', 0.55))
+    const table = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(8.2, 0.3, 8.2, 3, 0.1)), plastic(bin, theme.memory.table, 0.55))
     table.position.y = -0.2
     scene.add(table)
     const deck = [...ICONS, ...ICONS]
@@ -45,12 +47,12 @@ export const memoryGame: GameDef = {
       ;[deck[i], deck[j]] = [deck[j], deck[i]]
     }
     const faceGeo = bin.geo(new THREE.PlaneGeometry(1.25, 1.6))
-    const backTex = bin.map(labelTexture('✦', '#4c1d95', '#ffd56a', 256, 320))
+    const backTex = bin.map(labelTexture('✦', theme.memory.back, theme.memory.star, 256, 320))
     const backMat = plastic(bin, '#ffffff', 0.35)
     backMat.map = backTex
     type Card = { mesh: THREE.Object3D; icon: string; open: boolean; matched: boolean }
     const cards: Card[] = deck.map((icon, i) => {
-      const tex = bin.map(labelTexture(icon, '#fff4d8', '#1a1440', 256, 320))
+      const tex = bin.map(labelTexture(icon, '#fff4d8', theme.memory.ink, 256, 320))
       const frontMat = plastic(bin, '#ffffff', 0.3)
       frontMat.map = tex
       const group = new THREE.Group()
@@ -60,7 +62,7 @@ export const memoryGame: GameDef = {
       const front = new THREE.Mesh(faceGeo, frontMat)
       front.rotation.x = Math.PI / 2
       front.position.y = -0.08
-      const edge = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(1.3, 0.08, 1.66, 2, 0.04)), plastic(bin, '#ffd56a', 0.3))
+      const edge = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(1.3, 0.08, 1.66, 2, 0.04)), plastic(bin, theme.memory.edge, 0.3))
       group.add(edge, back, front)
       const col = i % 4
       const row = (i / 4) | 0

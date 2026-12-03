@@ -2,7 +2,8 @@ import { sfx, startMusic, stopMusic } from './audio'
 import { banner } from './fx'
 import { mountHub } from './hub3d'
 import { loadScores, onlineEnabled, submitScore } from './leaderboard'
-import { claimDaily, dailyState, markTutorial, qualitySetting, saveStars, seenTutorial, setQuality, SKIN_COST, type QSetting } from './meta'
+import { gameSkin, look, paintChrome, skinShop, skinUnlocked, THEME_SHOP, themeIndex, themeUnlocked, unlockGameSkin, unlockTheme } from './look'
+import { claimDaily, dailyState, markTutorial, qualitySetting, saveStars, seenTutorial, setQuality, type QSetting } from './meta'
 import { playerId, store } from './storage'
 import { GAMES, type GameDef, type RunningGame } from './games'
 
@@ -44,6 +45,7 @@ function fade() {
 
 export function boot() {
   playerId()
+  paintChrome()
   render()
   window.addEventListener('hashchange', () => route(location.hash.slice(1)))
   window.addEventListener('pointerdown', () => sfx.unlock(), { passive: true })
@@ -65,6 +67,7 @@ function render() {
   <main class="home">
     <header class="topbar">
       <div class="coins" id="coins"><span>◆</span><b>${coins()}</b></div>
+      <button class="icon-btn" id="shop" aria-label="Skins">◆</button>
       <button class="icon-btn" id="quality" aria-label="Graphics quality">${qualitySetting()}</button>
       <button class="icon-btn ${sfx.muted ? 'off' : ''}" id="mute" aria-label="Toggle sound">${sfx.muted ? '🔇' : '🔊'}</button>
     </header>
@@ -91,6 +94,7 @@ function render() {
     setQuality(next)
     document.getElementById('quality')!.textContent = next
   }
+  document.getElementById('shop')!.onclick = () => openShop()
   hub = mountHub(document.querySelector('.home')!)
   startMusic('hub')
   if (!daily.claimed) {
@@ -122,20 +126,7 @@ function renderPanel() {
   const panel = document.getElementById('panel')
   if (!panel) return
   if (mode === 'offline') {
-    panel.innerHTML = `<section class="panel"><h3>Airplane mode</h3><p>Install the app once and every game works without internet. Coins and levels stay on this device.</p><button class="gold" id="theme">Next theme · ${SKIN_COST}</button></section>`
-    document.getElementById('theme')!.onclick = () => {
-      const cur = store.get('theme', 0)
-      const next = (cur + 1) % 3
-      if (next !== 0 && !store.get('theme:' + next, false)) {
-        if (store.get('coins', 0) < SKIN_COST) { banner('Need ' + SKIN_COST + ' coins', '#ffd23f'); return }
-        store.set('coins', store.get('coins', 0) - SKIN_COST)
-        store.set('theme:' + next, true)
-      }
-      store.set('theme', next)
-      for (const g of GAMES) store.set('skin:' + g.id, next)
-      document.querySelector('#coins b')!.textContent = String(store.get('coins', 0))
-      banner(next === 0 ? 'Classic theme' : 'Theme ' + next, '#ffd23f')
-    }
+    panel.innerHTML = `<section class="panel"><h3>Airplane mode</h3><p>Install the app once and every game works without internet. Coins and levels stay on this device. The diamond opens skins.</p></section>`
     return
   }
   panel.innerHTML = onlineEnabled()
@@ -221,12 +212,99 @@ function openLevels(id: string) {
   })
 }
 
+function swatches(colors: string[]) {
+  return `<span class="swatches">${colors.map((c) => `<i style="background:${c}"></i>`).join('')}</span>`
+}
+
+function celebrate(card: HTMLElement, fresh: boolean) {
+  card.classList.remove('just')
+  void card.offsetWidth
+  card.classList.add('just')
+  if (!fresh) {
+    banner('Equipped', look('hub').gold)
+    return
+  }
+  sfx.play('win')
+  sfx.buzz([12, 30, 16, 40])
+  banner('Unlocked!', look('hub').gold)
+  const r = card.getBoundingClientRect()
+  for (let i = 0; i < 8; i++) {
+    const bit = document.createElement('span')
+    bit.className = 'burst-coin'
+    bit.textContent = '◆'
+    bit.style.left = r.left + r.width / 2 + (i - 4) * 14 + 'px'
+    bit.style.top = r.top + 8 + 'px'
+    bit.style.color = look('hub').gold
+    document.body.append(bit)
+    setTimeout(() => bit.remove(), 800)
+  }
+}
+
+function refreshHomeLook() {
+  paintChrome()
+  const coin = document.querySelector('#coins b')
+  if (coin) coin.textContent = String(store.get('coins', 0))
+  hub?.stop()
+  const home = document.querySelector('.home')
+  if (home) hub = mountHub(home as HTMLElement)
+}
+
+function openShop() {
+  const old = document.getElementById('skin-shop')
+  if (old) old.remove()
+  const sheet = document.createElement('div')
+  sheet.id = 'skin-shop'
+  sheet.className = 'overlay shop-layer on'
+  const themes = THEME_SHOP.map((item, i) => {
+    const owned = themeUnlocked(i)
+    const on = themeIndex() === i
+    const tag = on ? 'Equipped' : owned ? 'Equip' : item.cost + ' coins'
+    return `<button class="skin-card ${on ? 'on' : ''}" data-kind="theme" data-i="${i}">
+      <span><b>${esc(item.name)}</b><small>${esc(item.blurb)}</small>${swatches(item.swatches)}</span>
+      <em>${tag}</em>
+    </button>`
+  }).join('')
+  const games = GAMES.map((g) => {
+    const cards = skinShop(g.id).map((item, i) => {
+      const owned = skinUnlocked(g.id, i)
+      const on = gameSkin(g.id) === i
+      const tag = on ? 'On' : owned ? 'Equip' : item.cost + ''
+      return `<button class="skin-card ${on ? 'on' : ''}" data-kind="skin" data-game="${g.id}" data-i="${i}">
+        <span><b>${esc(item.name)}</b><small>${esc(item.blurb)}</small>${swatches(item.swatches)}</span>
+        <em>${tag}</em>
+      </button>`
+    }).join('')
+    return `<h3>${esc(g.name)}</h3><div class="skin-grid">${cards}</div>`
+  }).join('')
+  sheet.innerHTML = `<div class="sheet shop-sheet"><h3>Skins</h3><p>Themes recolor every game. Skins under a game change its pieces.</p><h3>Themes</h3><div class="skin-grid">${themes}</div>${games}<button class="go alt" id="closeShop">Back</button></div>`
+  document.body.append(sheet)
+  sheet.querySelector('#closeShop')!.addEventListener('click', () => sheet.remove())
+  sheet.addEventListener('click', (e) => {
+    const card = (e.target as HTMLElement).closest('.skin-card') as HTMLButtonElement | null
+    if (!card) return
+    const index = Number(card.dataset.i)
+    const result = card.dataset.kind === 'theme' ? unlockTheme(index) : unlockGameSkin(card.dataset.game || '', index)
+    if (result === 'poor') {
+      const cost = card.dataset.kind === 'theme' ? THEME_SHOP[index].cost : skinShop(card.dataset.game || '')[index].cost
+      banner('Need ' + cost, '#ff8a9a')
+      sfx.play('bad')
+      return
+    }
+    celebrate(card, result === 'unlocked')
+    refreshHomeLook()
+    openShop()
+    const again = document.querySelector(`#skin-shop .skin-card[data-kind="${card.dataset.kind}"][data-i="${index}"]${card.dataset.game ? `[data-game="${card.dataset.game}"]` : ''}`) as HTMLElement | null
+    again?.classList.add('just')
+  })
+}
+
 function go(id: string) {
   try { history.replaceState(null, '', id ? '#' + id : location.pathname) } catch { /* ignore */ }
   route(id)
 }
 
 function route(id: string) {
+  document.getElementById('skin-shop')?.remove()
   const g = GAMES.find((x) => x.id === id) || null
   if (g === current && g) return
   if (!g) {
@@ -245,7 +323,7 @@ function route(id: string) {
   current = g
   const b = bestOf(g)
   app.innerHTML = `
-  <section class="play" style="--accent:${g.accent}">
+  <section class="play" style="--accent:${look(g.id).accent}">
     <header class="hud">
       <button class="icon-btn" id="back" aria-label="Back">←</button>
       <h2>${esc(g.name)}</h2>
