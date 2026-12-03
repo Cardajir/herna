@@ -20,6 +20,7 @@ export const carsGame: GameDef = {
   accent: '#2a3144',
   leftLabel: 'Level',
   rightLabel: 'Max',
+  tutorial: 'Tap a car to drive it straight off the lot. If something is in the way, it bumps back.',
   mount(stage, api) {
     let lvl = store.get('lvl:parking', 1)
     const canvas = document.createElement('canvas')

@@ -1,112 +1,108 @@
-import { sfx } from '../audio'
+import * as THREE from 'three'
+import { sfx, startMusic, stopMusic } from '../audio'
 import { banner } from '../fx'
+import { Bin, glossyEnv, makeRenderer, plastic, resize } from '../three/kit'
+import { createPresenter } from '../three/grade'
 import type { GameDef } from './types'
+
+const N = 14
 
 export const snakeGame: GameDef = {
   id: 'snake',
   name: 'Snake',
   theme: 'Orchard',
-  tag: 'Arcade',
+  tag: '3D',
   accent: '#2f8a3c',
   leftLabel: 'Score',
   rightLabel: 'Best',
+  tutorial: 'Swipe or use the arrows. Eat apples to grow. Every 5th apple is gold and worth 3.',
   mount(stage, api) {
-    const wrap = document.createElement('div')
-    wrap.className = 'snake-wrap'
     const canvas = document.createElement('canvas')
-    const pad = document.createElement('div')
-    pad.className = 'pad'
-    pad.innerHTML = ['U', 'L', 'D', 'R'].map((d) => `<button data-d="${d}" style="grid-area:${d === 'U' ? '1/2' : d === 'L' ? '2/1' : d === 'D' ? '2/2' : '2/3'}">${d === 'U' ? '▲' : d === 'D' ? '▼' : d === 'L' ? '◀' : '▶'}</button>`).join('')
-    const hint = document.createElement('div')
-    hint.className = 'hint'
-    hint.textContent = 'Swipe or tap the arrows'
-    wrap.append(canvas, hint)
-    stage.append(wrap, pad)
-    const ctx = canvas.getContext('2d')!
-    const N = 15
-    let S = 300
-    let snake = [{ x: 5, y: 7 }, { x: 4, y: 7 }, { x: 3, y: 7 }]
+    canvas.className = 'glview'
+    stage.append(canvas)
+    const bin = new Bin()
+    const renderer = makeRenderer(canvas)
+    const scene = new THREE.Scene()
+    scene.background = new THREE.Color(0x8fd06a)
+    glossyEnv(renderer, scene, bin)
+    scene.add(new THREE.HemisphereLight(0xe8ffc8, 0x3a6a28, 0.85))
+    const sun = new THREE.DirectionalLight(0xfff6dd, 1.3)
+    sun.position.set(6, 12, 6)
+    scene.add(sun)
+    const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 80)
+    const present = createPresenter(renderer, scene, camera)
+    const board = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(N + 0.4, 0.3, N + 0.4)), plastic(bin, '#6b4120', 0.7))
+    board.position.y = -0.2
+    scene.add(board)
+    const check = document.createElement('canvas')
+    check.width = check.height = 64
+    const cg = check.getContext('2d')!
+    cg.fillStyle = '#8ed45a'
+    cg.fillRect(0, 0, 64, 64)
+    cg.fillStyle = '#6fbe45'
+    cg.fillRect(0, 0, 32, 32)
+    cg.fillRect(32, 32, 32, 32)
+    const checkTex = bin.map(new THREE.CanvasTexture(check))
+    checkTex.colorSpace = THREE.SRGBColorSpace
+    checkTex.wrapS = checkTex.wrapT = THREE.RepeatWrapping
+    checkTex.repeat.set(N / 2, N / 2)
+    const grass = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(N, 0.08, N)), bin.mat(new THREE.MeshStandardMaterial({ map: checkTex, roughness: 0.9 })))
+    scene.add(grass)
+    const segGeo = bin.geo(new THREE.SphereGeometry(0.38, 12, 10))
+    const bodyMat = plastic(bin, '#ff8a1a', 0.35)
+    const headMat = plastic(bin, '#ffb04a', 0.3)
+    const appleMat = plastic(bin, '#e0232d', 0.28)
+    appleMat.emissive = new THREE.Color('#ff4050')
+    appleMat.emissiveIntensity = 0.15
+    const goldMat = plastic(bin, '#f0b000', 0.25)
+    goldMat.emissive = new THREE.Color('#ffd23f')
+    goldMat.emissiveIntensity = 0.3
+    const meshes: THREE.Mesh[] = []
+    let snake = [{ x: 4, y: 7 }, { x: 3, y: 7 }, { x: 2, y: 7 }]
     let dir = { x: 1, y: 0 }
     const q: { x: number; y: number }[] = []
-    let food = { x: 10, y: 7 }
+    let food = { x: 9, y: 7 }
     let gold = false
     let eaten = 0
     let score = 0
     let grow = 0
-    let started = false
     let dead = false
     let acc = 0
-    let last = 0
-    let spd = 150
-    let t = 0
+    let spd = 0.16
+    const apple = new THREE.Mesh(bin.geo(new THREE.SphereGeometry(0.32, 12, 10)), appleMat)
+    scene.add(apple)
     api.score(0)
-
-    function newFood() {
-      do {
-        food = { x: (Math.random() * N) | 0, y: (Math.random() * N) | 0 }
-      } while (snake.some((s) => s.x === food.x && s.y === food.y))
+    startMusic('play')
+    function cell(x: number, y: number) {
+      return new THREE.Vector3(x - (N - 1) / 2, 0.4, y - (N - 1) / 2)
+    }
+    function placeFood() {
+      do { food = { x: (Math.random() * N) | 0, y: (Math.random() * N) | 0 } } while (snake.some((s) => s.x === food.x && s.y === food.y))
       gold = (eaten + 1) % 5 === 0
+      apple.material = gold ? goldMat : appleMat
+      apple.position.copy(cell(food.x, food.y))
     }
-    function size() {
-      const dpr = Math.min(devicePixelRatio || 1, 2)
-      S = Math.floor(Math.min(wrap.clientWidth - 8, wrap.clientHeight - 8, 520))
-      canvas.style.width = canvas.style.height = S + 'px'
-      canvas.width = canvas.height = S * dpr
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    }
-    function draw() {
-      const c = S / N
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-        ctx.fillStyle = (x + y) % 2 ? '#b6e86f' : '#8fce55'
-        ctx.fillRect(x * c, y * c, c, c)
-        if ((x * 4 + y * 7) % 17 === 0) {
-          ctx.fillStyle = '#ff7ab8'
-          ctx.beginPath()
-          ctx.arc(x * c + c * 0.5, y * c + c * 0.4, c * 0.14, 0, 7)
-          ctx.fill()
-        }
+    function sync() {
+      while (meshes.length < snake.length) {
+        const m = new THREE.Mesh(segGeo, meshes.length === 0 ? headMat : bodyMat)
+        scene.add(m)
+        meshes.push(m)
       }
-      const fx = (food.x + 0.5) * c
-      const fy = (food.y + 0.5) * c
-      const g = ctx.createRadialGradient(fx - 4, fy - 4, 2, fx, fy, c * 0.4)
-      g.addColorStop(0, gold ? '#fff4b0' : '#ff8a8a')
-      g.addColorStop(1, gold ? '#f0a000' : '#d01228')
-      ctx.fillStyle = g
-      ctx.beginPath()
-      ctx.arc(fx, fy, c * 0.34, 0, 7)
-      ctx.fill()
-      ctx.fillStyle = '#2f8a3c'
-      ctx.beginPath()
-      ctx.ellipse(fx + c * 0.12, fy - c * 0.28, c * 0.12, c * 0.06, -0.6, 0, 7)
-      ctx.fill()
-      snake.forEach((s, i) => {
-        const x = (s.x + 0.5) * c
-        const y = (s.y + 0.5) * c
-        const head = i === 0
-        ctx.fillStyle = head ? '#ff9a2a' : '#ff7a12'
-        ctx.beginPath()
-        ctx.arc(x, y, c * (head ? 0.46 : 0.4), 0, 7)
-        ctx.fill()
-        ctx.fillStyle = 'rgba(255,255,255,.35)'
-        ctx.beginPath()
-        ctx.arc(x - c * 0.1, y - c * 0.12, c * 0.12, 0, 7)
-        ctx.fill()
-        if (head) {
-          ctx.fillStyle = '#1a1440'
-          ctx.beginPath()
-          ctx.arc(x + dir.x * c * 0.12 - dir.y * c * 0.16, y + dir.y * c * 0.12 + dir.x * c * 0.16, c * 0.07, 0, 7)
-          ctx.arc(x + dir.x * c * 0.12 + dir.y * c * 0.16, y + dir.y * c * 0.12 - dir.x * c * 0.16, c * 0.07, 0, 7)
-          ctx.fill()
+      meshes.forEach((m, i) => {
+        m.visible = i < snake.length
+        if (i < snake.length) {
+          const target = cell(snake[i].x, snake[i].y)
+          m.position.lerp(target, 0.45)
+          m.material = i === 0 ? headMat : bodyMat
         }
       })
     }
-    function tick() {
+    function step() {
       if (q.length) dir = q.shift()!
       const h = { x: snake[0].x + dir.x, y: snake[0].y + dir.y }
       if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N || snake.slice(0, -1).some((s) => s.x === h.x && s.y === h.y)) {
         dead = true
-        sfx.play('lose')
-        setTimeout(() => api.over(score, 'The snake crashed.'), 400)
+        setTimeout(() => api.over(score, 'The snake crashed.'), 350)
         return
       }
       snake.unshift(h)
@@ -118,49 +114,47 @@ export const snakeGame: GameDef = {
         api.score(score)
         sfx.play(bonus > 1 ? 'combo' : 'eat')
         if (bonus > 1) banner('GOLD!')
-        newFood()
-        spd = Math.max(70, 150 - score * 2)
+        placeFood()
+        spd = Math.max(0.07, 0.16 - score * 0.004)
       } else if (grow > 0) grow--
       else snake.pop()
     }
-    const V: Record<string, { x: number; y: number }> = { U: { x: 0, y: -1 }, D: { x: 0, y: 1 }, L: { x: -1, y: 0 }, R: { x: 1, y: 0 } }
     function turn(d: string) {
-      if (dead) return
+      const V: Record<string, { x: number; y: number }> = { U: { x: 0, y: -1 }, D: { x: 0, y: 1 }, L: { x: -1, y: 0 }, R: { x: 1, y: 0 } }
       const v = V[d]
-      if (!v) return
+      if (!v || dead) return
       const l = q.length ? q[q.length - 1] : dir
-      if ((v.x === -l.x && v.y === -l.y) || (v.x === l.x && v.y === l.y) || q.length > 2) return
+      if (v.x === -l.x && v.y === -l.y) return
       q.push(v)
-      if (!started) { started = true; hint.remove() }
     }
-    pad.addEventListener('pointerdown', (e) => {
-      const b = (e.target as HTMLElement).closest('button')
-      if (b) turn(b.dataset.d || '')
-    })
-    let sx = 0
-    let sy = 0
-    canvas.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY })
+    let px = 0, py = 0
+    canvas.addEventListener('pointerdown', (e) => { px = e.clientX; py = e.clientY })
     canvas.addEventListener('pointerup', (e) => {
-      const dx = e.clientX - sx
-      const dy = e.clientY - sy
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return
+      const dx = e.clientX - px, dy = e.clientY - py
+      if (Math.hypot(dx, dy) < 16) return
       turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : dy > 0 ? 'D' : 'U')
     })
-    newFood()
-    const ro = new ResizeObserver(size)
-    ro.observe(wrap)
-    size()
+    placeFood()
+    sync()
+    const fit = () => {
+      resize(renderer, camera, stage)
+      const dist = N * 0.72
+      camera.position.set(0, dist * 0.9, dist * 0.75)
+      camera.lookAt(0, 0, 0)
+      present.resize(stage.clientWidth, stage.clientHeight)
+    }
+    const ro = new ResizeObserver(fit)
+    ro.observe(stage)
+    fit()
     let raf = 0
-    const loop = (ts: number) => {
-      const dt = Math.min(50, ts - last || 0)
-      last = ts
-      t += dt
-      if (started && !dead) {
-        acc += dt
-        while (acc >= spd && !dead) { acc -= spd; tick() }
-      }
-      draw()
-      void t
+    let last = performance.now()
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000 || 0)
+      last = now
+      if (!dead) { acc += dt; while (acc >= spd && !dead) { acc -= spd; step() } }
+      sync()
+      apple.rotation.y += dt
+      present.render(dt)
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
@@ -169,7 +163,7 @@ export const snakeGame: GameDef = {
         const map: Record<string, string> = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', w: 'U', s: 'D', a: 'L', d: 'R' }
         if (map[k]) turn(map[k])
       },
-      stop() { cancelAnimationFrame(raf); ro.disconnect() },
+      stop() { cancelAnimationFrame(raf); ro.disconnect(); stopMusic(); present.dispose(); bin.dispose(); renderer.dispose(); renderer.forceContextLoss() },
     }
   },
 }

@@ -34,6 +34,7 @@ export const blocksGame: GameDef = {
   accent: '#5d7dff',
   leftLabel: 'Score',
   rightLabel: 'Best',
+  tutorial: 'Drag a piece onto the board. Fill a full row or column and it clears. Combos are worth more.',
   mount(stage, api) {
     const canvas = document.createElement('canvas')
     canvas.className = 'glview'

@@ -23,5 +23,6 @@ export interface GameDef {
   unit?: string
   leftLabel: string
   rightLabel: string
+  tutorial?: string
   mount(stage: HTMLElement, api: HudApi): RunningGame
 }
