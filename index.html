@@ -411,7 +411,8 @@ function gCars(st,api){
 }
 
 /* ---------- Mahjong Solitaire ---------- */
-const MJ_POS=(()=>{const P=[];for(let r=0;r<6;r++)for(let c=1;c<=8;c++)P.push([0,r,c]);for(let r=1;r<=4;r++)for(let c=2;c<=7;c++)P.push([1,r,c]);for(let r=2;r<=3;r++)for(let c=3;c<=6;c++)P.push([2,r,c]);P.push([3,2.5,4.5],[0,2.5,0],[0,2.5,9],[0,2.5,10]);return P})();
+const MJ_TALL=(()=>{const P=[];for(let r=0;r<8;r++)for(let c=0;c<7;c++)if(!((r===0||r===7)&&(c===0||c===6)))P.push([0,r,c]);for(let r=0;r<5;r++)for(let c=1;c<=5;c++)P.push([1,r+1.5,c]);for(let r=3;r<=4;r++)for(let c=2;c<=4;c++)P.push([2,r,c]);P.push([3,3.5,3]);return P})();
+const MJ_WIDE=MJ_TALL.map(([z,r,c])=>[z,c,r]);
 const DOTP={1:[[15,20]],2:[[15,11],[15,29]],3:[[8,9],[15,20],[22,31]],4:[[9,11],[21,11],[9,29],[21,29]],5:[[9,10],[21,10],[15,20],[9,30],[21,30]],6:[[9,9],[21,9],[9,20],[21,20],[9,31],[21,31]],7:[[7,7],[15,10],[23,13],[9,24],[21,24],[9,33],[21,33]],8:[[9,6],[21,6],[9,15],[21,15],[9,25],[21,25],[9,34],[21,34]],9:[[7,8],[15,8],[23,8],[7,20],[15,20],[23,20],[7,32],[15,32],[23,32]]};
 const CJK='一二三四五六七八九';
 function mjFace(f){const s=Math.floor(f/9),n=f%9+1;
@@ -424,14 +425,14 @@ function mjFace(f){const s=Math.floor(f/9),n=f%9+1;
   return '<rect x="6" y="8" width="18" height="24" rx="3" fill="none" stroke="#2f7bff" stroke-width="3"/><rect x="10" y="12" width="10" height="16" rx="2" fill="none" stroke="#2f7bff" stroke-width="1.5"/>'}
 function gMahjong(st,api){
   let lvl=store.get('lvl:mahjong',1);
-  st.innerHTML='<div class="mj"></div><div class="tools"><button class="tb b" data-a="h">💡 Hint</button><button class="tb" data-a="s">⟳ Shuffle</button></div><p class="lv"></p>';
-  const mj=st.querySelector('.mj'),lv=st.querySelector('.lv');let face=[],alive=[],els=[],sel=-1,busy=false,tw=30,th=40,dep=4;
+  st.style.gap='10px';st.style.padding='4px 6px max(10px,env(safe-area-inset-bottom))';st.innerHTML='<div class="mj"></div><div class="tools"><button class="tb b" data-a="h">💡 Hint</button><button class="tb" data-a="s">⟳ Shuffle</button></div><p class="lv"></p>';
+  const mj=st.querySelector('.mj'),lv=st.querySelector('.lv');let face=[],alive=[],els=[],sel=-1,busy=false,tw=30,th=40,dep=4,MJ_POS=MJ_TALL;
   const ov1=(a,b)=>Math.abs(a-b)<.99;
   const isFree=(i,set)=>{const[z,r,c]=MJ_POS[i];let L=false,R=false;for(const j of set){if(j===i)continue;const[zj,rj,cj]=MJ_POS[j];if(zj===z+1&&ov1(r,rj)&&ov1(c,cj))return false;if(zj===z&&ov1(r,rj)){if(Math.abs(cj-(c-1))<.01)L=true;if(Math.abs(cj-(c+1))<.01)R=true}}return!(L&&R)};
-  function deal(){for(let t=0;t<80;t++){let set=MJ_POS.map((_,i)=>i);const order=[];while(set.length){const fr=shuffle(set.filter(i=>isFree(i,set)));if(fr.length<2)break;order.push([fr[0],fr[1]]);set=set.filter(i=>i!==fr[0]&&i!==fr[1])}
+  function deal(){MJ_POS=st.clientWidth>st.clientHeight*1.05?MJ_WIDE:MJ_TALL;for(let t=0;t<80;t++){let set=MJ_POS.map((_,i)=>i);const order=[];while(set.length){const fr=shuffle(set.filter(i=>isFree(i,set)));if(fr.length<2)break;order.push([fr[0],fr[1]]);set=set.filter(i=>i!==fr[0]&&i!==fr[1])}
       if(!set.length){const faces=shuffle([...Array(34).keys()]).concat(shuffle([...Array(34).keys()]));face=[];order.forEach(([a,b],k)=>{face[a]=face[b]=faces[k]});return}}}
-  function layout(){const W=st.clientWidth-20,H=st.clientHeight-130;tw=Math.floor(Math.min(W/11.6,H/6/1.34,56));th=Math.round(tw*1.34);dep=Math.max(3,Math.round(tw*.13));
-    mj.style.width=(11*tw+dep*4)+'px';mj.style.height=(6*th+dep*4)+'px';mj.style.setProperty('--d',dep+'px');
+  function layout(){const cols=Math.max(...MJ_POS.map(p=>p[2]))+1,rows=Math.max(...MJ_POS.map(p=>p[1]))+1,W=st.clientWidth-12,H=st.clientHeight-118;tw=Math.floor(Math.min(W/(cols+.35),H/(rows*1.32+.35),90));th=Math.round(Math.max(tw*1.32,Math.min(tw*1.55,H/(rows+.4))));dep=Math.max(3,Math.round(tw*.11));
+    mj.style.width=(cols*tw+dep*4)+'px';mj.style.height=(rows*th+dep*4)+'px';mj.style.setProperty('--d',dep+'px');
     els.forEach((e,i)=>{const[z,r,c]=MJ_POS[i];e.style.width=tw+'px';e.style.height=th+'px';e.style.left=(c*tw-z*dep+dep*3)+'px';e.style.top=(r*th-z*dep+dep*3)+'px';e.style.zIndex=z*1000+Math.round(r*2)*30+Math.round(c*2)})}
   const refresh=()=>{alive.forEach(i=>els[i].classList.toggle('b',!isFree(i,alive)));const pairs=freePairs();lv.textContent=`Tiles left: ${alive.length}`+(alive.length&&!pairs.length?' · no moves – shuffle!':'')};
   const freePairs=()=>{const fr=alive.filter(i=>isFree(i,alive)),out=[];for(let a=0;a<fr.length;a++)for(let b=a+1;b<fr.length;b++)if(face[fr[a]]===face[fr[b]])out.push([fr[a],fr[b]]);return out};
@@ -736,7 +737,7 @@ const api={score(n){const e=$('#sc');countTo(e,n);if(!RM)e.animate([{transform:'
     let b=bestOf(g),nw=false;
     if(b==null||(g.low?n<b:n>b)){if(n>0){store.set('best:'+g.id,n);nw=b!=null;b=n}}
     if(nw)confetti();$('#bs').textContent=b??0;showOv(nw?'New best!':(g.low?'Well done!':'Game over'),msg,n+(g.unit||''),'Best: '+(b??0)+(g.unit||''),'Play again',null,nw||g.low?3:null,nw||g.low);if(n>0)netNote(submitScore(g,n))}};
-function start(){inst?.stop?.();$('#ov').classList.remove('on');$('#stage').innerHTML='';const b=bestOf(cur);$('#bs').textContent=b??0;$('#sc').textContent=0;inst=cur.run($('#stage'),api)||{}}
+function start(){inst?.stop?.();$('#ov').classList.remove('on');$('#stage').innerHTML='';$('#stage').removeAttribute('style');const b=bestOf(cur);$('#bs').textContent=b??0;$('#sc').textContent=0;inst=cur.run($('#stage'),api)||{}}
 function route(id){const g=GAMES.find(x=>x.id===id);if(g===cur&&g)return;
   if(!g){inst?.stop?.();inst=null;cur=null;$('#play').classList.remove('on');$('#stage').innerHTML='';renderTop();renderList();return}
   cur=g;if(g.isNew)store.set('seen:'+g.id,1);$('#gt').textContent=g.name;$('#scl').textContent=g.lv?'Level':g.low?'Moves':'Score';$('#bsl').textContent=g.lv?'Max':'Best';$('#play').style.setProperty('--pbg',g.bg);$('#play').classList.remove('on');void $('#play').offsetWidth;$('#play').classList.add('on');start()}
