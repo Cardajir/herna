@@ -2,10 +2,9 @@ import * as THREE from 'three'
 import { sfx } from '../audio'
 import { banner } from '../fx'
 import { store } from '../storage'
+import { look } from '../look'
 import { Bin, glossyEnv, makeRenderer, plastic, resize } from '../three/kit'
 import type { GameDef } from './types'
-
-const WC = ['#ff3b5c', '#2f7bff', '#ffc21a', '#1fd08f', '#ff5fc8', '#a259ff', '#ff7a1a', '#8a5a3a', '#19c6e6', '#b5e61d']
 
 function shuffle<T>(a: T[]) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -37,8 +36,10 @@ export const waterGame: GameDef = {
 
     const bin = new Bin()
     const renderer = makeRenderer(canvas)
+    const theme = look('water')
+    const WC = theme.liquids
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x12362f)
+    scene.background = new THREE.Color(theme.water.sky)
     glossyEnv(renderer, scene, bin)
     scene.add(new THREE.HemisphereLight(0xd8fff4, 0x3a2a18, 0.75))
     const key = new THREE.DirectionalLight(0xfff6e4, 1.5)
@@ -49,13 +50,13 @@ export const waterGame: GameDef = {
 
     const table = new THREE.Mesh(
       bin.geo(new THREE.BoxGeometry(12, 0.35, 3.2)),
-      plastic(bin, '#c4924e', 0.55, 0.05),
+      plastic(bin, theme.water.table, 0.55, 0.05),
     )
     table.position.set(0, -2.15, 0)
     scene.add(table)
     const shelf = new THREE.Mesh(
       bin.geo(new THREE.BoxGeometry(8, 0.2, 1.2)),
-      plastic(bin, '#6b3a1c', 0.6),
+      plastic(bin, theme.water.shelf, 0.6),
     )
     shelf.position.set(-3.2, 1.6, -1.4)
     scene.add(shelf)

@@ -2,12 +2,10 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { sfx, startMusic, stopMusic } from '../audio'
 import { banner } from '../fx'
-import { PALETTES, skinOf } from '../meta'
+import { look } from '../look'
 import { Bin, glossyEnv, makeRenderer, plastic, resize } from '../three/kit'
 import { createPresenter } from '../three/grade'
 import type { GameDef } from './types'
-
-const VALUE_COLOR = [0xeee4d4, 0xf2d29a, 0xf2a65a, 0xef7d4c, 0xef5d5a, 0xe84545, 0xf2c14e, 0xed9b1a, 0x4caf6a, 0x3b82f6, 0x8b5cf6, 0x312e81]
 
 export const game2048: GameDef = {
   id: '2048',
@@ -24,8 +22,9 @@ export const game2048: GameDef = {
     stage.append(canvas)
     const bin = new Bin()
     const renderer = makeRenderer(canvas)
+    const theme = look('2048')
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0xc45a22)
+    scene.background = new THREE.Color(theme.g2048.sky)
     glossyEnv(renderer, scene, bin)
     scene.add(new THREE.HemisphereLight(0xffe0c2, 0x6a3018, 0.8))
     const key = new THREE.DirectionalLight(0xfff6ea, 1.5)
@@ -35,11 +34,11 @@ export const game2048: GameDef = {
     camera.position.set(0, 9.5, 8.2)
     camera.lookAt(0, 0, 0)
     const present = createPresenter(renderer, scene, camera)
-    const board = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(6.4, 0.35, 6.4, 3, 0.12)), plastic(bin, '#8d3d14', 0.55))
+    const board = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(6.4, 0.35, 6.4, 3, 0.12)), plastic(bin, theme.g2048.board, 0.55))
     board.position.y = -0.2
     scene.add(board)
     const slot = bin.geo(new RoundedBoxGeometry(1.25, 0.12, 1.25, 2, 0.08))
-    const slotMat = plastic(bin, '#5c240e', 0.8)
+    const slotMat = plastic(bin, theme.g2048.slot, 0.8)
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
       const m = new THREE.Mesh(slot, slotMat)
       m.position.set((c - 1.5) * 1.5, -0.02, (r - 1.5) * 1.5)
@@ -52,16 +51,16 @@ export const game2048: GameDef = {
     let over = false
     api.score(0)
     startMusic('play')
-    const skin = PALETTES[skinOf('2048')] || PALETTES[0]
+    const skin = theme.pieces
 
     function pos(r: number, c: number) {
       return new THREE.Vector3((c - 1.5) * 1.5, 0.28, (r - 1.5) * 1.5)
     }
     function paint(t: T) {
       const mat = t.mesh.material as THREE.MeshStandardMaterial
-      const idx = Math.min(VALUE_COLOR.length - 1, Math.round(Math.log2(t.v)) - 1)
-      mat.color.setHex(VALUE_COLOR[idx])
-      mat.emissive.setHex(VALUE_COLOR[idx])
+      const idx = Math.max(0, Math.min(theme.pieces.length - 1, Math.round(Math.log2(t.v)) - 1))
+      mat.color.set(theme.pieces[idx])
+      mat.emissive.set(theme.pieces[idx])
       mat.emissiveIntensity = t.v >= 128 ? 0.18 : 0.05
       const old = t.mesh.getObjectByName('n')
       if (old) t.mesh.remove(old)

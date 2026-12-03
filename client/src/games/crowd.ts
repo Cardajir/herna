@@ -5,6 +5,7 @@ import { saveStars } from '../meta'
 import { store } from '../storage'
 import { createPresenter } from '../three/grade'
 import { Bin, cobbleTexture, glossyEnv, grassTexture, labelTexture, makeRenderer, plastic, redrawLabel, resize } from '../three/kit'
+import { look } from '../look'
 import { createPeople, type Unit } from '../three/people'
 import type { GameDef } from './types'
 
@@ -68,7 +69,13 @@ export const crowdGame: GameDef = {
     stage.append(canvas)
     const hud = document.createElement('div')
     hud.className = 'ready'
-    const biome = BIOMES[(lvl - 1) % BIOMES.length]
+    const theme = look('crowd')
+    const biome = {
+      ...BIOMES[(lvl - 1) % BIOMES.length],
+      sky: theme.crowd.sky,
+      grass: theme.crowd.grass,
+      fog: parseInt(theme.crowd.fog.slice(1), 16),
+    }
     const stars = '★★★'.slice(0, store.get(`stars:crowd:${lvl}`, 0)).padEnd(3, '☆')
     hud.innerHTML = `<b>LEVEL ${lvl}</b><span>${biome.name} ${stars}</span><span>Drag to steer · blue grows, red hurts</span>`
     stage.append(hud)
@@ -109,7 +116,7 @@ export const crowdGame: GameDef = {
       scene.add(m)
     })
 
-    const people = createPeople(scene)
+    const people = createPeople(scene, theme.crowd)
     const rows: Row[] = []
     let best = 10 + (perks.army ? 5 : 0)
     const cnt = 6 + Math.min(lvl, 10)
@@ -192,7 +199,7 @@ export const crowdGame: GameDef = {
     ;[-1, 1].forEach((s) => {
       const t = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(1.2, 4.8, 1.2)), stone)
       t.position.set(s * 2.2, 2.4, 0)
-      const roof = new THREE.Mesh(bin.geo(new THREE.ConeGeometry(0.9, 1.2, 4)), plastic(bin, s < 0 ? '#2450d4' : '#b42334', 0.45))
+      const roof = new THREE.Mesh(bin.geo(new THREE.ConeGeometry(0.9, 1.2, 4)), plastic(bin, s < 0 ? theme.crowd.ally : theme.crowd.foe, 0.45))
       roof.position.set(s * 2.2, 5.1, 0)
       roof.rotation.y = Math.PI / 4
       castle.add(t, roof)
@@ -205,7 +212,7 @@ export const crowdGame: GameDef = {
     castle.add(sign)
     scene.add(castle)
 
-    const armyTex = bin.map(labelTexture(String(10 + (perks.army ? 5 : 0)), '#2450d8'))
+    const armyTex = bin.map(labelTexture(String(10 + (perks.army ? 5 : 0)), theme.crowd.ally))
     const armyMat = plastic(bin, '#fff', 0.35)
     armyMat.map = armyTex
     const armySign = new THREE.Mesh(bin.geo(new THREE.PlaneGeometry(1.3, 0.65)), armyMat)
@@ -328,7 +335,7 @@ export const crowdGame: GameDef = {
       armySign.lookAt(camera.position)
       if ((army | 0) !== lastShown) {
         lastShown = army | 0
-        redrawLabel(armyTex, String(Math.max(0, lastShown)), '#2450d8')
+        redrawLabel(armyTex, String(Math.max(0, lastShown)), theme.crowd.ally)
         api.score(Math.max(0, army))
       }
       let gi = 0

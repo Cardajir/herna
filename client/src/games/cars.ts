@@ -2,10 +2,10 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { sfx } from '../audio'
 import { store } from '../storage'
+import { look } from '../look'
 import { Bin, glossyEnv, makeRenderer, plastic, resize } from '../three/kit'
 import type { GameDef } from './types'
 
-const COLORS = ['#ff3b5c', '#2f7bff', '#ffc21a', '#1fd08f', '#ff7a1a', '#a259ff', '#ff5fc8', '#19c6e6']
 const DV: Record<string, [number, number]> = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] }
 const S = 1.35
 
@@ -32,8 +32,10 @@ export const carsGame: GameDef = {
 
     const bin = new Bin()
     const renderer = makeRenderer(canvas)
+    const theme = look('parking')
+    const COLORS = theme.cars.paints
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x1c2230)
+    scene.background = new THREE.Color(theme.cars.sky)
     glossyEnv(renderer, scene, bin)
     scene.add(new THREE.HemisphereLight(0xd5e4ff, 0x2a2418, 0.7))
     const key = new THREE.DirectionalLight(0xfff4dd, 1.6)
@@ -149,11 +151,11 @@ export const carsGame: GameDef = {
       lot.name = 'lot'
       const pad = new THREE.Mesh(
         bin.geo(new THREE.BoxGeometry(N * S + 0.8, 0.25, N * S + 0.8)),
-        plastic(bin, '#3c4454', 0.85),
+        plastic(bin, theme.cars.lot, 0.85),
       )
       pad.position.y = -0.12
       lot.add(pad)
-      const lineMat = bin.mat(new THREE.MeshStandardMaterial({ color: 0xf5d76e, roughness: 0.4, emissive: 0x8a6a10, emissiveIntensity: 0.25 }))
+      const lineMat = bin.mat(new THREE.MeshStandardMaterial({ color: theme.cars.line, roughness: 0.4, emissive: theme.cars.line, emissiveIntensity: 0.2 }))
       const frame = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(N * S + 1.15, 0.18, N * S + 1.15)), lineMat)
       frame.position.y = -0.22
       lot.add(frame)

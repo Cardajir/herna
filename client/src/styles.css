@@ -34,6 +34,21 @@ h1, h2, h3, .go, .gold, .card strong, .ready b {
 .coach button, .daily button { margin-top: 8px; }
 .levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
 .levels button { min-height: 48px; border-radius: 12px; background: #eef2ff; color: #1a1440; font-family: "Lilita One", system-ui; }
+.shop-layer { position: fixed; z-index: 40; }
+.shop-sheet { max-height: min(86vh, 720px); overflow: auto; text-align: left; padding-top: 18px; }
+.shop-sheet h3 { margin-top: 12px; }
+.skin-grid { display: grid; gap: 8px; }
+.skin-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 10px; border-radius: 16px; background: #eef2ff; color: var(--ink); border: 2px solid transparent; text-align: left; box-shadow: none; }
+.skin-card.on { border-color: var(--gold); }
+.skin-card b { display: block; font-family: "Lilita One", system-ui; font-size: 16px; }
+.skin-card small { display: block; color: #5a5f8a; font-weight: 700; }
+.skin-card em { font-style: normal; font-weight: 800; white-space: nowrap; }
+.swatches { display: flex; gap: 4px; margin-top: 6px; }
+.swatches i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }
+.skin-card.just { animation: popIn .55s ease; }
+@keyframes popIn { 0% { transform: scale(.72); } 55% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.burst-coin { position: fixed; z-index: 50; font-size: 22px; pointer-events: none; animation: floatUp .8s ease forwards; }
+@keyframes floatUp { to { transform: translateY(-90px); opacity: 0; } }
 .fade { position: fixed; inset: 0; background: #070b18; z-index: 80; pointer-events: none; animation: fadeout .35s forwards; }
 @keyframes fadeout { from { opacity: 1; } to { opacity: 0; } }
 .topbar { display: flex; justify-content: space-between; align-items: center; }

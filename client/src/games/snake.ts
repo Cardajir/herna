@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { sfx, startMusic, stopMusic } from '../audio'
 import { banner } from '../fx'
+import { look } from '../look'
 import { Bin, glossyEnv, makeRenderer, plastic, resize } from '../three/kit'
 import { createPresenter } from '../three/grade'
 import type { GameDef } from './types'
@@ -22,8 +23,9 @@ export const snakeGame: GameDef = {
     stage.append(canvas)
     const bin = new Bin()
     const renderer = makeRenderer(canvas)
+    const theme = look('snake')
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x8fd06a)
+    scene.background = new THREE.Color(theme.snake.sky)
     glossyEnv(renderer, scene, bin)
     scene.add(new THREE.HemisphereLight(0xe8ffc8, 0x3a6a28, 0.85))
     const sun = new THREE.DirectionalLight(0xfff6dd, 1.3)
@@ -31,15 +33,15 @@ export const snakeGame: GameDef = {
     scene.add(sun)
     const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 80)
     const present = createPresenter(renderer, scene, camera)
-    const board = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(N + 0.4, 0.3, N + 0.4)), plastic(bin, '#6b4120', 0.7))
+    const board = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(N + 0.4, 0.3, N + 0.4)), plastic(bin, theme.snake.wood, 0.7))
     board.position.y = -0.2
     scene.add(board)
     const check = document.createElement('canvas')
     check.width = check.height = 64
     const cg = check.getContext('2d')!
-    cg.fillStyle = '#8ed45a'
+    cg.fillStyle = theme.snake.grassA
     cg.fillRect(0, 0, 64, 64)
-    cg.fillStyle = '#6fbe45'
+    cg.fillStyle = theme.snake.grassB
     cg.fillRect(0, 0, 32, 32)
     cg.fillRect(32, 32, 32, 32)
     const checkTex = bin.map(new THREE.CanvasTexture(check))
@@ -49,10 +51,10 @@ export const snakeGame: GameDef = {
     const grass = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(N, 0.08, N)), bin.mat(new THREE.MeshStandardMaterial({ map: checkTex, roughness: 0.9 })))
     scene.add(grass)
     const segGeo = bin.geo(new THREE.SphereGeometry(0.38, 12, 10))
-    const bodyMat = plastic(bin, '#ff8a1a', 0.35)
-    const headMat = plastic(bin, '#ffb04a', 0.3)
-    const appleMat = plastic(bin, '#e0232d', 0.28)
-    appleMat.emissive = new THREE.Color('#ff4050')
+    const bodyMat = plastic(bin, theme.snake.body, 0.35)
+    const headMat = plastic(bin, theme.snake.head, 0.3)
+    const appleMat = plastic(bin, theme.snake.apple, 0.28)
+    appleMat.emissive = new THREE.Color(theme.snake.apple)
     appleMat.emissiveIntensity = 0.15
     const goldMat = plastic(bin, '#f0b000', 0.25)
     goldMat.emissive = new THREE.Color('#ffd23f')

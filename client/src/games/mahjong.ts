@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { sfx, startMusic, stopMusic } from '../audio'
 import { store } from '../storage'
+import { look } from '../look'
 import { Bin, glossyEnv, labelTexture, makeRenderer, plastic, resize } from '../three/kit'
 import { createPresenter } from '../three/grade'
 import type { GameDef } from './types'
@@ -54,8 +55,9 @@ export const mahjongGame: GameDef = {
     stage.append(tools)
     const bin = new Bin()
     const renderer = makeRenderer(canvas)
+    const theme = look('mahjong')
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x0e3d30)
+    scene.background = new THREE.Color(theme.mahjong.sky)
     glossyEnv(renderer, scene, bin)
     scene.add(new THREE.HemisphereLight(0xd8ffe8, 0x1a3020, 0.75))
     const key = new THREE.DirectionalLight(0xfff6e0, 1.35)
@@ -65,10 +67,10 @@ export const mahjongGame: GameDef = {
     camera.position.set(0, 9.5, 8.5)
     camera.lookAt(0, 0.4, 0)
     const present = createPresenter(renderer, scene, camera)
-    const felt = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(9, 0.3, 10, 3, 0.1)), plastic(bin, '#146b48', 0.7))
+    const felt = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(9, 0.3, 10, 3, 0.1)), plastic(bin, theme.mahjong.felt, 0.7))
     felt.position.y = -0.2
     scene.add(felt)
-    const tray = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(5.2, 0.25, 1.3, 3, 0.08)), plastic(bin, '#8a4e24', 0.55))
+    const tray = new THREE.Mesh(bin.geo(new RoundedBoxGeometry(5.2, 0.25, 1.3, 3, 0.08)), plastic(bin, theme.mahjong.tray, 0.55))
     tray.position.set(0, 0, 4.3)
     scene.add(tray)
 
@@ -76,7 +78,7 @@ export const mahjongGame: GameDef = {
     const faceTex = (f: number) => {
       let t = texCache.get(f)
       if (!t) {
-        t = bin.map(labelTexture(glyph(f), '#fff8ea', '#1a1440', 256, 320))
+        t = bin.map(labelTexture(glyph(f), theme.mahjong.tile, theme.mahjong.ink, 256, 320))
         texCache.set(f, t)
       }
       return t
@@ -126,7 +128,7 @@ export const mahjongGame: GameDef = {
       const cols = Math.max(...pos.map((p) => p[2]))
       const rows = Math.max(...pos.map((p) => p[1]))
       meshes = pos.map(([z, r, c], i) => {
-        const mat = plastic(bin, '#fff8ea', 0.4)
+        const mat = plastic(bin, '#ffffff', 0.4)
         mat.map = faceTex(face[i] ?? 0)
         const mesh = new THREE.Mesh(tileGeo, mat)
         mesh.position.set((c - cols / 2) * 0.78, 0.12 + z * 0.2, (r - rows / 2) * 0.98)
@@ -140,7 +142,7 @@ export const mahjongGame: GameDef = {
       alive.forEach((i) => {
         const m = meshes[i]
         const mat = m.material as THREE.MeshStandardMaterial
-        mat.color.set(isFree(i, alive) ? '#fff8ea' : '#9a907c')
+        mat.color.set(isFree(i, alive) ? '#ffffff' : theme.mahjong.locked)
         m.position.y = 0.12 + pos[i][0] * 0.2
         m.visible = true
       })
@@ -148,7 +150,7 @@ export const mahjongGame: GameDef = {
         const m = meshes[id]
         m.visible = true
         m.position.set(-1.6 + k * 1.05, 0.28, 4.3)
-        ;(m.material as THREE.MeshStandardMaterial).color.set('#fff8ea')
+        ;(m.material as THREE.MeshStandardMaterial).color.set('#ffffff')
       })
       pos.forEach((_, i) => {
         if (!alive.includes(i) && !held.includes(i)) meshes[i].visible = false

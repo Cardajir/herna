@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { sfx, startMusic, stopMusic } from '../audio'
+import { look } from '../look'
 import { Bin, glossyEnv, makeRenderer, plastic, resize } from '../three/kit'
 import { createPresenter } from '../three/grade'
 import type { GameDef } from './types'
@@ -23,9 +24,10 @@ export const birdieGame: GameDef = {
     stage.append(hint)
     const bin = new Bin()
     const renderer = makeRenderer(canvas)
+    const theme = look('birdie')
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0xff8a5a)
-    scene.fog = new THREE.Fog(0xffb07a, 18, 48)
+    scene.background = new THREE.Color(theme.bird.sky)
+    scene.fog = new THREE.Fog(theme.bird.fog, 18, 48)
     glossyEnv(renderer, scene, bin)
     scene.add(new THREE.HemisphereLight(0xffd0a8, 0x6a4a28, 0.9))
     const sunL = new THREE.DirectionalLight(0xfff0d0, 1.4)
@@ -38,30 +40,30 @@ export const birdieGame: GameDef = {
     const sun = new THREE.Mesh(bin.geo(new THREE.SphereGeometry(1.1, 16, 12)), bin.mat(new THREE.MeshBasicMaterial({ color: 0xfff6d0 })))
     sun.position.set(4.5, 6.5, -6)
     scene.add(sun)
-    const ground = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(40, 1.2, 8)), plastic(bin, '#e0a85a', 0.8))
+    const ground = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(40, 1.2, 8)), plastic(bin, theme.bird.ground, 0.8))
     ground.position.set(0, -1.3, 0)
     scene.add(ground)
-    const grass = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(40, 0.25, 8)), plastic(bin, '#67b84a', 0.9))
+    const grass = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(40, 0.25, 8)), plastic(bin, theme.bird.grass, 0.9))
     grass.position.set(0, -0.6, 0)
     scene.add(grass)
     const bird = new THREE.Group()
-    const body = new THREE.Mesh(bin.geo(new THREE.SphereGeometry(0.38, 16, 12)), plastic(bin, '#ffc21a', 0.32))
-    const belly = new THREE.Mesh(bin.geo(new THREE.SphereGeometry(0.24, 12, 10)), plastic(bin, '#fff3c8', 0.4))
+    const body = new THREE.Mesh(bin.geo(new THREE.SphereGeometry(0.38, 16, 12)), plastic(bin, theme.bird.body, 0.32))
+    const belly = new THREE.Mesh(bin.geo(new THREE.SphereGeometry(0.24, 12, 10)), plastic(bin, theme.bird.belly, 0.4))
     belly.position.set(0, -0.08, 0.12)
     belly.scale.set(1, 0.7, 0.6)
-    const beak = new THREE.Mesh(bin.geo(new THREE.ConeGeometry(0.1, 0.32, 6)), plastic(bin, '#ff5a3c', 0.35))
+    const beak = new THREE.Mesh(bin.geo(new THREE.ConeGeometry(0.1, 0.32, 6)), plastic(bin, theme.bird.beak, 0.35))
     beak.rotation.z = -Math.PI / 2
     beak.position.set(0.42, 0.02, 0)
     const eye = new THREE.Mesh(bin.geo(new THREE.SphereGeometry(0.08, 8, 8)), plastic(bin, '#1a1440', 0.3))
     eye.position.set(0.2, 0.12, 0.22)
-    const wing = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(0.36, 0.08, 0.22)), plastic(bin, '#ffe14a', 0.4))
+    const wing = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(0.36, 0.08, 0.22)), plastic(bin, theme.bird.wing, 0.4))
     wing.position.set(-0.05, 0, 0.2)
     bird.add(body, belly, beak, eye, wing)
     bird.position.set(-1.6, 2.2, 0)
     scene.add(bird)
     const pipeGeo = bin.geo(new THREE.CylinderGeometry(0.55, 0.62, 1, 12))
     const capGeo = bin.geo(new THREE.CylinderGeometry(0.72, 0.72, 0.28, 12))
-    const pipeMat = plastic(bin, '#3dce6a', 0.35)
+    const pipeMat = plastic(bin, theme.bird.pipe, 0.35)
     type Pipe = { group: THREE.Group; gapY: number; scored: boolean }
     const pipes: Pipe[] = []
     let y = 2.2
