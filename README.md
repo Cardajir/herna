@@ -1,4 +1,10 @@
-# Herna
+# Arcade – free games, zero ads
 
-Mobilní hry bez reklam: Kostky, Voda, Parkoviště, Brány, 2048, Had, Ptáček, Pexeso.
-Instalovatelná webová aplikace (PWA). Na iPhonu otevři v Safari → Sdílet → Přidat na plochu.
+The mobile games you keep seeing in ads, without a single ad.
+Block Puzzle, Water Sort, Car Out, Mahjong, Crowd Run, 2048, Snake, Birdie and Memory.
+
+**Play:** https://cardajir.github.io/herna/
+
+- Works offline: on iPhone open it in Safari → Share → Add to Home Screen.
+- Online mode adds world leaderboards (powered by Supabase, see `supabase.sql`).
+- One HTML file, no build step, no tracking.
