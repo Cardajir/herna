@@ -4,8 +4,10 @@ import { VitePWA } from 'vite-plugin-pwa'
 const base = process.env.VITE_BASE || '/herna/'
 
 export default defineConfig({
+  root: 'client',
   base,
-  build: { target: 'es2022' },
+  publicDir: 'public',
+  build: { target: 'es2022', outDir: '../dist', emptyOutDir: true },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',

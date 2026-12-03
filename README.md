@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173/herna/`.
+The app source lives in `client/`. Open `http://localhost:5173/herna/`.
 
 ```bash
 npm run build      # GitHub Pages, base /herna/
@@ -27,4 +27,4 @@ npm run preview
 
 `capacitor.config.json` points `webDir` at `dist`. Build with `npm run build:native`, then add Capacitor (`npx cap add ios` / `android`) when you are ready to ship. The web build stays the source of truth.
 
-GitHub Pages is published by `.github/workflows/pages.yml` on every push to `main`.
+GitHub Pages is published by `.github/workflows/pages.yml` when the repository Pages source is GitHub Actions. Until that setting is flipped, the production build is also copied to the repository root so the existing branch deploy keeps serving the game.
