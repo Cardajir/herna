@@ -24,6 +24,7 @@ export const waterGame: GameDef = {
   accent: '#1a6b5c',
   leftLabel: 'Level',
   rightLabel: 'Max',
+  tutorial: 'Tap a tube, then another, to pour the top colour. Sort each colour into its own tube.',
   mount(stage, api) {
     let lvl = store.get('lvl:water', 1)
     const canvas = document.createElement('canvas')

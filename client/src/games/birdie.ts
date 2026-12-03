@@ -1,218 +1,149 @@
-import { sfx } from '../audio'
+import * as THREE from 'three'
+import { sfx, startMusic, stopMusic } from '../audio'
+import { Bin, glossyEnv, makeRenderer, plastic, resize } from '../three/kit'
+import { createPresenter } from '../three/grade'
 import type { GameDef } from './types'
 
 export const birdieGame: GameDef = {
   id: 'birdie',
   name: 'Birdie',
   theme: 'Sunset Glide',
-  tag: 'Arcade',
+  tag: '3D',
   accent: '#3a2a86',
   leftLabel: 'Score',
   rightLabel: 'Best',
+  tutorial: 'Tap to flap. Slip through the gaps between the pipes. Do not touch them or the ground.',
   mount(stage, api) {
     const canvas = document.createElement('canvas')
     canvas.className = 'glview'
     stage.append(canvas)
-    const ctx = canvas.getContext('2d')!
-    let W = 1
-    let H = 1
+    const hint = document.createElement('div')
+    hint.className = 'ready'
+    hint.innerHTML = '<b>Tap to fly</b>'
+    stage.append(hint)
+    const bin = new Bin()
+    const renderer = makeRenderer(canvas)
+    const scene = new THREE.Scene()
+    scene.background = new THREE.Color(0xff8a5a)
+    scene.fog = new THREE.Fog(0xffb07a, 18, 48)
+    glossyEnv(renderer, scene, bin)
+    scene.add(new THREE.HemisphereLight(0xffd0a8, 0x6a4a28, 0.9))
+    const sunL = new THREE.DirectionalLight(0xfff0d0, 1.4)
+    sunL.position.set(-4, 10, 6)
+    scene.add(sunL)
+    const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 80)
+    camera.position.set(0, 2.2, 11)
+    camera.lookAt(0, 1.4, 0)
+    const present = createPresenter(renderer, scene, camera)
+    const sun = new THREE.Mesh(bin.geo(new THREE.SphereGeometry(1.1, 16, 12)), bin.mat(new THREE.MeshBasicMaterial({ color: 0xfff6d0 })))
+    sun.position.set(4.5, 6.5, -6)
+    scene.add(sun)
+    const ground = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(40, 1.2, 8)), plastic(bin, '#e0a85a', 0.8))
+    ground.position.set(0, -1.3, 0)
+    scene.add(ground)
+    const grass = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(40, 0.25, 8)), plastic(bin, '#67b84a', 0.9))
+    grass.position.set(0, -0.6, 0)
+    scene.add(grass)
+    const bird = new THREE.Group()
+    const body = new THREE.Mesh(bin.geo(new THREE.SphereGeometry(0.38, 16, 12)), plastic(bin, '#ffc21a', 0.32))
+    const belly = new THREE.Mesh(bin.geo(new THREE.SphereGeometry(0.24, 12, 10)), plastic(bin, '#fff3c8', 0.4))
+    belly.position.set(0, -0.08, 0.12)
+    belly.scale.set(1, 0.7, 0.6)
+    const beak = new THREE.Mesh(bin.geo(new THREE.ConeGeometry(0.1, 0.32, 6)), plastic(bin, '#ff5a3c', 0.35))
+    beak.rotation.z = -Math.PI / 2
+    beak.position.set(0.42, 0.02, 0)
+    const eye = new THREE.Mesh(bin.geo(new THREE.SphereGeometry(0.08, 8, 8)), plastic(bin, '#1a1440', 0.3))
+    eye.position.set(0.2, 0.12, 0.22)
+    const wing = new THREE.Mesh(bin.geo(new THREE.BoxGeometry(0.36, 0.08, 0.22)), plastic(bin, '#ffe14a', 0.4))
+    wing.position.set(-0.05, 0, 0.2)
+    bird.add(body, belly, beak, eye, wing)
+    bird.position.set(-1.6, 2.2, 0)
+    scene.add(bird)
+    const pipeGeo = bin.geo(new THREE.CylinderGeometry(0.55, 0.62, 1, 12))
+    const capGeo = bin.geo(new THREE.CylinderGeometry(0.72, 0.72, 0.28, 12))
+    const pipeMat = plastic(bin, '#3dce6a', 0.35)
+    type Pipe = { group: THREE.Group; gapY: number; scored: boolean }
+    const pipes: Pipe[] = []
+    let y = 2.2
+    let v = 0
     let state: 'ready' | 'play' | 'dead' = 'ready'
-    let bird = { y: 200, v: 0 }
-    let pipes: { x: number; top: number; ok: boolean }[] = []
     let score = 0
-    let t = 0
     let spawn = 0
-    let last = 0
     api.score(0)
-
-    function size() {
-      const dpr = Math.min(devicePixelRatio || 1, 2)
-      W = stage.clientWidth
-      H = stage.clientHeight
-      canvas.width = W * dpr
-      canvas.height = H * dpr
-      canvas.style.width = W + 'px'
-      canvas.style.height = H + 'px'
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      if (state === 'ready') bird.y = H * 0.42
+    startMusic('play')
+    function addPipe() {
+      const group = new THREE.Group()
+      const gapY = 1.2 + Math.random() * 2.4
+      const top = new THREE.Mesh(pipeGeo, pipeMat)
+      top.scale.y = 6
+      top.position.y = gapY + 1.15 + 3
+      const bot = new THREE.Mesh(pipeGeo, pipeMat)
+      bot.scale.y = 6
+      bot.position.y = gapY - 1.15 - 3
+      const c1 = new THREE.Mesh(capGeo, pipeMat)
+      c1.position.y = gapY + 1.05
+      const c2 = new THREE.Mesh(capGeo, pipeMat)
+      c2.position.y = gapY - 1.05
+      group.add(top, bot, c1, c2)
+      group.position.x = 8
+      scene.add(group)
+      pipes.push({ group, gapY, scored: false })
     }
-    const R = () => Math.max(16, H * 0.032)
-    const ground = () => H * 0.12
-    const gap = () => Math.max(R() * 6.5, H * 0.26)
-    const pw = () => Math.min(W * 0.18, 78)
-    const speed = () => Math.min(H * 0.32, W * 0.48)
-
     function flap() {
       if (state === 'dead') return
-      if (state === 'ready') state = 'play'
-      bird.v = -H * 0.72
+      if (state === 'ready') { state = 'play'; hint.remove() }
+      v = 4.4
       sfx.play('flap')
     }
     function die() {
       if (state === 'dead') return
       state = 'dead'
-      sfx.play('lose')
-      setTimeout(() => api.over(score, 'The bird hit a pipe.'), 500)
-    }
-    function step(dt: number) {
-      t += dt
-      if (state === 'ready') { bird.y = H * 0.42 + Math.sin(t * 3) * 8; return }
-      bird.v += H * 2.2 * dt
-      bird.y += bird.v * dt
-      if (state !== 'play') return
-      spawn -= dt
-      if (spawn <= 0) {
-        spawn = 1.45
-        const m = H * 0.12
-        const top = m + Math.random() * (H - ground() - gap() - 2 * m)
-        pipes.push({ x: W + 20, top, ok: false })
-      }
-      const r = R() * 0.85
-      const bx = W * 0.3
-      for (const p of pipes) {
-        p.x -= speed() * dt
-        if (!p.ok && p.x + pw() < bx - r) {
-          p.ok = true
-          score++
-          api.score(score)
-          sfx.play('pop')
-        }
-        if (bx + r > p.x && bx - r < p.x + pw() && (bird.y - r < p.top || bird.y + r > p.top + gap())) die()
-      }
-      pipes = pipes.filter((p) => p.x > -pw() - 10)
-      if (bird.y + r > H - ground() || bird.y < -40) die()
-    }
-    function draw() {
-      const sky = ctx.createLinearGradient(0, 0, 0, H)
-      sky.addColorStop(0, '#3a2a86')
-      sky.addColorStop(0.45, '#ff7458')
-      sky.addColorStop(0.75, '#ffd08a')
-      sky.addColorStop(1, '#ffe7b8')
-      ctx.fillStyle = sky
-      ctx.fillRect(0, 0, W, H)
-      ctx.fillStyle = '#fff6d4'
-      ctx.beginPath()
-      ctx.arc(W * 0.78, H * 0.18, Math.min(W, H) * 0.07, 0, 7)
-      ctx.fill()
-      ctx.fillStyle = 'rgba(255,255,255,.85)'
-      for (const [px, py, sc] of [[0.15, 0.2, 1], [0.55, 0.12, 0.8], [0.32, 0.32, 0.7]] as const) {
-        const x = ((px * W - t * 18 * sc) % (W + 80) + W + 80) % (W + 80) - 40
-        const y = py * H
-        ctx.beginPath()
-        ctx.arc(x, y, 22 * sc, 0, 7)
-        ctx.arc(x + 24 * sc, y - 8, 26 * sc, 0, 7)
-        ctx.fill()
-      }
-      const gy = H - ground()
-      ctx.fillStyle = '#7d6a9a'
-      ctx.beginPath()
-      ctx.moveTo(0, gy)
-      for (let x = 0; x <= W + 40; x += 40) ctx.lineTo(x, gy - 70 - Math.sin(x * 0.02 + t) * 16)
-      ctx.lineTo(W, gy)
-      ctx.fill()
-      ctx.fillStyle = '#8fd8a0'
-      ctx.beginPath()
-      ctx.moveTo(0, gy)
-      for (let x = 0; x <= W + 40; x += 30) ctx.lineTo(x, gy - 28 - Math.sin(x * 0.04 + t * 2) * 8)
-      ctx.lineTo(W, gy)
-      ctx.fill()
-      for (const p of pipes) {
-        const grd = ctx.createLinearGradient(p.x, 0, p.x + pw(), 0)
-        grd.addColorStop(0, '#1f8a3a')
-        grd.addColorStop(0.35, '#8cf2a0')
-        grd.addColorStop(1, '#146b2c')
-        ctx.fillStyle = grd
-        ctx.fillRect(p.x, -4, pw(), p.top)
-        ctx.fillRect(p.x, p.top + gap(), pw(), gy - p.top - gap())
-        ctx.fillStyle = '#3dce6a'
-        ctx.fillRect(p.x - 6, p.top - 22, pw() + 12, 22)
-        ctx.fillRect(p.x - 6, p.top + gap(), pw() + 12, 22)
-      }
-      ctx.fillStyle = '#e7b15a'
-      ctx.fillRect(0, gy, W, ground() + 4)
-      ctx.fillStyle = '#6aaa3a'
-      ctx.fillRect(0, gy, W, 10)
-      const r = R()
-      const bx = W * 0.3
-      ctx.save()
-      ctx.translate(bx, bird.y)
-      const rot = state === 'dead' ? 1.2 : Math.max(-0.5, Math.min(1.1, bird.v / (H * 1.2)))
-      ctx.rotate(rot)
-      ctx.fillStyle = '#ff8a1a'
-      ctx.beginPath()
-      ctx.moveTo(-r * 0.2, 0)
-      ctx.lineTo(-r * 1.35, -r * 0.15)
-      ctx.lineTo(-r * 1.1, r * 0.45)
-      ctx.closePath()
-      ctx.fill()
-      const body = ctx.createRadialGradient(-r * 0.2, -r * 0.2, 2, 0, 0, r)
-      body.addColorStop(0, '#fff27a')
-      body.addColorStop(1, '#ff9a00')
-      ctx.fillStyle = body
-      ctx.beginPath()
-      ctx.arc(0, 0, r, 0, 7)
-      ctx.fill()
-      ctx.strokeStyle = '#1a1440'
-      ctx.lineWidth = 3
-      ctx.stroke()
-      ctx.fillStyle = '#fff6d8'
-      ctx.beginPath()
-      ctx.ellipse(r * 0.05, r * 0.28, r * 0.48, r * 0.34, 0, 0, 7)
-      ctx.fill()
-      const wing = Math.sin(t * (state === 'play' ? 22 : 6)) * r * 0.35
-      ctx.fillStyle = '#ffe14a'
-      ctx.beginPath()
-      ctx.ellipse(-r * 0.15, wing, r * 0.45, r * 0.22, -0.4, 0, 7)
-      ctx.fill()
-      ctx.stroke()
-      ctx.fillStyle = '#fff'
-      ctx.beginPath()
-      ctx.arc(r * 0.38, -r * 0.18, r * 0.28, 0, 7)
-      ctx.fill()
-      ctx.stroke()
-      ctx.fillStyle = '#1a1440'
-      ctx.beginPath()
-      ctx.arc(r * 0.46, -r * 0.18, r * 0.1, 0, 7)
-      ctx.fill()
-      ctx.fillStyle = '#ff5a3c'
-      ctx.beginPath()
-      ctx.moveTo(r * 0.55, 0)
-      ctx.lineTo(r * 1.25, r * 0.12)
-      ctx.lineTo(r * 0.55, r * 0.32)
-      ctx.closePath()
-      ctx.fill()
-      ctx.restore()
-      ctx.fillStyle = '#ffd36b'
-      ctx.font = '700 42px "Lilita One", system-ui'
-      ctx.textAlign = 'center'
-      ctx.lineWidth = 8
-      ctx.strokeStyle = '#1a1440'
-      if (state === 'ready') {
-        ctx.strokeText('Tap to fly', W / 2, H * 0.24)
-        ctx.fillStyle = '#ffd23f'
-        ctx.fillText('Tap to fly', W / 2, H * 0.24)
-      } else {
-        ctx.strokeText(String(score), W / 2, H * 0.16)
-        ctx.fillStyle = '#fff'
-        ctx.fillText(String(score), W / 2, H * 0.16)
-      }
-    }
-    let raf = 0
-    const loop = (ts: number) => {
-      const dt = Math.min(0.033, (ts - last) / 1000 || 0)
-      last = ts
-      step(dt)
-      draw()
-      raf = requestAnimationFrame(loop)
+      setTimeout(() => api.over(score, 'The bird hit a pipe.'), 450)
     }
     canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); flap() })
-    const ro = new ResizeObserver(size)
+    const ro = new ResizeObserver(() => { resize(renderer, camera, stage); present.resize(stage.clientWidth, stage.clientHeight) })
     ro.observe(stage)
-    size()
+    resize(renderer, camera, stage)
+    let raf = 0
+    let last = performance.now()
+    const loop = (now: number) => {
+      const dt = Math.min(0.033, (now - last) / 1000 || 0)
+      last = now
+      if (state === 'ready') bird.position.y = 2.2 + Math.sin(now / 300) * 0.15
+      else {
+        v -= 9.5 * dt
+        y += v * dt
+        bird.position.y = y
+        bird.rotation.z = Math.max(-0.8, Math.min(0.9, v * 0.12))
+        wing.rotation.z = Math.sin(now / 40) * 0.6
+      }
+      if (state === 'play') {
+        spawn -= dt
+        if (spawn <= 0) { spawn = 1.45; addPipe() }
+        for (const p of pipes) {
+          p.group.position.x -= 3.1 * dt
+          if (!p.scored && p.group.position.x < bird.position.x) {
+            p.scored = true
+            score++
+            api.score(score)
+            sfx.play('pop')
+          }
+          const dx = Math.abs(p.group.position.x - bird.position.x)
+          if (dx < 0.7 && (y > p.gapY + 0.85 || y < p.gapY - 0.85)) die()
+        }
+        if (y < 0.2 || y > 6.5) die()
+      }
+      for (let i = pipes.length - 1; i >= 0; i--) if (pipes[i].group.position.x < -10) {
+        scene.remove(pipes[i].group)
+        pipes.splice(i, 1)
+      }
+      present.render(dt)
+      raf = requestAnimationFrame(loop)
+    }
     raf = requestAnimationFrame(loop)
     return {
       key(k: string) { if (k === ' ' || k === 'ArrowUp' || k === 'w') flap() },
-      stop() { cancelAnimationFrame(raf); ro.disconnect() },
+      stop() { cancelAnimationFrame(raf); ro.disconnect(); stopMusic(); present.dispose(); bin.dispose(); renderer.dispose(); renderer.forceContextLoss() },
     }
   },
 }

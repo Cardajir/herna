@@ -25,7 +25,17 @@ h1, h2, h3, .go, .gold, .card strong, .ready b {
   font-weight: 400;
   margin: 0;
 }
-.home { height: 100%; overflow: auto; padding: max(12px, env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom)); }
+.home { position: relative; height: 100%; overflow: auto; padding: max(12px, env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom)); }
+.hub3d { position: sticky; top: 0; width: 100%; height: 220px; display: block; pointer-events: none; margin: -12px -14px 0; width: calc(100% + 28px); }
+.shop { position: absolute; left: 8px; right: 8px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; gap: 6px; justify-content: center; z-index: 3; }
+.shop button { min-height: 40px; padding: 0 10px; border-radius: 12px; background: rgba(8,12,30,.72); border: 2px solid #ffd23f; color: #fff; font-weight: 800; font-size: 13px; }
+.shop button:disabled { opacity: .55; }
+.coach, .daily { position: absolute; left: 16px; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 6; background: linear-gradient(#fff, #e7ecff); color: #1a1440; border-radius: 18px; padding: 14px; box-shadow: 0 8px 0 #8f98c8; font-weight: 800; }
+.coach button, .daily button { margin-top: 8px; }
+.levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.levels button { min-height: 48px; border-radius: 12px; background: #eef2ff; color: #1a1440; font-family: "Lilita One", system-ui; }
+.fade { position: fixed; inset: 0; background: #070b18; z-index: 80; pointer-events: none; animation: fadeout .35s forwards; }
+@keyframes fadeout { from { opacity: 1; } to { opacity: 0; } }
 .topbar { display: flex; justify-content: space-between; align-items: center; }
 .coins, .icon-btn, .chip, .go, .gold, .modes button, .panel, .card, .hud {
   box-shadow: 0 6px 0 rgba(0, 0, 0, .28);
@@ -82,7 +92,8 @@ h1, h2, h3, .go, .gold, .card strong, .ready b {
 }
 .card.feat { grid-column: 1 / -1; aspect-ratio: 16/9; border-color: var(--gold); box-shadow: 0 0 0 3px #a86a00, 0 8px 0 rgba(0,0,0,.3); }
 .card i, .card em, .card span { font-style: normal; font-weight: 800; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
-.card i { background: rgba(0,0,0,.35); border-radius: 999px; padding: 4px 8px; }
+.card i, .lvbtn { background: rgba(0,0,0,.35); border-radius: 999px; padding: 4px 8px; }
+.lvbtn { position: absolute; top: 40px; left: 12px; font-size: 11px; }
 .card em { position: absolute; left: 12px; bottom: 46px; }
 .card strong { position: absolute; left: 12px; right: 12px; bottom: 12px; font-size: clamp(26px, 7vw, 40px); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); }
 .card.feat strong { font-size: 42px; }

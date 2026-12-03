@@ -1,6 +1,8 @@
-import { sfx } from './audio'
+import { sfx, startMusic, stopMusic } from './audio'
 import { banner } from './fx'
+import { mountHub } from './hub3d'
 import { loadScores, onlineEnabled, submitScore } from './leaderboard'
+import { claimDaily, dailyState, markTutorial, qualitySetting, saveStars, seenTutorial, setQuality, SKIN_COST, type QSetting } from './meta'
 import { playerId, store } from './storage'
 import { GAMES, type GameDef, type RunningGame } from './games'
 
@@ -25,11 +27,19 @@ let mode = store.get('mode', 'offline')
 let lbGame = store.get('lbGame', 'blocks')
 let nick = store.get('nick', '')
 let running: RunningGame | null = null
+let hub: { stop(): void } | null = null
 let current: GameDef | null = null
 let overlayAction: (() => void) | null = null
 
 function esc(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+}
+
+function fade() {
+  const el = document.createElement('div')
+  el.className = 'fade'
+  document.body.append(el)
+  el.addEventListener('animationend', () => el.remove())
 }
 
 export function boot() {
@@ -49,10 +59,13 @@ export function boot() {
 
 function render() {
   if (current) return
+  hub?.stop()
+  const daily = dailyState()
   app.innerHTML = `
   <main class="home">
     <header class="topbar">
       <div class="coins" id="coins"><span>◆</span><b>${coins()}</b></div>
+      <button class="icon-btn" id="quality" aria-label="Graphics quality">${qualitySetting()}</button>
       <button class="icon-btn ${sfx.muted ? 'off' : ''}" id="mute" aria-label="Toggle sound">${sfx.muted ? '🔇' : '🔊'}</button>
     </header>
     <div class="logo"><h1>ARCADE</h1><p>The games from the ads. Without the ads.</p></div>
@@ -69,6 +82,30 @@ function render() {
     const b = document.getElementById('mute')!
     b.textContent = off ? '🔇' : '🔊'
     b.classList.toggle('off', off)
+    if (off) stopMusic()
+    else startMusic('hub')
+  }
+  document.getElementById('quality')!.onclick = () => {
+    const order: QSetting[] = ['auto', 'low', 'med', 'high']
+    const next = order[(order.indexOf(qualitySetting()) + 1) % order.length]
+    setQuality(next)
+    document.getElementById('quality')!.textContent = next
+  }
+  hub = mountHub(document.querySelector('.home')!)
+  startMusic('hub')
+  if (!daily.claimed) {
+    const box = document.createElement('div')
+    box.className = 'daily'
+    box.innerHTML = `<b>Daily reward · day ${daily.next}</b><p>Come back each day. The streak climbs for a week.</p><button class="go" id="claim">Claim</button>`
+    document.querySelector('.home')!.append(box)
+    document.getElementById('claim')!.onclick = () => {
+      const reward = claimDaily()
+      addCoins(0)
+      document.querySelector('#coins b')!.textContent = String(coins())
+      box.remove()
+      banner('+' + reward, '#ffd23f')
+      sfx.play('win')
+    }
   }
   document.querySelector('.modes')!.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button')
@@ -85,7 +122,20 @@ function renderPanel() {
   const panel = document.getElementById('panel')
   if (!panel) return
   if (mode === 'offline') {
-    panel.innerHTML = `<section class="panel"><h3>Airplane mode</h3><p>Install the app once and every game works without internet. Coins and levels stay on this device.</p></section>`
+    panel.innerHTML = `<section class="panel"><h3>Airplane mode</h3><p>Install the app once and every game works without internet. Coins and levels stay on this device.</p><button class="gold" id="theme">Next theme · ${SKIN_COST}</button></section>`
+    document.getElementById('theme')!.onclick = () => {
+      const cur = store.get('theme', 0)
+      const next = (cur + 1) % 3
+      if (next !== 0 && !store.get('theme:' + next, false)) {
+        if (store.get('coins', 0) < SKIN_COST) { banner('Need ' + SKIN_COST + ' coins', '#ffd23f'); return }
+        store.set('coins', store.get('coins', 0) - SKIN_COST)
+        store.set('theme:' + next, true)
+      }
+      store.set('theme', next)
+      for (const g of GAMES) store.set('skin:' + g.id, next)
+      document.querySelector('#coins b')!.textContent = String(store.get('coins', 0))
+      banner(next === 0 ? 'Classic theme' : 'Theme ' + next, '#ffd23f')
+    }
     return
   }
   panel.innerHTML = onlineEnabled()
@@ -133,12 +183,41 @@ function renderList() {
     const b = bestOf(g)
     const badge = g.lv ? `Level ${b}` : b != null ? `★ ${b}${g.unit || ''}` : g.tag
     return `<button class="card ${g.feat ? 'feat' : ''}" data-id="${g.id}" style="--accent:${g.accent};animation-delay:${i * 40}ms">
-      <i>${badge}</i><em>${esc(g.theme)}</em><strong>${esc(g.name)}</strong><span>${esc(g.tag)}</span>
+      <i>${badge}</i>${g.lv ? `<b class="lvbtn" data-id="${g.id}">Levels</b>` : ''}<em>${esc(g.theme)}</em><strong>${esc(g.name)}</strong><span>${esc(g.tag)}</span>
     </button>`
   }).join('')
   list.addEventListener('click', (e) => {
+    const lv = (e.target as HTMLElement).closest('.lvbtn') as HTMLElement | null
+    if (lv) {
+      e.stopPropagation()
+      openLevels(lv.dataset.id || '')
+      return
+    }
     const c = (e.target as HTMLElement).closest('.card') as HTMLButtonElement | null
     if (c) go(c.dataset.id || '')
+  })
+}
+
+function openLevels(id: string) {
+  const g = GAMES.find((x) => x.id === id)
+  if (!g) return
+  const max = store.get('lvl:' + g.id, 1)
+  const sheet = document.createElement('div')
+  sheet.className = 'overlay on'
+  const buttons = Array.from({ length: max }, (_, i) => {
+    const n = i + 1
+    const stars = store.get(`stars:${g.id}:${n}`, 0)
+    return `<button data-n="${n}">${n}<small>${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</small></button>`
+  }).join('')
+  sheet.innerHTML = `<div class="sheet"><h3>Choose a level</h3><div class="levels">${buttons}</div><button class="go alt" id="closeLv">Back</button></div>`
+  document.body.append(sheet)
+  sheet.querySelector('#closeLv')!.addEventListener('click', () => sheet.remove())
+  sheet.querySelector('.levels')!.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button')
+    if (!b) return
+    store.set('lvl:' + g.id, Number(b.dataset.n))
+    sheet.remove()
+    go(g.id)
   })
 }
 
@@ -153,10 +232,16 @@ function route(id: string) {
   if (!g) {
     running?.stop()
     running = null
+    stopMusic()
     current = null
+    fade()
     render()
     return
   }
+  hub?.stop()
+  hub = null
+  stopMusic()
+  fade()
   current = g
   const b = bestOf(g)
   app.innerHTML = `
@@ -210,6 +295,7 @@ function start() {
       right.textContent = String(n)
     },
     level(n, msg, next, stars = 3) {
+      if (g.lv) saveStars(g.id, n, stars)
       const gain = 20 + stars * 15
       addCoins(gain)
       sfx.play('win')
@@ -242,6 +328,13 @@ function start() {
     },
     restart() { start() },
   }) || null
+  if (g.tutorial && !seenTutorial(g.id)) {
+    const coach = document.createElement('div')
+    coach.className = 'coach'
+    coach.innerHTML = `<p>${esc(g.tutorial)}</p><button class="go" id="got">Got it</button>`
+    stage.append(coach)
+    document.getElementById('got')!.onclick = () => { markTutorial(g.id); coach.remove() }
+  }
 }
 
 function showOverlay(title: string, msg: string, big: string, sub: string, btn: string, act: (() => void) | null, stars: number, win: boolean) {

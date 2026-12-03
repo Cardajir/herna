@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { pixelCap } from '../meta'
 
 export class Bin {
   geos: THREE.BufferGeometry[] = []
@@ -26,17 +27,17 @@ export class Bin {
   }
 }
 
-export function makeRenderer(canvas: HTMLCanvasElement) {
+export function makeRenderer(canvas: HTMLCanvasElement, alpha = false) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
-    alpha: false,
+    alpha,
     powerPreference: 'high-performance',
   })
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.12
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelCap()))
   return renderer
 }
 

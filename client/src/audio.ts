@@ -106,6 +106,10 @@ export const sfx = (() => {
       if (muted) return
       try { bank[name]?.() } catch { /* ignore */ }
     },
+    note(freq: number, dur = 0.18, vol = 0.03) {
+      if (muted) return
+      try { tone(freq, dur, 'sine', vol) } catch { /* ignore */ }
+    },
     buzz(pattern: number | number[]) {
       if (muted || !navigator.vibrate) return
       try { navigator.vibrate(pattern) } catch { /* ignore */ }
@@ -114,7 +118,34 @@ export const sfx = (() => {
       muted = !muted
       store.set('mute', muted)
       if (!muted) this.play('pop')
+      else stopMusic()
       return muted
     },
   }
 })()
+
+let musicTimer = 0
+let musicStep = 0
+const SCALES: Record<string, number[]> = {
+  hub: [262, 330, 392, 523, 392, 330],
+  crowd: [196, 247, 294, 392, 294, 247],
+  play: [330, 392, 494, 587, 494, 392],
+}
+
+export function startMusic(kind: 'hub' | 'crowd' | 'play' = 'play') {
+  stopMusic()
+  if (sfx.muted) return
+  const scale = SCALES[kind]
+  musicTimer = window.setInterval(() => {
+    if (sfx.muted) return
+    sfx.unlock()
+    const f = scale[musicStep % scale.length]
+    musicStep++
+    sfx.note(f, 0.22, 0.028)
+  }, 420)
+}
+
+export function stopMusic() {
+  if (musicTimer) window.clearInterval(musicTimer)
+  musicTimer = 0
+}
