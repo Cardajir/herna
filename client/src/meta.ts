@@ -15,7 +15,7 @@ export function setQuality(v: QSetting) {
 export function effectiveQuality(): Tier {
   const s = qualitySetting()
   if (s !== 'auto') return s
-  const fps = store.get('fps', 48)
+  const fps = store.get('fps', 30)
   if (fps < 36) return 'low'
   if (fps > 54) return 'high'
   return 'med'

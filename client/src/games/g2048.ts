@@ -172,10 +172,14 @@ export const game2048: GameDef = {
     }
     const fit = () => {
       resize(renderer, camera, stage)
-      const aspect = Math.max(0.45, camera.aspect)
-      const dist = 6.8 / aspect
-      camera.position.set(0, dist * 0.85, dist * 0.7)
-      camera.lookAt(0, 0, 0)
+      camera.fov = 36
+      const aspect = Math.max(0.4, camera.aspect)
+      const half = 3.55
+      const tan = Math.tan((camera.fov * Math.PI) / 360)
+      const dist = (half / (tan * Math.min(aspect, 0.85))) * 1.22
+      camera.position.set(0, dist * 0.72, dist * 0.48)
+      camera.lookAt(0, -0.15, 0)
+      camera.updateProjectionMatrix()
       present.resize(stage.clientWidth, stage.clientHeight)
     }
     const ro = new ResizeObserver(fit)

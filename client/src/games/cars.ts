@@ -309,8 +309,8 @@ export const carsGame: GameDef = {
       resize(renderer, camera, stage)
       const span = N * S + 2
       const aspect = Math.max(0.45, camera.aspect)
-      const dist = span / (2 * Math.tan((camera.fov * Math.PI) / 360) * aspect) * 0.68
-      camera.position.set(0, dist * 0.95, dist * 0.72)
+      const dist = span / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.min(aspect, 0.85))
+      camera.position.set(0, dist * 0.95, dist * 0.28)
       camera.lookAt(0, 0, 0)
       camera.updateProjectionMatrix()
     }

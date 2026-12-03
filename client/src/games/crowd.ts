@@ -78,13 +78,13 @@ export const crowdGame: GameDef = {
     }
     const stars = '★★★'.slice(0, store.get(`stars:crowd:${lvl}`, 0)).padEnd(3, '☆')
     hud.innerHTML = `<b>LEVEL ${lvl}</b><span>${biome.name} ${stars}</span><span>Drag to steer · blue grows, red hurts</span>`
-    stage.append(hud)
     const shop = document.createElement('div')
     shop.className = 'shop'
+    hud.append(shop)
+    stage.append(hud)
     const cost = (id: string, price: number, label: string) =>
       `<button data-perk="${id}" ${perks[id as keyof typeof perks] ? 'disabled' : ''}>${perks[id as keyof typeof perks] ? 'Owned' : label + ' · ' + price}</button>`
     shop.innerHTML = cost('army', 80, '+5 start') + cost('shield', 120, 'Shield') + cost('lucky', 100, 'Lucky gates')
-    stage.append(shop)
 
     const bin = new Bin()
     const renderer = makeRenderer(canvas)
