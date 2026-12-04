@@ -8,6 +8,62 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+/* ---- real models (KayKit, CC0) ---- */
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+let assetsP = null
+function loadAssets() {
+  if (assetsP) return assetsP
+  const base = import.meta.env.BASE_URL + 'models/kk/'
+  const get = (f) => new Promise((res, rej) => loader.load(base + f, res, undefined, rej))
+  assetsP = Promise.all([get('knight.glb'), get('skeleton.glb'), get('world.glb')]).then(([knight, skel, world]) => ({ knight, skel, world }))
+  assetsP.catch(() => (assetsP = null))
+  return assetsP
+}
+function bakeMeshes(root, keep) {
+  root.updateMatrixWorld(true)
+  const parts = [], v = new THREE.Vector3(), nrm = new THREE.Vector3()
+  let map = null
+  root.traverse((o) => {
+    if (!o.isMesh || (keep && !keep(o.name))) return
+    map = map || o.material?.map || null
+    const src = o.geometry, pos = src.getAttribute('position'), out = new Float32Array(pos.count * 3)
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3))
+    const uv = src.getAttribute('uv'), uo = new Float32Array(pos.count * 2); if (uv) for (let i = 0; i < pos.count; i++) { uo[i * 2] = uv.getX(i); uo[i * 2 + 1] = uv.getY(i) } g.setAttribute('uv', new THREE.BufferAttribute(uo, 2))
+    if (src.index) g.setIndex(src.index.clone())
+    const flat = g.index ? g.toNonIndexed() : g; if (flat !== g) g.dispose(); parts.push(flat)
+  })
+  const merged = parts.length ? mergeGeometries(parts, false) : null
+  parts.forEach((p) => p.dispose())
+  merged?.computeVertexNormals()
+  return { geo: merged, map }
+}
+function bakeCharacter(gltf, keep, height) {
+  const clip = (n) => THREE.AnimationClip.findByName(gltf.animations, n)
+  const mixer = new THREE.AnimationMixer(gltf.scene)
+  const poseAt = (c, t) => { mixer.stopAllAction(); const a = mixer.clipAction(c); a.reset().play(); a.paused = true; a.time = t; mixer.update(0) }
+  const frames = []
+  const run = clip('Running_A'), fight = clip('1H_Melee_Attack_Chop'), cheer = clip('Cheer')
+  let map = null
+  for (let i = 0; i < 8; i++) { poseAt(run, (i / 8) * run.duration); const b = bakeMeshes(gltf.scene, keep); map = map || b.map; frames.push(['run' + i, b.geo]) }
+  if (fight) for (let i = 0; i < 3; i++) { poseAt(fight, fight.duration * (0.2 + i * 0.25)); frames.push(['fight' + i, bakeMeshes(gltf.scene, keep).geo]) }
+  if (cheer) for (let i = 0; i < 2; i++) { poseAt(cheer, cheer.duration * (0.3 + i * 0.25)); frames.push(['cheer' + i, bakeMeshes(gltf.scene, keep).geo]) }
+  const g0 = frames[0][1]; g0.computeBoundingBox()
+  const bb = g0.boundingBox, sc = height / Math.max(0.001, bb.max.y - bb.min.y), drop = -bb.min.y
+  frames.forEach(([, g]) => { g.translate(0, drop, 0); g.scale(sc, sc, sc) })
+  return { frames, map }
+}
+function bakeProp(scene, height) {
+  const { geo, map } = bakeMeshes(scene)
+  geo.computeBoundingBox(); const bb = geo.boundingBox, sc = height ? height / Math.max(0.001, bb.max.y - bb.min.y) : 1
+  geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(sc, sc, sc); geo.computeBoundingBox()
+  return { geo, map }
+}
+
 import { sfx } from '../audio'
 import { effectiveQuality } from '../meta'
 import { store } from '../storage'
@@ -40,7 +96,7 @@ export function mountCrowd3D(stage, api) {
   const hi = q !== 'low'
   if (!document.getElementById('c3css')) { const s = document.createElement('style'); s.id = 'c3css'; s.textContent = CSS; document.head.append(s) }
   const wrap = document.createElement('div'); wrap.className = 'c3'
-  wrap.innerHTML = `<canvas></canvas><div class="lv">LEVEL ${lvl}</div><div class="bar"><i></i></div><div class="cgo"><b>HOLD &amp; DRAG</b>to lead your crowd</div><svg class="hand" viewBox="0 0 54 54"><path d="M20 30V10a4 4 0 0 1 8 0v14l2-1a4 4 0 0 1 5 2l1 1 2-1a4 4 0 0 1 5 3l2 0a4 4 0 0 1 4 4v8c0 7-6 12-13 12h-6c-5 0-8-3-10-6l-7-11a4 4 0 0 1 6-5z" fill="#fff" stroke="#1a1440" stroke-width="3" stroke-linejoin="round"/></svg>`
+  wrap.innerHTML = `<canvas></canvas><div class="lv">LEVEL ${lvl}</div><div class="bar"><i></i></div><div class="cgo"><b>LOADING…</b>getting the army ready</div><svg class="hand" viewBox="0 0 54 54"><path d="M20 30V10a4 4 0 0 1 8 0v14l2-1a4 4 0 0 1 5 2l1 1 2-1a4 4 0 0 1 5 3l2 0a4 4 0 0 1 4 4v8c0 7-6 12-13 12h-6c-5 0-8-3-10-6l-7-11a4 4 0 0 1 6-5z" fill="#fff" stroke="#1a1440" stroke-width="3" stroke-linejoin="round"/></svg>`
   stage.append(wrap)
   const canvas = wrap.querySelector('canvas'), barFill = wrap.querySelector('.bar i'), goEl = wrap.querySelector('.cgo'), handEl = wrap.querySelector('.hand')
   const mkTag = (cls) => { const e = document.createElement('div'); e.className = 'tag ' + cls; wrap.append(e); return e }
@@ -162,7 +218,6 @@ export function mountCrowd3D(stage, api) {
     const core = new THREE.InstancedMesh(G(new THREE.SphereGeometry(0.1, 8, 6)), M(new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.5, emissive: 0x806000, emissiveIntensity: 0.2 })), N)
     const bush = new THREE.InstancedMesh(G(new THREE.IcosahedronGeometry(0.7, 1)), M(new THREE.MeshStandardMaterial({ color: 0x4fae3c, roughness: 0.8, flatShading: true })), N)
     const rock = new THREE.InstancedMesh(G(new THREE.DodecahedronGeometry(0.45, 0)), M(new THREE.MeshStandardMaterial({ color: 0x9aa3a8, roughness: 0.8, flatShading: true })), N)
-    bush.castShadow = rock.castShadow = hi
     const col = new THREE.Color(), pc = ['#ff8fc8', '#ffffff', '#7fd6ff', '#ffb35a']
     let fi = 0, bi = 0, ri = 0, ci = 0
     for (let i = 0; i < N; i++) {
@@ -171,11 +226,10 @@ export function mountCrowd3D(stage, api) {
         const pcol = pc[(Math.random() * pc.length) | 0]
         for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; fm.makeTranslation(x + Math.cos(a) * 0.17, 1.66, z + Math.sin(a) * 0.17); petal.setMatrixAt(fi, fm); petal.setColorAt(fi++, col.set(pcol)) }
         fm.makeTranslation(x, 1.7, z); core.setMatrixAt(ci++, fm)
-      } else if (r < 0.82) { const sc = 0.7 + Math.random() * 0.6; fm.makeScale(sc, sc * 0.8, sc).setPosition(x + sx * 0.8, 1.75, z); bush.setMatrixAt(bi++, fm) }
-      else { const sc = 0.6 + Math.random() * 0.8; fm.makeScale(sc, sc * 0.7, sc).setPosition(x + sx * 0.6, 1.65, z); rock.setMatrixAt(ri++, fm) }
+      }
     }
     petal.count = fi; core.count = ci; bush.count = bi; rock.count = ri
-    scene.add(petal, core, bush, rock)
+    scene.add(petal, core)
   }
   // finish line
   {
@@ -224,91 +278,109 @@ export function mountCrowd3D(stage, api) {
     })
   }
 
-  /* ---- runners ---- */
-  const bodyGeo = G(new THREE.CapsuleGeometry(0.25, 0.3, 4, 12)), headGeo = G(new THREE.SphereGeometry(0.23, 16, 12))
-  const unitMat = (c) => M(new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.2, emissive: c, emissiveIntensity: 0.08 }))
-  function makeSquad(color, cap) {
-    const mat = unitMat(color)
-    const body = new THREE.InstancedMesh(bodyGeo, mat, cap), head = new THREE.InstancedMesh(headGeo, mat, cap)
-    body.castShadow = head.castShadow = hi; body.count = head.count = 0
-    body.instanceMatrix.setUsage(THREE.DynamicDrawUsage); head.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-    body.frustumCulled = head.frustumCulled = false
-    scene.add(body, head)
-    return { body, head, u: [] }
-  }
+  /* ---- runners: baked KayKit knights (you) and skeletons (them) ---- */
   const slot = (i) => { const a = i * 2.39996, r = SPACING * Math.sqrt(i); return [Math.cos(a) * r, Math.sin(a) * r * 0.9] }
-  const me = makeSquad(BLUE, MAXU)
+  const makeSquad = () => ({ u: [] })
+  const me = makeSquad()
   for (const r of rows) if (r.t === 'e') {
-    r.sq = makeSquad(RED, 70)
+    r.sq = makeSquad()
     const m = Math.min(r.n, 70)
-    for (let i = 0; i < m; i++) { const [x, z] = slot(i); r.sq.u.push({ x, z, tx: x, tz: z, s: 1, ph: Math.random() * 6 }) }
+    for (let i = 0; i < m; i++) { const [x, z] = slot(i); r.sq.u.push({ x, z, tx: x, tz: z, s: 1, ph: Math.random() * 8 }) }
     r.tag = mkTag('foe')
   }
   const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), vv = new THREE.Vector3(), ss = new THREE.Vector3(), ee = new THREE.Euler()
-  function drawSquad(sq, cx, cz, run, time, face = 0) {
-    let k = 0
+  function makeKind(frames, map, cap) {
+    const mat = M(new THREE.MeshStandardMaterial({ map, roughness: 0.6, metalness: 0.05 }))
+    const meshes = {}, n = {}
+    for (const [k, g] of frames) { G(g); const m = new THREE.InstancedMesh(g, mat, cap); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); meshes[k] = m }
+    return { meshes, n, cap, begin() { for (const k in meshes) n[k] = 0 }, put(k, mat4) { const m = meshes[k] || meshes.run0; const kk = meshes[k] ? k : 'run0'; const i = n[kk]; if (i >= cap) return; m.setMatrixAt(i, mat4); n[kk] = i + 1 }, end() { for (const k in meshes) { meshes[k].count = n[k]; meshes[k].instanceMatrix.needsUpdate = true } } }
+  }
+  let ally = null, foes = null
+  // blob shadows
+  const blobTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(70,25,5,.55)'); gr.addColorStop(1, 'rgba(70,25,5,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return T(new THREE.CanvasTexture(c)) })()
+  const blobGeo = G(new THREE.PlaneGeometry(0.75, 0.6)); blobGeo.rotateX(-Math.PI / 2)
+  const blobs = new THREE.InstancedMesh(blobGeo, M(new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })), 320)
+  blobs.frustumCulled = false; blobs.count = 0; scene.add(blobs)
+  let nb = 0
+  const UNIT_H = 1.05
+  function drawSquad(sq, kind, cx, cz, mode, time, face = 0) {
+    if (!kind) return
     for (let i = 0; i < sq.u.length; i++) {
       const u = sq.u[i]
       u.x += (u.tx - u.x) * 0.18; u.z += (u.tz - u.z) * 0.18
       if (u.s < 1) u.s = Math.min(1, u.s + 0.09)
-      const ph = time * (run ? 15 : 4) + u.ph, bob = run ? Math.abs(Math.sin(ph)) * 0.16 : Math.abs(Math.sin(ph)) * 0.03
       const sc = u.s < 1 ? (u.s < 0.6 ? u.s * 1.9 : 1.14 - (u.s - 0.6) * 0.35) : 1
-      ee.set(run ? -0.18 : 0, face, Math.sin(ph) * (run ? 0.12 : 0.03)); qq.setFromEuler(ee)
-      vv.set(cx + u.x, 0.42 + bob, cz + u.z); ss.set(sc, sc, sc); mm.compose(vv, qq, ss); sq.body.setMatrixAt(k, mm)
-      vv.set(cx + u.x, 0.98 + bob, cz + u.z - (run ? 0.06 : 0)); mm.compose(vv, qq, ss); sq.head.setMatrixAt(k, mm)
-      k++
+      let key = 'run0'
+      if (mode === 'run') key = 'run' + (Math.floor(time * 13 + u.ph) % 8)
+      else if (mode === 'fight') key = 'fight' + (Math.floor(time * 7 + u.ph) % 3)
+      else if (mode === 'cheer') key = 'cheer' + (Math.floor(time * 4 + u.ph) % 2)
+      ee.set(0, face, 0); qq.setFromEuler(ee); vv.set(cx + u.x, 0, cz + u.z); ss.set(sc, sc, sc); mm.compose(vv, qq, ss); kind.put(key, mm)
+      if (nb < 320) { vv.y = 0.02; ss.set(sc, 1, sc); qq.identity(); mm.compose(vv, qq, ss); blobs.setMatrixAt(nb++, mm) }
     }
-    sq.body.count = sq.head.count = k
-    sq.body.instanceMatrix.needsUpdate = sq.head.instanceMatrix.needsUpdate = true
   }
   function setCount(sq, n, cx, cz, color) {
     const m = Math.min(n, sq === me ? MAXU : 70)
     while (sq.u.length < m) {
       const i = sq.u.length, [x, z] = slot(i), src = sq.u[(Math.random() * Math.max(1, i)) | 0]
-      sq.u.push({ x: src ? src.x : 0, z: src ? src.z : 0, tx: x, tz: z, s: 0, ph: Math.random() * 6 })
+      sq.u.push({ x: src ? src.x : 0, z: src ? src.z : 0, tx: x, tz: z, s: 0, ph: Math.random() * 8 })
     }
     while (sq.u.length > m) { const u = sq.u.pop(); shatter(cx + u.x, 0.6, cz + u.z, color, 3, 0.6) }
   }
   const radius = (n) => SPACING * Math.sqrt(Math.min(n, MAXU)) + 0.3
 
-  /* ---- tower ---- */
-  const brickGeo = G(new RoundedBoxGeometry(0.95, 0.6, 0.95, 2, 0.1))
-  const rows_ = Math.min(14, 6 + Math.floor(Math.log2(bossStart + 1)))
-  const bricks = []
-  const tower = new THREE.InstancedMesh(brickGeo, M(new THREE.MeshPhysicalMaterial({ roughness: 0.4, clearcoat: 0.5 })), 5 * 4 * rows_ + 40)
-  tower.castShadow = hi; tower.receiveShadow = hi; tower.frustumCulled = false
-  {
-    const col = new THREE.Color(), pal = ['#e8364f', '#ff4f5e', '#c92a42', '#f0626f']
-    for (let y = 0; y < rows_; y++) for (let x = 0; x < 5; x++) for (let z = 0; z < 4; z++) {
-      if (y < rows_ - 1 && x > 0 && x < 4 && z > 0 && z < 3) continue
-      const b = { x: (x - 2) * 1.0, y: 0.3 + y * 0.62, z: -END - 2 - z * 1.0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, fly: false, gone: false }
-      bricks.push(b); tower.setColorAt(bricks.length - 1, col.set(pal[(x + y + z) % pal.length]))
-    }
-    for (let x = 0; x < 5; x += 2) for (const z of [0, 3]) { const b = { x: (x - 2) * 1.0, y: 0.3 + rows_ * 0.62, z: -END - 2 - z, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, fly: false, gone: false }; bricks.push(b); tower.setColorAt(bricks.length - 1, col.set('#d8dce8')) }
-    tower.count = bricks.length
-    scene.add(tower)
-  }
-  const flagPole = new THREE.Mesh(G(new THREE.CylinderGeometry(0.06, 0.06, 2.6)), M(new THREE.MeshStandardMaterial({ color: 0x1a1440 })))
-  flagPole.position.set(0, 0.3 + rows_ * 0.62 + 1.6, -END - 3.5); scene.add(flagPole)
-  const flag = new THREE.Mesh(G(new THREE.PlaneGeometry(1.4, 0.9, 8, 1)), M(new THREE.MeshStandardMaterial({ color: 0xff2d55, side: THREE.DoubleSide, emissive: 0x801030, emissiveIntensity: 0.3 })))
-  flag.position.set(0.7, flagPole.position.y + 0.8, -END - 3.5); scene.add(flag)
+  /* ---- the enemy castle and scenery (KayKit Medieval Hexagon) ---- */
+  const CASTLE_Z = -END - 3.2
+  let castle = null, castleShake = 0, castleFall = 0
   const bossTag = mkTag('boss')
-  function drawTower(dt) {
-    for (let i = 0; i < bricks.length; i++) {
-      const b = bricks[i]
-      if (b.fly) { b.vy -= 20 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.rx += dt * 6; b.ry += dt * 5; if (b.y < -6) { b.fly = false; b.gone = true } }
-      if (b.gone) { mm.makeScale(0, 0, 0) } else { ee.set(b.rx, b.ry, 0); qq.setFromEuler(ee); vv.set(b.x, b.y, b.z); ss.set(1, 1, 1); mm.compose(vv, qq, ss) }
-      tower.setMatrixAt(i, mm)
+  function buildWorld(world) {
+    const S = world.scenes
+    const propMat = (map) => M(new THREE.MeshStandardMaterial({ map, roughness: 0.75 }))
+    const inst = (sceneIdx, height, spots) => {
+      const { geo, map } = bakeProp(S[sceneIdx], height); G(geo)
+      const im = new THREE.InstancedMesh(geo, propMat(map), spots.length); im.castShadow = hi; im.receiveShadow = hi
+      spots.forEach(([x, y, z, rot, sc], i) => { ee.set(0, rot, 0); qq.setFromEuler(ee); vv.set(x, y, z); ss.set(sc, sc, sc); mm.compose(vv, qq, ss); im.setMatrixAt(i, mm) })
+      scene.add(im); return im
     }
-    tower.instanceMatrix.needsUpdate = true
+    const rnd = (a, b) => a + Math.random() * (b - a)
+    const trees = [[], [], [], []], rocks = [[], []], hills = [], mounts = []
+    for (let z = 8; z > -LEN + 6; z -= 3.4) for (const sx of [-1, 1]) {
+      const r = Math.random(), x = sx * rnd(HALF + 2.6, HALF + 6.5)
+      if (r < 0.55) trees[(Math.random() * 4) | 0].push([x, 1.5, z + rnd(-1, 1), rnd(0, 6.3), rnd(0.8, 1.25)])
+      else if (r < 0.75) rocks[(Math.random() * 2) | 0].push([sx * rnd(HALF + 2.2, HALF + 4), 1.5, z, rnd(0, 6.3), rnd(0.7, 1.2)])
+    }
+    for (let z = 2; z > -LEN + 6; z -= 9) for (const sx of [-1, 1]) {
+      if (Math.random() < 0.5) hills.push([sx * rnd(HALF + 8, HALF + 11), 1.4, z + rnd(-3, 3), rnd(0, 6.3), rnd(0.9, 1.2)])
+      else mounts.push([sx * rnd(HALF + 9, HALF + 13), 1.4, z + rnd(-3, 3), rnd(0, 6.3), rnd(0.9, 1.3)])
+    }
+    ;[[0, 2.6], [1, 2.0], [2, 2.4], [3, 2.2]].forEach(([k, h], i) => trees[i].length && inst(k, h, trees[i]))
+    rocks[0].length && inst(4, 0.7, rocks[0]); rocks[1].length && inst(5, 0.9, rocks[1])
+    hills.length && inst(7, 2.2, hills); mounts.length && inst(8, 4.5, mounts)
+    // flanking watch towers near the finish
+    inst(11, 3.6, [[-(HALF + 2.6), 1.5, -END + 2, 0.3, 1], [HALF + 2.6, 1.5, -END + 2, -0.3, 1]])
+    // the castle you have to crush
+    const { geo, map } = bakeProp(S[10], 5.2); G(geo)
+    castle = new THREE.Mesh(geo, propMat(map)); castle.castShadow = hi; castle.receiveShadow = hi
+    const w = geo.boundingBox.max.x - geo.boundingBox.min.x, k = (HALF * 2 + 0.6) / Math.max(1, w)
+    castle.scale.setScalar(Math.max(1, k)); castle.position.set(0, 0, CASTLE_Z); castle.rotation.y = Math.PI
+    castle.userData.top = geo.boundingBox.max.y * castle.scale.y
+    scene.add(castle)
+  }
+  function drawTower(dt) {
+    if (!castle) return
+    castleShake = Math.max(0, castleShake - dt)
+    castle.position.x = castleShake > 0 && !RM ? (Math.random() - 0.5) * castleShake * 0.8 : 0
+    if (castleFall > 0) {
+      castleFall = Math.min(1, castleFall + dt * 1.1)
+      const e = castleFall * castleFall
+      castle.scale.y = castle.userData.sy * Math.max(0.03, 1 - e)
+      castle.rotation.z = Math.sin(castleFall * 9) * 0.06 * (1 - castleFall)
+    }
   }
   function knock(k, power = 1) {
-    const alive = bricks.filter((b) => !b.fly && !b.gone).sort((a, b) => b.y - a.y || b.z - a.z)
-    for (let i = 0; i < k && i < alive.length; i++) {
-      const b = alive[(Math.random() * Math.min(alive.length, 12)) | 0]
-      if (b.fly) continue
-      Object.assign(b, { fly: true, vx: (Math.random() - 0.5) * 8 * power, vy: 4 + Math.random() * 6 * power, vz: 2 + Math.random() * 7 * power })
-    }
+    if (!castle) return
+    castleShake = Math.max(castleShake, 0.25 * power)
+    const top = castle.userData.top || 4
+    for (let i = 0; i < Math.min(6, k); i++) shatter((Math.random() - 0.5) * 5, 0.8 + Math.random() * top * 0.7, CASTLE_Z + 2, Math.random() < 0.5 ? '#c9473a' : '#d8d2c4', 4, 1.2 * power)
   }
 
   /* ---- shards ---- */
@@ -353,7 +425,8 @@ export function mountCrowd3D(stage, api) {
   }
   const pageXY = (x, y, z) => { const [sx, sy] = screen(x, y, z), r = canvas.getBoundingClientRect(); return [sx + r.left, sy + r.top] }
 
-  function begin() { if (state !== 'ready') return; state = 'run'; goEl.remove(); handEl.remove(); sfx.play('whoosh') }
+  let loaded = false
+  function begin() { if (state !== 'ready' || !loaded) return; state = 'run'; goEl.remove(); handEl.remove(); sfx.play('whoosh') }
   function onDown(e) { dragging = { x: e.clientX, c: tcx }; try { canvas.setPointerCapture(e.pointerId) } catch {} begin() }
   function onMove(e) { if (!dragging) return; tcx = dragging.c + ((e.clientX - dragging.x) / (W * 0.45)) * HALF; clampX() }
   function onUp() { dragging = null }
@@ -366,7 +439,7 @@ export function mountCrowd3D(stage, api) {
     state = 'end'
     if (win) {
       store.set('lvl:crowd', lvl + 1)
-      knock(bricks.length, 1.4); shake = 0.7; bloomKick = 1.4; sfx.play('win'); confetti()
+      if (castle) { castle.userData.sy = castle.scale.y; castleFall = 0.001 } for (let i = 0; i < 8; i++) setTimeout(() => knock(6, 1.6), i * 90); shake = 0.7; bloomKick = 1.4; sfx.play('win'); confetti()
       const [px, py] = pageXY(0, 6, -END - 3); floatText(px, py, 'VICTORY!', '#ffd23f', 52)
       setTimeout(() => api.level(lvl, `Your crowd of ${n} smashed the tower.`, () => api.restart(), n > bossStart * 0.6 ? 3 : n > bossStart * 0.25 ? 2 : 1), RM ? 300 : 1500)
     } else {
@@ -419,7 +492,7 @@ export function mountCrowd3D(stage, api) {
         const k = Math.max(1, Math.ceil(Math.min(n, boss) * 0.08))
         n -= k; boss -= k
         setCount(me, Math.max(0, n), cx, -d, BLUE)
-        knock(Math.ceil((k / bossStart) * bricks.length * 0.7), 0.8)
+        knock(2, 0.8)
         shatter(cx, 0.8, -d - radius(n), '#ffbf6b', 3, 1)
         shake = Math.max(shake, 0.1); sfx.play('pop')
         if (boss <= 0) { boss = 0; finish(true); return }
@@ -442,15 +515,16 @@ export function mountCrowd3D(stage, api) {
     step(dt)
     const cz = -d
     const running = state === 'run' || state === 'ready'
-    drawSquad(me, cx, cz, state === 'run', time)
-    for (const r of rows) if (r.sq) { const near = Math.abs(-r.z - cz) < 70; r.sq.body.visible = r.sq.head.visible = near; if (near) drawSquad(r.sq, 0, -r.z, state === 'fight' && foe === r, time, Math.PI) }
+    nb = 0
+    if (ally) { ally.begin(); drawSquad(me, ally, cx, cz, state === 'run' ? 'run' : state === 'fight' || state === 'siege' ? 'fight' : state === 'end' && castleFall ? 'cheer' : 'idle', time, Math.PI); ally.end() }
+    if (foes) { foes.begin(); for (const r of rows) if (r.sq && !r.done && Math.abs(-r.z - cz) < 70) drawSquad(r.sq, foes, 0, -r.z, state === 'fight' && foe === r ? 'fight' : 'idle', time, 0); foes.end() }
+    blobs.count = nb; blobs.instanceMatrix.needsUpdate = true
     drawTower(dt); stepShards(dt)
     for (const r of rows) if (r.panels) r.panels.forEach((p) => {
       if (p.hit) { const k = Math.min(1, (time - p.hit) * 2.2); p.g.position.y = Math.sin(k * Math.PI) * 1.6 + k * 1.2; p.g.rotation.x = -k * 2.2; const sc = 1 + Math.sin(k * Math.PI) * 0.25 - k * 0.9; p.g.scale.setScalar(Math.max(0.001, sc)); if (k >= 1) p.g.visible = false }
       else if (p.fade) { const k = Math.min(1, (time - p.fade) * 2.5); p.g.position.y = -k * 1.2; if (k >= 1) p.g.visible = false }
       else p.g.scale.y = 1 + Math.sin(time * 4 + p.x) * 0.04
     })
-    flag.rotation.y = Math.sin(time * 4) * 0.25
     // camera follows behind and above the crowd, pulls back for big crowds and the finale
     const pull = Math.min(4, radius(n) * 0.9) + (state === 'siege' || state === 'end' ? 3 : 0)
     camPos.lerp(vv.set(cx * 0.35, 12.5 + pull * 1.1, cz + 5.8 + pull * 0.5), Math.min(1, dt * 4))
@@ -461,7 +535,7 @@ export function mountCrowd3D(stage, api) {
     // tags
     placeTag(meTag, cx, 1.35 + radius(n) * 0.1, cz - radius(n) * 0.2, String(n))
     for (const r of rows) if (r.tag && !r.done) placeTag(r.tag, 0, 1.4, -r.z, String(Math.max(0, r.n)))
-    placeTag(bossTag, 0, 0.3 + rows_ * 0.62 + 0.8, -END - 2, String(boss), 60)
+    placeTag(bossTag, 0, (castle?.userData.top || 4) + 0.6, CASTLE_Z, String(boss), 60)
     barFill.style.width = Math.min(100, (d / END) * 100) + '%'
     if (bloom) { bloomKick = Math.max(0, bloomKick - dt * 2); bloom.strength = 0.2 + bloomKick * 0.6 }
     if (composer) composer.render(); else renderer.render(scene, camera)
@@ -469,10 +543,23 @@ export function mountCrowd3D(stage, api) {
   }
   api.score(lvl)
   raf = requestAnimationFrame(frame)
+  let alive = true
+  loadAssets().then(({ knight, skel, world }) => {
+    if (!alive) return
+    const KN = new Set(['Knight_ArmLeft', 'Knight_ArmRight', 'Knight_Body', 'Knight_Head', 'Knight_LegLeft', 'Knight_LegRight', '1H_Sword', 'Rectangle_Shield', 'Knight_Helmet', 'Knight_Cape'])
+    const a = bakeCharacter(knight, (n) => KN.has(n), UNIT_H)
+    const b = bakeCharacter(skel, null, UNIT_H)
+    ally = makeKind(a.frames, a.map, MAXU + 10)
+    foes = makeKind(b.frames, b.map, 140)
+    buildWorld(world)
+    loaded = true
+    goEl.innerHTML = '<b>HOLD &amp; DRAG</b>to lead your army'
+  }).catch(() => { goEl.innerHTML = '<b>OFFLINE?</b>could not load the army – tap restart' })
 
   return {
     key(k) { if (k === 'ArrowLeft' || k === 'a') { tcx -= 1.2; clampX() } if (k === 'ArrowRight' || k === 'd') { tcx += 1.2; clampX() } begin() },
     stop() {
+      alive = false
       cancelAnimationFrame(raf); ro.disconnect()
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp)
