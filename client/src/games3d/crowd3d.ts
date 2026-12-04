@@ -49,16 +49,16 @@ export function mountCrowd3D(stage, api) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'high' ? 2 : 1.4))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.NeutralToneMapping ?? THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.0
+  renderer.toneMappingExposure = 0.8
   renderer.shadowMap.enabled = hi
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
 
   const scene = new THREE.Scene()
-  const SKY = new THREE.Color('#9fdcff')
+  const SKY = new THREE.Color('#6fb8ea')
   {
     const c = document.createElement('canvas'); c.width = 4; c.height = 256
     const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256)
-    gr.addColorStop(0, '#3fa6ff'); gr.addColorStop(0.55, '#9fdcff'); gr.addColorStop(1, '#d9f3ff')
+    gr.addColorStop(0, '#1f6fd6'); gr.addColorStop(0.55, '#4f9fe6'); gr.addColorStop(1, '#8cc9f0')
     g.fillStyle = gr; g.fillRect(0, 0, 4, 256)
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t
   }
@@ -66,10 +66,10 @@ export function mountCrowd3D(stage, api) {
   const pmrem = new THREE.PMREMGenerator(renderer)
   const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04)
   scene.environment = envRT.texture
-  scene.environmentIntensity = 0.5
+  scene.environmentIntensity = 0.3
   pmrem.dispose()
-  scene.add(new THREE.HemisphereLight(0xe6f4ff, 0x4a7a9a, 1.1))
-  const sun = new THREE.DirectionalLight(0xfff3df, 2.2)
+  scene.add(new THREE.HemisphereLight(0xd8ecff, 0x3a5a7a, 0.75))
+  const sun = new THREE.DirectionalLight(0xfff0d8, 1.9)
   sun.position.set(6, 16, 6)
   sun.castShadow = hi
   sun.shadow.mapSize.set(1024, 1024)
@@ -83,7 +83,7 @@ export function mountCrowd3D(stage, api) {
   let bloom = null
   if (composer) {
     composer.addPass(new RenderPass(scene, camera))
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.5, 0.86)
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.4, 0.92)
     composer.addPass(bloom); composer.addPass(new OutputPass())
   }
 
@@ -110,9 +110,9 @@ export function mountCrowd3D(stage, api) {
   const LEN = END + 30
 
   /* ---- world ---- */
-  const water = new THREE.Mesh(G(new THREE.PlaneGeometry(400, 400)), M(new THREE.MeshStandardMaterial({ color: 0x2bb3ff, roughness: 0.15, metalness: 0.1 })))
+  const water = new THREE.Mesh(G(new THREE.PlaneGeometry(400, 400)), M(new THREE.MeshStandardMaterial({ color: 0x1576c9, roughness: 0.2, metalness: 0.1 })))
   water.rotation.x = -Math.PI / 2; water.position.set(0, -4, -LEN / 2); scene.add(water)
-  const roadMat = M(new THREE.MeshStandardMaterial({ color: 0xdfe6f7, roughness: 0.55 }))
+  const roadMat = M(new THREE.MeshStandardMaterial({ color: 0xa9b6d6, roughness: 0.6 }))
   const road = new THREE.Mesh(G(new RoundedBoxGeometry(HALF * 2, 1.2, LEN, 2, 0.2)), roadMat)
   road.position.set(0, -0.6, -LEN / 2 + 10); road.receiveShadow = true; scene.add(road)
   const side = new THREE.Mesh(G(new THREE.BoxGeometry(HALF * 2 + 0.3, 2.6, LEN)), M(new THREE.MeshStandardMaterial({ color: 0x8b6cff, roughness: 0.6 })))
@@ -132,7 +132,7 @@ export function mountCrowd3D(stage, api) {
   // lane stripes
   {
     const n = Math.ceil(LEN / 6)
-    const st = new THREE.InstancedMesh(G(new THREE.PlaneGeometry(0.18, 2.4)), M(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })), n)
+    const st = new THREE.InstancedMesh(G(new THREE.PlaneGeometry(0.18, 2.4)), M(new THREE.MeshBasicMaterial({ color: 0xe8eeff, transparent: true, opacity: 0.45 })), n)
     const m4 = new THREE.Matrix4(), rx = new THREE.Matrix4().makeRotationX(-Math.PI / 2)
     for (let i = 0; i < n; i++) { m4.makeTranslation(0, 0.01, 6 - i * 6).multiply(rx); st.setMatrixAt(i, m4) }
     scene.add(st)
@@ -437,7 +437,7 @@ export function mountCrowd3D(stage, api) {
     for (const r of rows) if (r.tag && !r.done) placeTag(r.tag, 0, 1.4, -r.z, String(Math.max(0, r.n)))
     placeTag(bossTag, 0, 0.3 + rows_ * 0.62 + 0.8, -END - 2, String(boss), 60)
     barFill.style.width = Math.min(100, (d / END) * 100) + '%'
-    if (bloom) { bloomKick = Math.max(0, bloomKick - dt * 2); bloom.strength = 0.32 + bloomKick }
+    if (bloom) { bloomKick = Math.max(0, bloomKick - dt * 2); bloom.strength = 0.2 + bloomKick * 0.6 }
     if (composer) composer.render(); else renderer.render(scene, camera)
     raf = requestAnimationFrame(frame)
   }
