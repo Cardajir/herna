@@ -279,7 +279,19 @@ export function mountCrowd3D(stage, api) {
   }
 
   /* ---- runners: baked KayKit knights (you) and skeletons (them) ---- */
-  const slot = (i) => { const a = i * 2.39996, r = SPACING * Math.sqrt(i); return [Math.cos(a) * r, Math.sin(a) * r * 0.9] }
+  // formation: never wider than MAXW, a big army gets deeper and a bit denser instead
+  const MAXW = 1.45
+  function dims(n) {
+    const m = Math.max(1, Math.min(n, MAXU)), sp = m > 40 ? 0.33 : m > 18 ? 0.37 : SPACING, R = sp * Math.sqrt(m)
+    const kx = Math.min(1, MAXW / Math.max(0.001, R)), kz = Math.min(2.6, 1 / kx)
+    return { m, sp, kx, kz, hx: R * kx + 0.3, hz: R * kz * 0.9 + 0.3 }
+  }
+  let form = dims(10)
+  const slot = (i, f = form) => {
+    const a = i * 2.39996, r = f.sp * Math.sqrt(i), R = Math.max(0.001, f.sp * Math.sqrt(Math.max(1, f.m - 1)))
+    const z = Math.sin(a) * r * 0.9 * f.kz, t = Math.min(1, Math.max(0, (z / (R * 0.9 * f.kz) + 1) / 2))
+    return [Math.cos(a) * r * f.kx * (0.42 + 0.58 * Math.pow(t, 0.6)), z]
+  }
   const makeSquad = () => ({ u: [] })
   const me = makeSquad()
   for (const r of rows) if (r.t === 'e') {
@@ -319,16 +331,25 @@ export function mountCrowd3D(stage, api) {
     }
   }
   function setCount(sq, n, cx, cz, color) {
+    const f = sq === me ? (form = dims(n)) : dims(n)
     const m = Math.min(n, sq === me ? MAXU : 70)
     while (sq.u.length < m) {
-      const i = sq.u.length, [x, z] = slot(i), src = sq.u[(Math.random() * Math.max(1, i)) | 0]
+      const i = sq.u.length, [x, z] = slot(i, f), src = sq.u[(Math.random() * Math.max(1, i)) | 0]
       sq.u.push({ x: src ? src.x : 0, z: src ? src.z : 0, tx: x, tz: z, s: 0, ph: Math.random() * 8 })
     }
     while (sq.u.length > m) { const u = sq.u.pop(); shatter(cx + u.x, 0.6, cz + u.z, color, 3, 0.6) }
+    sq.u.forEach((u, i) => { const [x, z] = slot(i, f); u.tx = x; u.tz = z })
   }
-  const radius = (n) => SPACING * Math.sqrt(Math.min(n, MAXU)) + 0.3
+  const radius = (n) => dims(n).hz
 
-  /* ---- the enemy castle and scenery (KayKit Medieval Hexagon) ---- */
+  const laneGeo = G(new THREE.PlaneGeometry(1, 1)); laneGeo.rotateX(-Math.PI / 2)
+  const laneTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d')
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 0, 128, 128); g.fillStyle = 'rgba(255,255,255,1)'; g.fillRect(0, 0, 10, 128); g.fillRect(118, 0, 10, 128)
+    g.beginPath(); g.moveTo(24, 92); g.lineTo(64, 40); g.lineTo(104, 92); g.lineTo(84, 92); g.lineTo(64, 66); g.lineTo(44, 92); g.closePath(); g.fill()
+    const t = T(new THREE.CanvasTexture(c)); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t })()
+  const lane = new THREE.Mesh(laneGeo, M(new THREE.MeshBasicMaterial({ map: laneTex, color: 0x3fa0ff, transparent: true, opacity: 0.8, depthWrite: false })))
+  lane.visible = false; scene.add(lane)
+    /* ---- the enemy castle and scenery (KayKit Medieval Hexagon) ---- */
   const CASTLE_Z = -END - 3.2
   let castle = null, castleShake = 0, castleFall = 0
   const bossTag = mkTag('boss')
@@ -430,7 +451,7 @@ export function mountCrowd3D(stage, api) {
   function onDown(e) { dragging = { x: e.clientX, c: tcx }; try { canvas.setPointerCapture(e.pointerId) } catch {} begin() }
   function onMove(e) { if (!dragging) return; tcx = dragging.c + ((e.clientX - dragging.x) / (W * 0.45)) * HALF; clampX() }
   function onUp() { dragging = null }
-  function clampX() { const lim = Math.max(0, HALF - radius(n) * 0.85); tcx = Math.max(-lim, Math.min(lim, tcx)) }
+  function clampX() { const lim = Math.max(1.2, HALF - dims(n).hx - 0.1); tcx = Math.max(-lim, Math.min(lim, tcx)) }
   canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove)
   canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', onUp)
 
@@ -520,11 +541,19 @@ export function mountCrowd3D(stage, api) {
     if (foes) { foes.begin(); for (const r of rows) if (r.sq && !r.done && Math.abs(-r.z - cz) < 70) drawSquad(r.sq, foes, 0, -r.z, state === 'fight' && foe === r ? 'fight' : 'idle', time, 0); foes.end() }
     blobs.count = nb; blobs.instanceMatrix.needsUpdate = true
     drawTower(dt); stepShards(dt)
+    const next = rows.find((r) => r.t === 'g' && !r.done && r.z - d < 16 && r.z - d > -1)
+    lane.visible = !!next && state === 'run'
+    if (next) {
+      const side = cx < 0 ? 0 : 1, pnl = next.panels[side], gz = -next.z, len = Math.max(0.5, (cz - 0.5) - gz)
+      lane.material.color.set(pnl.goodG ? '#59b8ff' : '#ff4d66'); lane.material.opacity = 0.7 + Math.sin(time * 8) * 0.15; laneTex.repeat.set(1, Math.abs(len) / 1.4); laneTex.offset.y = (time * 1.6) % 1
+      lane.scale.set(pnl.w, 1, Math.abs(len)); lane.position.set(pnl.x, 0.03, (gz + cz - 0.5) / 2)
+      next.panels.forEach((p, k) => { if (p.hit || p.fade) return; const on = k === side; p.g.scale.setScalar(on ? 1.12 + Math.sin(time * 10) * 0.04 : 0.9); p.g.position.y = on ? 0.18 : 0 })
+    }
+    for (const r of rows) if (r.panels && r !== next) r.panels.forEach((p) => { if (!p.hit && !p.fade) { p.g.scale.setScalar(1); p.g.position.y = 0 } })
     for (const r of rows) if (r.panels) r.panels.forEach((p) => {
       if (p.hit) { const k = Math.min(1, (time - p.hit) * 2.2); p.g.position.y = Math.sin(k * Math.PI) * 1.6 + k * 1.2; p.g.rotation.x = -k * 2.2; const sc = 1 + Math.sin(k * Math.PI) * 0.25 - k * 0.9; p.g.scale.setScalar(Math.max(0.001, sc)); if (k >= 1) p.g.visible = false }
       else if (p.fade) { const k = Math.min(1, (time - p.fade) * 2.5); p.g.position.y = -k * 1.2; if (k >= 1) p.g.visible = false }
-      else p.g.scale.y = 1 + Math.sin(time * 4 + p.x) * 0.04
-    })
+      })
     // camera follows behind and above the crowd, pulls back for big crowds and the finale
     const pull = Math.min(4, radius(n) * 0.9) + (state === 'siege' || state === 'end' ? 3 : 0)
     camPos.lerp(vv.set(cx * 0.35, 12.5 + pull * 1.1, cz + 5.8 + pull * 0.5), Math.min(1, dt * 4))
