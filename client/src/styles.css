@@ -101,12 +101,22 @@ h1, h2, h3, .go, .gold, .card strong, .ready b {
 .card {
   position: relative; aspect-ratio: 4/5; border-radius: 24px; overflow: hidden;
   border: 3px solid #fff; text-align: left; padding: 12px;
-  background:
-    radial-gradient(80% 50% at 50% 0%, rgba(255,255,255,.35), transparent 60%),
-    linear-gradient(160deg, color-mix(in srgb, var(--accent), #fff 20%), var(--accent) 45%, #120c28);
+  background-color: var(--accent);
+  background-size: cover;
+  background-position: center 70%;
   animation: rise .45s both;
+  transition: transform .12s ease;
+}
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(8,10,28,.9) 0 26%, rgba(8,10,28,.12) 55%);
+  pointer-events: none;
 }
 .card.feat { grid-column: 1 / -1; aspect-ratio: 16/9; border-color: var(--gold); box-shadow: 0 0 0 3px #a86a00, 0 8px 0 rgba(0,0,0,.3); }
+.card > i { position: relative; z-index: 1; }
+.card i, .card em, .card span, .card strong, .lvbtn { z-index: 1; }
 .card i, .card em, .card span { font-style: normal; font-weight: 800; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
 .card i, .lvbtn { background: rgba(0,0,0,.35); border-radius: 999px; padding: 4px 8px; }
 .lvbtn { position: absolute; top: 40px; left: 12px; font-size: 11px; }

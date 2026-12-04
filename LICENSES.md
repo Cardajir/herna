@@ -1,6 +1,6 @@
 # Licenses
 
-All gameplay code and 3D art in this repository are original work made for Arcade (procedural meshes, canvas textures, and UI). No third-party models are bundled.
+Gameplay code is original. The 3D characters and castle props below are CC0 and redistributed with this app. Everything else (UI, procedural textures, the other games' boards) is original work made for Arcade.
 
 | Piece | License |
 | --- | --- |
@@ -9,5 +9,9 @@ All gameplay code and 3D art in this repository are original work made for Arcad
 | [vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa) | MIT |
 | [Lilita One](https://fonts.google.com/specimen/Lilita+One) via Fontsource | SIL Open Font License 1.1 |
 | [Nunito](https://fonts.google.com/specimen/Nunito) via Fontsource | SIL Open Font License 1.1 |
+| Knight model and clips (`client/public/models/knight.glb`) | [KayKit Adventurers](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) by Kay Lousberg, CC0 1.0. Copy of the pack license: `client/public/licenses/LICENSE-kaykit-characters.txt` |
+| Walls, torch, banner, pillar, barrel, rubble | [KayKit Dungeon Remastered](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0) by Kay Lousberg, CC0 1.0. Copy of the pack license: `client/public/licenses/LICENSE-kaykit-dungeon.txt` |
+
+The knight is posed in the browser from KayKit's Running, Attack, Cheer and Death clips, then drawn with instancing so a crowd stays a handful of draw calls. Distant units stay on one pose.
 
 Supabase is optional and only used if a URL and anon key are set in `src/leaderboard.ts`. The app does not load analytics, ads, or tracking scripts.
