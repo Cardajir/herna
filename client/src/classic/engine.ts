@@ -124,6 +124,16 @@ const CSS=`/* Blocks */
 .ft{position:fixed;z-index:31;pointer-events:none;font:400 28px/1 "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:6px #1a1440;paint-order:stroke fill;white-space:nowrap}
 @keyframes pop{from{transform:scale(.5);opacity:0}}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.mt{background:linear-gradient(160deg,#fffef9 0%,#fbf3dc 55%,#eadcb4 100%);border:0;border-radius:18%;box-shadow:inset 0 2px 0 #fff,inset 0 -2px 0 rgba(160,130,70,.35),1px 1px 0 #e6d6a8,2px 2px 0 #d7c48e,var(--d) var(--d) 0 #22b388,calc(var(--d) + 1px) calc(var(--d) + 2px) 0 #128a66,calc(var(--d) + 2px) calc(var(--d) + 4px) 0 #0b5c44,calc(var(--d) + 3px) calc(var(--d) * 2 + 6px) 10px rgba(0,0,0,.4)}
+.mt::before{content:'';position:absolute;left:8%;top:5%;width:52%;height:22%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,0));pointer-events:none;z-index:1}
+.mt svg{filter:drop-shadow(0 1px 0 rgba(255,255,255,.9))}
+.mj .mt.b{filter:brightness(.6) saturate(.55)}
+.mj .mt:not(.b):active{transform:translateY(-3px) scale(1.04)}
+.mt.sel{background:linear-gradient(160deg,#fffbe0,#ffe36b 60%,#ffc21a)}
+.mtray{background:linear-gradient(#e0483d,#8e1b22);border:3px solid #ffd23f;box-shadow:inset 0 3px 0 rgba(255,255,255,.35),inset 0 -4px 0 rgba(0,0,0,.25),0 6px 0 #5a0f14,0 14px 24px rgba(0,0,0,.4)}
+.mtray .ts{background:rgba(70,0,12,.5);box-shadow:inset 0 4px 8px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.25)}
+.ts .mt{animation:tslot .35s cubic-bezier(.3,1.7,.5,1)}
+@keyframes tslot{0%{transform:scale(1.25) translateY(-6px)}60%{transform:scale(.92)}100%{transform:none}}
 
 .cl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:10px 14px max(16px,env(safe-area-inset-bottom));touch-action:none;overflow:hidden}
 `;
@@ -282,7 +292,7 @@ function gMahjong(st,api){
   st.style.gap='12px';st.style.justifyContent='flex-start';st.style.padding='6px 6px max(12px,env(safe-area-inset-bottom))';
   st.innerHTML=`<div class="mtray">${'<div class="ts"></div>'.repeat(SLOTS)}</div><div class="mj"></div><div class="tools"><button class="tb b" data-a="u">↶ Undo</button><button class="tb" data-a="s">⟳ Shuffle</button></div>`;
   const tray=st.querySelector('.mtray'),slots=[...tray.children],mj=st.querySelector('.mj');
-  let face=[],alive=[],els=[],held=[],busy=false,over=false,tw=30,th=40,dep=4,MJ_POS=MJ_TALL;
+  let combo=0,lastPair=0,face=[],alive=[],els=[],held=[],busy=false,over=false,tw=30,th=40,dep=4,MJ_POS=MJ_TALL;
   const ov1=(a,b)=>Math.abs(a-b)<.99;
   const isFree=(i,set)=>{const[z,r,c]=MJ_POS[i];for(const j of set){if(j===i)continue;const[zj,rj,cj]=MJ_POS[j];if(zj>z&&ov1(r,rj)&&ov1(c,cj))return false}return true};
   function deal(){MJ_POS=st.clientWidth>st.clientHeight*1.05?MJ_WIDE:MJ_TALL;for(let t=0;t<80;t++){let set=MJ_POS.map((_,i)=>i);const order=[];while(set.length){const fr=shuffle(set.filter(i=>isFree(i,set)));if(fr.length<2)break;order.push([fr[0],fr[1]]);set=set.filter(i=>i!==fr[0]&&i!==fr[1])}
@@ -306,8 +316,8 @@ function gMahjong(st,api){
     const sx=to.width/from.width,sy=to.height/from.height,dx=to.left-from.left,dy=to.top-from.top;
     fl.animate([{transform:'none'},{transform:`translate(${dx*.5}px,${dy*.5-40}px) scale(${(1+sx)/2*1.15}) rotate(-8deg)`,offset:.5},{transform:`translate(${dx}px,${dy}px) scale(${sx},${sy})`}],{duration:RM?1:320,easing:'cubic-bezier(.4,0,.3,1)'}).onfinish=()=>{fl.remove();drawTray();land(i)}});
   function land(i){const pair=held.filter(x=>face[x]===face[i]);
-    if(pair.length>=2){const ks=pair.slice(0,2).map(x=>held.indexOf(x));ks.forEach(k=>{const e=slots[k].firstChild;if(e)e.classList.add('pop')});
-      const q=slots[ks[0]].getBoundingClientRect(),q2=slots[ks[1]].getBoundingClientRect(),cx_=(q.left+q2.right)/2,cy_=q.top+q.height/2;burst(cx_,cy_,'#ffd23f',14,1);ring(cx_,cy_,'#fff');
+    if(pair.length>=2){const now=performance.now();combo=now-lastPair<3000?combo+1:1;lastPair=now;const ks=pair.slice(0,2).map(x=>held.indexOf(x));ks.forEach(k=>{const e=slots[k].firstChild;if(e)e.classList.add('pop')});
+      const q=slots[ks[0]].getBoundingClientRect(),q2=slots[ks[1]].getBoundingClientRect(),cx_=(q.left+q2.right)/2,cy_=q.top+q.height/2;burst(cx_,cy_,'#ffd23f',14,1);ring(cx_,cy_,'#fff');floatText(cx_,cy_-10,combo>1?'COMBO ×'+combo:'MATCH!',combo>1?PAL[combo%PAL.length]:'#fff',combo>1?34:26);if(combo>=3)shake(tray,5,220);
       setTimeout(()=>{const first=Math.min(...ks);held=held.filter(x=>!pair.slice(0,2).includes(x));drawTray(-1,first);refresh();busy=false;
         if(!alive.length&&!held.length){over=true;lvl++;store.set('lvl:mahjong',lvl);setTimeout(()=>api.level(lvl-1,'Board cleared!',gen,3),350)}},300);return}
     if(held.length>=SLOTS){over=true;busy=false;tray.classList.remove('warn');shake(tray,10,400);slots.forEach(s=>s.firstChild&&s.firstChild.animate([{filter:'none'},{filter:'grayscale(1) brightness(.7)'}],{duration:400,fill:'forwards'}));setTimeout(()=>api.over(lvl,'The tray is full – no pair to clear.'),900);return}
