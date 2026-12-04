@@ -1,4 +1,4 @@
-import { mountClassic } from '../classic/engine'
+import { mountCars3D } from '../games3d/cars3d'
 import type { GameDef } from './types'
 
 export const carsGame: GameDef = {
@@ -12,6 +12,6 @@ export const carsGame: GameDef = {
   rightLabel: "Max",
   tutorial: "Tap a car to drive it off the lot in the direction of its arrow. If something is in the way, it crashes.",
   mount(stage, api) {
-    return mountClassic('parking', stage, api)
+    return mountCars3D(stage, api)
   },
 }
