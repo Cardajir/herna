@@ -6,6 +6,7 @@ import { store } from '../storage'
 import { createPresenter } from '../three/grade'
 import { Bin, cobbleTexture, glossyEnv, grassTexture, labelTexture, makeRenderer, plastic, redrawLabel, resize } from '../three/kit'
 import { look } from '../look'
+import { loadDressing } from '../three/dressing'
 import { createPeople, type Unit } from '../three/people'
 import type { GameDef } from './types'
 
@@ -37,7 +38,7 @@ const bad = (lvl: number, lucky: boolean): Op => {
 
 function formation(count: number, cx: number, cz: number, team: 'ally' | 'foe', pose: Unit['pose'] = 'run'): Unit[] {
   const n = Math.min(count, 160)
-  const spread = 0.32
+    const spread = 0.5
   const out: Unit[] = []
   for (let i = 0; i < n; i++) {
     const a = i * 2.399963
@@ -139,6 +140,7 @@ export const crowdGame: GameDef = {
     const bossN = Math.max(8, Math.floor(best * 0.55))
     const endZ = -9 - cnt * 12 - 6
     rows.push({ z: endZ + 2, kind: 'enemy', n: bossN, boss: true })
+    loadDressing(scene, endZ)
 
     const wood = plastic(bin, '#6b4423', 0.7)
     const post = bin.geo(new THREE.BoxGeometry(0.16, 2.4, 0.16))
@@ -152,7 +154,7 @@ export const crowdGame: GameDef = {
         const tex = bin.map(labelTexture(op.k + op.n, goodOp ? '#2563eb' : '#e11d48'))
         const mat = plastic(bin, '#ffffff', 0.4)
         mat.map = tex
-        const bannerMesh = new THREE.Mesh(bin.geo(new THREE.PlaneGeometry(1.8, 1.25)), mat)
+        const bannerMesh = new THREE.Mesh(bin.geo(new THREE.PlaneGeometry(2.15, 1.45)), mat)
         bannerMesh.position.y = 1.3
         const a = new THREE.Mesh(post, wood)
         const b = new THREE.Mesh(post, wood)
@@ -304,7 +306,7 @@ export const crowdGame: GameDef = {
       for (const row of rows) {
         const z = row.z + dist
         if ((row.kind === 'enemy') && !row.done && z < PLAYER_Z + 2 && z > -28) {
-          units.push(...formation(row.n, 0, z, 'foe', row.boss && z > PLAYER_Z - 4 ? 'fight' : 'run').map((u) => ({ ...u, scale: row.boss ? 1.15 : 0.82 })))
+          units.push(...formation(row.n, 0, z, 'foe', row.boss && z > PLAYER_Z - 4 ? 'fight' : 'run').map((u) => ({ ...u, scale: row.boss ? 1.7 : 1 })))
         }
         if (!row.done && state === 'run' && z >= PLAYER_Z) {
           row.done = true
