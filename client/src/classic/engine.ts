@@ -547,3 +547,4 @@ export function mountClassic(id,stage,api){ensureClassic();const w=document.crea
   let alive=true;const a={score(n){if(!alive)return;api.score(n);const e=document.getElementById('left');if(e&&!RM)e.animate([{transform:'scale(1.4)',color:'#ffd23f'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.3,1.6,.5,1)'})},
     over:(n,m)=>{if(alive)api.over(n,m)},level:(n,m,next,s)=>{if(!alive)return;confetti();api.level(n,m,next,s)},restart:()=>{if(alive)api.restart()}};
   const inst=RUN[id](w,a)||{};return{stop(){alive=false;inst.stop?.();w.remove();document.querySelectorAll('.ghost,.ft').forEach(e=>e.remove())},key:inst.key?k=>inst.key(k):undefined}}
+export { floatText, confetti, burst, shake as shakeEl }
