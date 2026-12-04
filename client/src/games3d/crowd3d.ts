@@ -15,7 +15,7 @@ import { floatText, confetti } from '../classic/engine'
 
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches
 const BLUE = '#2f7bff', RED = '#ff2d55'
-const HALF = 3.4, GAP = 17, MAXU = 110, SPACING = 0.34
+const HALF = 3.4, GAP = 17, MAXU = 110, SPACING = 0.42
 
 const CSS = `
 .c3{position:absolute;inset:0;touch-action:none;overflow:hidden}
@@ -49,33 +49,27 @@ export function mountCrowd3D(stage, api) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'high' ? 2 : 1.4))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.NeutralToneMapping ?? THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.8
+  renderer.toneMappingExposure = 0.92
   renderer.shadowMap.enabled = hi
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
 
   const scene = new THREE.Scene()
-  const SKY = new THREE.Color('#6fb8ea')
-  {
-    const c = document.createElement('canvas'); c.width = 4; c.height = 256
-    const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256)
-    gr.addColorStop(0, '#1f6fd6'); gr.addColorStop(0.55, '#4f9fe6'); gr.addColorStop(1, '#8cc9f0')
-    g.fillStyle = gr; g.fillRect(0, 0, 4, 256)
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t
-  }
-  scene.fog = new THREE.Fog(SKY, 45, 120)
+  const HAZE = new THREE.Color('#f3c48e')
+  scene.background = HAZE
+  scene.fog = new THREE.Fog(HAZE, 34, 78)
   const pmrem = new THREE.PMREMGenerator(renderer)
   const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04)
   scene.environment = envRT.texture
-  scene.environmentIntensity = 0.3
+  scene.environmentIntensity = 0.25
   pmrem.dispose()
-  scene.add(new THREE.HemisphereLight(0xd8ecff, 0x3a5a7a, 0.75))
-  const sun = new THREE.DirectionalLight(0xfff0d8, 1.9)
+  scene.add(new THREE.HemisphereLight(0xfff2dc, 0xb0642f, 1.0))
+  const sun = new THREE.DirectionalLight(0xffe2bd, 2.1)
   sun.position.set(6, 16, 6)
   sun.castShadow = hi
   sun.shadow.mapSize.set(1024, 1024)
   Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 16, bottom: -16, near: 1, far: 60 })
   sun.shadow.bias = -0.0006
-  sun.shadow.radius = 4
+  sun.shadow.radius = 6
   scene.add(sun, sun.target)
 
   const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 200)
@@ -109,50 +103,79 @@ export function mountCrowd3D(stage, api) {
   const END = 24 + cnt * GAP + 8
   const LEN = END + 30
 
-  /* ---- world ---- */
-  const water = new THREE.Mesh(G(new THREE.PlaneGeometry(400, 400)), M(new THREE.MeshStandardMaterial({ color: 0x1576c9, roughness: 0.2, metalness: 0.1 })))
-  water.rotation.x = -Math.PI / 2; water.position.set(0, -4, -LEN / 2); scene.add(water)
-  const roadMat = M(new THREE.MeshStandardMaterial({ color: 0xa9b6d6, roughness: 0.6 }))
-  const road = new THREE.Mesh(G(new RoundedBoxGeometry(HALF * 2, 1.2, LEN, 2, 0.2)), roadMat)
-  road.position.set(0, -0.6, -LEN / 2 + 10); road.receiveShadow = true; scene.add(road)
-  const side = new THREE.Mesh(G(new THREE.BoxGeometry(HALF * 2 + 0.3, 2.6, LEN)), M(new THREE.MeshStandardMaterial({ color: 0x8b6cff, roughness: 0.6 })))
-  side.position.set(0, -2.2, -LEN / 2 + 10); scene.add(side)
-  // red/white rails
-  {
-    const n = Math.ceil(LEN / 2)
-    const railGeo = G(new RoundedBoxGeometry(0.4, 0.35, 1.9, 2, 0.12))
-    const rw = new THREE.InstancedMesh(railGeo, M(new THREE.MeshStandardMaterial({ roughness: 0.4 })), n * 2)
-    const m4 = new THREE.Matrix4(), col = new THREE.Color()
-    for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
-      const k = i * 2 + (s > 0 ? 1 : 0)
-      m4.makeTranslation(s * (HALF + 0.05), 0.15, 10 - i * 2 - 1); rw.setMatrixAt(k, m4); rw.setColorAt(k, col.set(i % 2 ? '#ff2d55' : '#ffffff'))
+  /* ---- world: painted canyon path ---- */
+  function paint(w, h, base, blobs, extra) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')
+    g.fillStyle = base; g.fillRect(0, 0, w, h)
+    for (let i = 0; i < blobs.n; i++) {
+      const x = Math.random() * w, y = Math.random() * h, r = blobs.r[0] + Math.random() * (blobs.r[1] - blobs.r[0])
+      for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) {
+        const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r)
+        const col = blobs.c[(Math.random() * blobs.c.length) | 0]
+        gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)'))
+        g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2)
+      }
     }
-    rw.receiveShadow = true; scene.add(rw)
+    extra?.(g, w, h)
+    const t = T(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t
   }
-  // lane stripes
+  const sandTex = paint(512, 512, '#e9975a', { n: 260, r: [14, 70], c: ['rgba(250,186,124,.35)', 'rgba(222,128,72,.3)', 'rgba(244,170,104,.3)', 'rgba(205,112,60,.22)'] }, (g, w, h) => {
+    for (let i = 0; i < 2600; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,214,160,.35)' : 'rgba(170,84,40,.22)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2) }
+    g.strokeStyle = 'rgba(170,84,40,.18)'; g.lineWidth = 2
+    for (let i = 0; i < 14; i++) { let x = Math.random() * w, y = Math.random() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (Math.random() - 0.5) * 50; y += (Math.random() - 0.5) * 50; g.lineTo(x, y) } g.stroke() }
+  })
+  sandTex.repeat.set(1.2, LEN / 9)
+  const grassTex = paint(256, 256, '#69bf45', { n: 120, r: [8, 40], c: ['rgba(130,214,84,.45)', 'rgba(78,160,52,.4)', 'rgba(150,226,96,.35)'] }, (g, w, h) => {
+    for (let i = 0; i < 500; i++) { const x = Math.random() * w, y = Math.random() * h; g.strokeStyle = Math.random() < 0.5 ? 'rgba(170,236,110,.5)' : 'rgba(60,140,40,.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 4, y - 6); g.stroke() }
+  })
+  grassTex.repeat.set(1, LEN / 6)
+  const rockTex = paint(256, 256, '#c8673c', { n: 60, r: [10, 40], c: ['rgba(222,128,78,.4)', 'rgba(168,78,42,.4)'] }, (g, w, h) => {
+    for (let y = 0; y < h; y += 18 + Math.random() * 14) { g.fillStyle = Math.random() < 0.5 ? 'rgba(160,70,36,.35)' : 'rgba(236,150,96,.3)'; g.fillRect(0, y, w, 4 + Math.random() * 6) }
+  })
+  rockTex.repeat.set(LEN / 10, 1)
+  const ground = new THREE.Mesh(G(new THREE.PlaneGeometry(HALF * 2 + 1.2, LEN)), M(new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.95 })))
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, -LEN / 2 + 12); ground.receiveShadow = true; scene.add(ground)
+  // soft ambient occlusion along the canyon walls
   {
-    const n = Math.ceil(LEN / 6)
-    const st = new THREE.InstancedMesh(G(new THREE.PlaneGeometry(0.18, 2.4)), M(new THREE.MeshBasicMaterial({ color: 0xe8eeff, transparent: true, opacity: 0.45 })), n)
-    const m4 = new THREE.Matrix4(), rx = new THREE.Matrix4().makeRotationX(-Math.PI / 2)
-    for (let i = 0; i < n; i++) { m4.makeTranslation(0, 0.01, 6 - i * 6).multiply(rx); st.setMatrixAt(i, m4) }
-    scene.add(st)
+    const c = document.createElement('canvas'); c.width = 64; c.height = 4; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 64, 0)
+    gr.addColorStop(0, 'rgba(120,48,14,.55)'); gr.addColorStop(1, 'rgba(120,48,14,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 4)
+    const t = T(new THREE.CanvasTexture(c)), am = M(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }))
+    for (const sx of [-1, 1]) { const a = new THREE.Mesh(G(new THREE.PlaneGeometry(1.6, LEN)), am); a.rotation.x = -Math.PI / 2; a.rotation.z = sx > 0 ? Math.PI : 0; a.position.set(sx * (HALF - 0.2), 0.01, -LEN / 2 + 12); scene.add(a) }
   }
-  // floating islands with trees for depth
+  const rockMat = M(new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.9 }))
+  const grassMat = M(new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.9 }))
+  for (const sx of [-1, 1]) {
+    const bank = new THREE.Mesh(G(new RoundedBoxGeometry(2.4, 0.5, LEN, 2, 0.2)), rockMat)
+    bank.rotation.z = sx * -0.62; bank.position.set(sx * (HALF + 0.9), 0.55, -LEN / 2 + 12); bank.receiveShadow = true; scene.add(bank)
+    const lip = new THREE.Mesh(G(new RoundedBoxGeometry(0.7, 0.35, LEN, 2, 0.16)), M(new THREE.MeshStandardMaterial({ color: 0x4f9f3a, roughness: 0.85 })))
+    lip.position.set(sx * (HALF + 1.85), 1.32, -LEN / 2 + 12); scene.add(lip)
+    const top = new THREE.Mesh(G(new RoundedBoxGeometry(3.4, 0.5, LEN, 3, 0.24)), grassMat)
+    top.position.set(sx * (HALF + 3.6), 1.3, -LEN / 2 + 12); top.receiveShadow = true; scene.add(top)
+    const far = new THREE.Mesh(G(new THREE.BoxGeometry(14, 1.2, LEN)), grassMat)
+    far.position.set(sx * (HALF + 9.5), 1.0, -LEN / 2 + 12); far.receiveShadow = true; scene.add(far)
+  }
+  // flowers, bushes and rocks on the canyon rims
   {
-    const isl = M(new THREE.MeshStandardMaterial({ color: 0x5cc45a, roughness: 0.8 }))
-    const dirt = M(new THREE.MeshStandardMaterial({ color: 0xc98b5a, roughness: 0.9 }))
-    const leaf = M(new THREE.MeshStandardMaterial({ color: 0x2f9e45, roughness: 0.7 }))
-    const trunk = M(new THREE.MeshStandardMaterial({ color: 0x7a4a2a }))
-    const ig = G(new THREE.CylinderGeometry(2.4, 1.2, 1.6, 10)), tg = G(new THREE.CylinderGeometry(0.15, 0.2, 1.2, 6)), lg = G(new THREE.IcosahedronGeometry(0.9, 0))
-    for (let z = -10; z > -LEN; z -= 13) for (const s of [-1, 1]) {
-      if (Math.random() < 0.3) continue
-      const g = new THREE.Group(), x = s * (HALF + 6 + Math.random() * 6)
-      const top = new THREE.Mesh(ig, isl); top.scale.y = 0.4; g.add(top)
-      const bot = new THREE.Mesh(ig, dirt); bot.position.y = -0.7; bot.scale.set(0.9, 0.7, 0.9); g.add(bot)
-      for (let t = 0; t < 2; t++) { const tr = new THREE.Mesh(tg, trunk); tr.position.set(t - 0.5, 0.8, t * 0.6 - 0.3); const lf = new THREE.Mesh(lg, leaf); lf.position.set(t - 0.5, 1.7, t * 0.6 - 0.3); lf.castShadow = hi; g.add(tr, lf) }
-      g.position.set(x, -1.5 + Math.random() * 2, z + Math.random() * 6); g.userData.bob = Math.random() * 6
-      scene.add(g)
+    const N = Math.ceil(LEN / 2.2), fm = new THREE.Matrix4()
+    const petal = new THREE.InstancedMesh(G(new THREE.SphereGeometry(0.16, 8, 6)), M(new THREE.MeshStandardMaterial({ roughness: 0.6 })), N * 5)
+    const core = new THREE.InstancedMesh(G(new THREE.SphereGeometry(0.1, 8, 6)), M(new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.5, emissive: 0x806000, emissiveIntensity: 0.2 })), N)
+    const bush = new THREE.InstancedMesh(G(new THREE.IcosahedronGeometry(0.7, 1)), M(new THREE.MeshStandardMaterial({ color: 0x4fae3c, roughness: 0.8, flatShading: true })), N)
+    const rock = new THREE.InstancedMesh(G(new THREE.DodecahedronGeometry(0.45, 0)), M(new THREE.MeshStandardMaterial({ color: 0x9aa3a8, roughness: 0.8, flatShading: true })), N)
+    bush.castShadow = rock.castShadow = hi
+    const col = new THREE.Color(), pc = ['#ff8fc8', '#ffffff', '#7fd6ff', '#ffb35a']
+    let fi = 0, bi = 0, ri = 0, ci = 0
+    for (let i = 0; i < N; i++) {
+      const z = 10 - i * 2.2 - Math.random() * 1.5, sx = i % 2 ? 1 : -1, x = sx * (HALF + 2.4 + Math.random() * 2.6), r = Math.random()
+      if (r < 0.55) {
+        const pcol = pc[(Math.random() * pc.length) | 0]
+        for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; fm.makeTranslation(x + Math.cos(a) * 0.17, 1.66, z + Math.sin(a) * 0.17); petal.setMatrixAt(fi, fm); petal.setColorAt(fi++, col.set(pcol)) }
+        fm.makeTranslation(x, 1.7, z); core.setMatrixAt(ci++, fm)
+      } else if (r < 0.82) { const sc = 0.7 + Math.random() * 0.6; fm.makeScale(sc, sc * 0.8, sc).setPosition(x + sx * 0.8, 1.75, z); bush.setMatrixAt(bi++, fm) }
+      else { const sc = 0.6 + Math.random() * 0.8; fm.makeScale(sc, sc * 0.7, sc).setPosition(x + sx * 0.6, 1.65, z); rock.setMatrixAt(ri++, fm) }
     }
+    petal.count = fi; core.count = ci; bush.count = bi; rock.count = ri
+    scene.add(petal, core, bush, rock)
   }
   // finish line
   {
@@ -163,43 +186,46 @@ export function mountCrowd3D(stage, api) {
     fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0.02, -(END - 7)); scene.add(fl)
   }
 
-  /* ---- gates ---- */
-  function panelTex(op, goodG) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 220; const g = c.getContext('2d')
+  /* ---- gates: chunky banners like Mob Control ---- */
+  function bannerTex(op, goodG) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d')
     const draw = () => {
-      g.clearRect(0, 0, 256, 220)
-      const gr = g.createLinearGradient(0, 0, 0, 220)
-      gr.addColorStop(0, goodG ? 'rgba(120,200,255,.92)' : 'rgba(255,140,160,.92)'); gr.addColorStop(1, goodG ? 'rgba(40,110,255,.7)' : 'rgba(255,40,80,.7)')
-      g.fillStyle = gr; g.beginPath(); g.roundRect ? g.roundRect(6, 6, 244, 208, 22) : g.rect(6, 6, 244, 208); g.fill()
-      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(24, 20, 14, 180)
-      g.font = '110px "Lilita One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'
-      g.lineWidth = 16; g.strokeStyle = '#1a1440'; g.strokeText(op[0] + op[1], 128, 116); g.fillStyle = '#fff'; g.fillText(op[0] + op[1], 128, 116)
+      g.clearRect(0, 0, 512, 160)
+      const gr = g.createLinearGradient(0, 0, 0, 160)
+      if (goodG) { gr.addColorStop(0, '#7cc4ff'); gr.addColorStop(0.45, '#2f86ff'); gr.addColorStop(1, '#1c4fd8') } else { gr.addColorStop(0, '#ff9aa5'); gr.addColorStop(0.45, '#ff3b55'); gr.addColorStop(1, '#c4142f') }
+      g.fillStyle = gr; g.fillRect(0, 0, 512, 160)
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(512, 0); g.lineTo(512, 18); g.quadraticCurveTo(256, 40, 0, 18); g.fill()
+      g.fillStyle = 'rgba(255,255,255,.18)'; for (let i = 0; i < 10; i++) { g.beginPath(); g.arc(30 + Math.random() * 450, 60 + Math.random() * 50, 3 + Math.random() * 5, 0, 7); g.fill() }
+      g.font = '118px "Lilita One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'
+      const txt = (op[0] === '×' ? 'x' : op[0]) + op[1]
+      g.lineWidth = 18; g.strokeStyle = goodG ? '#14237a' : '#6a0b1e'; g.strokeText(txt, 256, 90); g.fillStyle = '#fff'; g.fillText(txt, 256, 90)
       t.needsUpdate = true
     }
-    const t = T(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace
-    draw(); document.fonts?.load('110px "Lilita One"').then(draw).catch(() => {})
+    const t = T(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+    draw(); document.fonts?.load('118px "Lilita One"').then(draw).catch(() => {})
     return t
   }
-  const postGeo = G(new RoundedBoxGeometry(0.28, 3.2, 0.28, 2, 0.1)), beamGeo = G(new RoundedBoxGeometry(1, 0.3, 0.3, 2, 0.1))
-  const postBlue = M(new THREE.MeshPhysicalMaterial({ color: 0x2f6bff, roughness: 0.25, clearcoat: 1, emissive: 0x1d3fd0, emissiveIntensity: 0.25 }))
-  const postRed = M(new THREE.MeshPhysicalMaterial({ color: 0xff2d55, roughness: 0.25, clearcoat: 1, emissive: 0xc8103a, emissiveIntensity: 0.25 }))
-  const panelGeo = G(new THREE.PlaneGeometry(1, 1))
+  const capGeo = G(new RoundedBoxGeometry(0.4, 0.95, 1.45, 2, 0.14)), barGeo = G(new RoundedBoxGeometry(1, 0.55, 1.25, 2, 0.16)), faceGeo = G(new THREE.PlaneGeometry(1, 1))
+  const capBlue = M(new THREE.MeshPhysicalMaterial({ color: 0x1b3fc4, roughness: 0.3, clearcoat: 1 }))
+  const capRed = M(new THREE.MeshPhysicalMaterial({ color: 0xa3122e, roughness: 0.3, clearcoat: 1 }))
+  const barBlue = M(new THREE.MeshPhysicalMaterial({ color: 0x2a6cf0, roughness: 0.25, clearcoat: 1 }))
+  const barRed = M(new THREE.MeshPhysicalMaterial({ color: 0xe5243f, roughness: 0.25, clearcoat: 1 }))
   for (const r of rows) {
     if (r.t !== 'g') continue
     r.group = new THREE.Group(); r.group.position.z = -r.z; scene.add(r.group); r.panels = []
     ;[r.L, r.R].forEach((op, k) => {
-      const goodG = op[0] === '+' || op[0] === '×', w = HALF - 0.25, x = (k ? 1 : -1) * (w / 2 + 0.12)
-      const mat = M(new THREE.MeshBasicMaterial({ map: panelTex(op, goodG), transparent: true, depthWrite: false, side: THREE.DoubleSide }))
-      const p = new THREE.Mesh(panelGeo, mat); p.scale.set(w, 2.5, 1); p.position.set(x, 1.55, 0); r.group.add(p)
-      const pm = goodG ? postBlue : postRed
-      for (const sx of [-1, 1]) { const po = new THREE.Mesh(postGeo, pm); po.position.set(x + sx * w / 2, 1.5, 0); po.castShadow = hi; r.group.add(po) }
-      const bm = new THREE.Mesh(beamGeo, pm); bm.scale.x = w + 0.3; bm.position.set(x, 3.05, 0); r.group.add(bm)
-      r.panels.push({ p, mat, x, w })
+      const goodG = op[0] === '+' || op[0] === '×', w = HALF - 0.35, x = (k ? 1 : -1) * (w / 2 + 0.15)
+      const g = new THREE.Group(); g.position.set(x, 0, 0); r.group.add(g)
+      const bar = new THREE.Mesh(barGeo, goodG ? barBlue : barRed); bar.scale.x = w; bar.position.y = 0.3; bar.castShadow = hi; g.add(bar)
+      const mat = M(new THREE.MeshBasicMaterial({ map: bannerTex(op, goodG), transparent: true }))
+      const face = new THREE.Mesh(faceGeo, mat); face.scale.set(w - 0.1, 1.15, 1); face.position.set(0, 0.585, 0.02); face.rotation.x = -Math.PI / 2; g.add(face)
+      for (const sx of [-1, 1]) { const cp = new THREE.Mesh(capGeo, goodG ? capBlue : capRed); cp.position.set(sx * (w / 2 + 0.08), 0.45, 0); cp.castShadow = hi; g.add(cp) }
+      r.panels.push({ g, mat, x, w, goodG })
     })
   }
 
   /* ---- runners ---- */
-  const bodyGeo = G(new THREE.CapsuleGeometry(0.17, 0.32, 4, 10)), headGeo = G(new THREE.SphereGeometry(0.17, 14, 10))
+  const bodyGeo = G(new THREE.CapsuleGeometry(0.25, 0.3, 4, 12)), headGeo = G(new THREE.SphereGeometry(0.23, 16, 12))
   const unitMat = (c) => M(new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.2, emissive: c, emissiveIntensity: 0.08 }))
   function makeSquad(color, cap) {
     const mat = unitMat(color)
@@ -228,8 +254,8 @@ export function mountCrowd3D(stage, api) {
       const ph = time * (run ? 15 : 4) + u.ph, bob = run ? Math.abs(Math.sin(ph)) * 0.16 : Math.abs(Math.sin(ph)) * 0.03
       const sc = u.s < 1 ? (u.s < 0.6 ? u.s * 1.9 : 1.14 - (u.s - 0.6) * 0.35) : 1
       ee.set(run ? -0.18 : 0, face, Math.sin(ph) * (run ? 0.12 : 0.03)); qq.setFromEuler(ee)
-      vv.set(cx + u.x, 0.33 + bob, cz + u.z); ss.set(sc, sc, sc); mm.compose(vv, qq, ss); sq.body.setMatrixAt(k, mm)
-      vv.set(cx + u.x, 0.82 + bob, cz + u.z - (run ? 0.05 : 0)); mm.compose(vv, qq, ss); sq.head.setMatrixAt(k, mm)
+      vv.set(cx + u.x, 0.42 + bob, cz + u.z); ss.set(sc, sc, sc); mm.compose(vv, qq, ss); sq.body.setMatrixAt(k, mm)
+      vv.set(cx + u.x, 0.98 + bob, cz + u.z - (run ? 0.06 : 0)); mm.compose(vv, qq, ss); sq.head.setMatrixAt(k, mm)
       k++
     }
     sq.body.count = sq.head.count = k
@@ -252,13 +278,13 @@ export function mountCrowd3D(stage, api) {
   const tower = new THREE.InstancedMesh(brickGeo, M(new THREE.MeshPhysicalMaterial({ roughness: 0.4, clearcoat: 0.5 })), 5 * 4 * rows_ + 40)
   tower.castShadow = hi; tower.receiveShadow = hi; tower.frustumCulled = false
   {
-    const col = new THREE.Color(), pal = ['#ff9f5a', '#ffbf6b', '#ff7a5a', '#ffd27a']
+    const col = new THREE.Color(), pal = ['#e8364f', '#ff4f5e', '#c92a42', '#f0626f']
     for (let y = 0; y < rows_; y++) for (let x = 0; x < 5; x++) for (let z = 0; z < 4; z++) {
       if (y < rows_ - 1 && x > 0 && x < 4 && z > 0 && z < 3) continue
       const b = { x: (x - 2) * 1.0, y: 0.3 + y * 0.62, z: -END - 2 - z * 1.0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, fly: false, gone: false }
       bricks.push(b); tower.setColorAt(bricks.length - 1, col.set(pal[(x + y + z) % pal.length]))
     }
-    for (let x = 0; x < 5; x += 2) for (const z of [0, 3]) { const b = { x: (x - 2) * 1.0, y: 0.3 + rows_ * 0.62, z: -END - 2 - z, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, fly: false, gone: false }; bricks.push(b); tower.setColorAt(bricks.length - 1, col.set('#ff7a5a')) }
+    for (let x = 0; x < 5; x += 2) for (const z of [0, 3]) { const b = { x: (x - 2) * 1.0, y: 0.3 + rows_ * 0.62, z: -END - 2 - z, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, fly: false, gone: false }; bricks.push(b); tower.setColorAt(bricks.length - 1, col.set('#d8dce8')) }
     tower.count = bricks.length
     scene.add(tower)
   }
@@ -366,7 +392,7 @@ export function mountCrowd3D(stage, api) {
           sfx.play(up ? 'gate' : 'bad')
           const [px, py] = pageXY(cx, 2.6, -d - 1)
           floatText(px, py, op[0] + op[1], up ? '#5dff8a' : '#ff5a6e', 44)
-          if (up) { bloomKick = 0.7; shatter(pnl.x, 1.6, -r.z, '#bfe3ff', 22, 1.1) } else { shake = 0.2; shatter(pnl.x, 1.6, -r.z, '#ffb3c1', 18, 1) }
+          if (pnl.goodG) { bloomKick = 0.6; shatter(pnl.x, 0.7, -r.z, '#5aa8ff', 24, 1.1) } else { shake = 0.2; shatter(pnl.x, 0.7, -r.z, '#ff5a6e', 20, 1) }
           if (n <= 0) { finish(false); return }
         }
         if (r.t === 'e' && d >= r.z - 2.2 - radius(n) && !r.done) { state = 'fight'; foe = r; fightT = 0; sfx.play('clash'); return }
@@ -406,7 +432,7 @@ export function mountCrowd3D(stage, api) {
   function layout() {
     W = wrap.clientWidth || 1; H = wrap.clientHeight || 1
     renderer.setSize(W, H, false); composer?.setSize(W, H); bloom?.resolution.set(W / 2, H / 2)
-    camera.aspect = W / H; camera.fov = W / H < 0.6 ? 58 : 48; camera.updateProjectionMatrix()
+    camera.aspect = W / H; camera.fov = W / H < 0.6 ? 56 : 46; camera.updateProjectionMatrix()
   }
   const ro = new ResizeObserver(layout); ro.observe(wrap); layout()
 
@@ -420,17 +446,17 @@ export function mountCrowd3D(stage, api) {
     for (const r of rows) if (r.sq) { const near = Math.abs(-r.z - cz) < 70; r.sq.body.visible = r.sq.head.visible = near; if (near) drawSquad(r.sq, 0, -r.z, state === 'fight' && foe === r, time, Math.PI) }
     drawTower(dt); stepShards(dt)
     for (const r of rows) if (r.panels) r.panels.forEach((p) => {
-      if (p.hit) { const k = time - p.hit; p.p.scale.set((HALF - 0.25) * (1 + k * 1.5), 2.5 * (1 + k * 1.5), 1); p.mat.opacity = Math.max(0, 1 - k * 3) }
-      else if (p.fade) p.mat.opacity = Math.max(0.25, 1 - (time - p.fade) * 2)
-      else p.p.position.y = 1.55 + Math.sin(time * 3 + p.x) * 0.05
+      if (p.hit) { const k = Math.min(1, (time - p.hit) * 2.2); p.g.position.y = Math.sin(k * Math.PI) * 1.6 + k * 1.2; p.g.rotation.x = -k * 2.2; const sc = 1 + Math.sin(k * Math.PI) * 0.25 - k * 0.9; p.g.scale.setScalar(Math.max(0.001, sc)); if (k >= 1) p.g.visible = false }
+      else if (p.fade) { const k = Math.min(1, (time - p.fade) * 2.5); p.g.position.y = -k * 1.2; if (k >= 1) p.g.visible = false }
+      else p.g.scale.y = 1 + Math.sin(time * 4 + p.x) * 0.04
     })
     flag.rotation.y = Math.sin(time * 4) * 0.25
     // camera follows behind and above the crowd, pulls back for big crowds and the finale
     const pull = Math.min(4, radius(n) * 0.9) + (state === 'siege' || state === 'end' ? 3 : 0)
-    camPos.lerp(vv.set(cx * 0.55, 8.5 + pull * 0.9, cz + 10.5 + pull), Math.min(1, dt * 4))
+    camPos.lerp(vv.set(cx * 0.35, 12.5 + pull * 1.1, cz + 5.8 + pull * 0.5), Math.min(1, dt * 4))
     camera.position.copy(camPos)
     if (shake > 0 && !RM) { shake = Math.max(0, shake - dt); camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake }
-    look.set(cx * 0.4, 0, cz - 9); camera.lookAt(look)
+    look.set(cx * 0.25, 0, cz - 6.5); camera.lookAt(look)
     sun.position.set(cx + 6, 16, cz + 6); sun.target.position.set(cx, 0, cz - 4)
     // tags
     placeTag(meTag, cx, 1.35 + radius(n) * 0.1, cz - radius(n) * 0.2, String(n))
