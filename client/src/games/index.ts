@@ -5,6 +5,7 @@ import { crowdGame } from './crowd'
 import { mahjongGame } from './mahjong'
 import { memoryGame } from './memory'
 import { zombieGame } from './zombie'
+import { farmGame } from './farm'
 import type { GameDef } from './types'
 import { waterGame } from './water'
 
@@ -15,6 +16,7 @@ export const GAMES: GameDef[] = [
   mahjongGame,
   crowdGame,
   zombieGame,
+  farmGame,
   birdieGame,
   memoryGame,
 ]

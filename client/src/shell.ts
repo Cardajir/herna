@@ -1,5 +1,5 @@
 import { posterURL } from './classic/engine'
-const REAL_COVERS = new Set(['crowd', 'parking', 'zombie'])
+const REAL_COVERS = new Set(['crowd', 'parking', 'zombie', 'farm'])
 import { sfx, startMusic, stopMusic } from './audio'
 import { banner } from './fx'
 import { loadScores, onlineEnabled, submitScore } from './leaderboard'
