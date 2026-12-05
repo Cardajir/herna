@@ -1,4 +1,5 @@
 import { posterURL } from './classic/engine'
+const REAL_COVERS = new Set(['crowd', 'parking', 'zombie'])
 import { sfx, startMusic, stopMusic } from './audio'
 import { banner } from './fx'
 import { loadScores, onlineEnabled, submitScore } from './leaderboard'
@@ -172,7 +173,7 @@ function renderList() {
   list.innerHTML = GAMES.map((g, i) => {
     const b = bestOf(g)
     const badge = g.lv ? `Level ${b}` : b != null ? `★ ${b}${g.unit || ''}` : g.tag
-    return `<button class="card ${g.feat ? 'feat' : ''}" data-id="${g.id}" style="--accent:${g.accent};animation-delay:${i * 40}ms;background-image:url('${posterURL(g.id)}')">
+    return `<button class="card ${g.feat ? 'feat' : ''}" data-id="${g.id}" style="--accent:${g.accent};animation-delay:${i * 40}ms;background-image:url('${REAL_COVERS.has(g.id) ? import.meta.env.BASE_URL + 'covers/' + g.id + '.jpg?v=3' : posterURL(g.id)}')">
       <i>${badge}</i>${g.lv ? `<b class="lvbtn" data-id="${g.id}">Levels</b>` : ''}<em>${esc(g.theme)}</em><strong>${esc(g.name)}</strong><span>${esc(g.tag)}</span>
     </button>`
   }).join('')

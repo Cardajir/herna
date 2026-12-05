@@ -2,10 +2,9 @@ import { blocksGame } from './blocks'
 import { birdieGame } from './birdie'
 import { carsGame } from './cars'
 import { crowdGame } from './crowd'
-import { game2048 } from './g2048'
 import { mahjongGame } from './mahjong'
 import { memoryGame } from './memory'
-import { snakeGame } from './snake'
+import { zombieGame } from './zombie'
 import type { GameDef } from './types'
 import { waterGame } from './water'
 
@@ -15,8 +14,7 @@ export const GAMES: GameDef[] = [
   carsGame,
   mahjongGame,
   crowdGame,
-  game2048,
-  snakeGame,
+  zombieGame,
   birdieGame,
   memoryGame,
 ]

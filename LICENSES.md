@@ -13,6 +13,8 @@ Gameplay code is original. The 3D characters and castle props below are CC0 and 
 | Crowd Run skeleton enemies (`client/public/models/kk/skeleton.glb`) | [KayKit Skeletons](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0) by Kay Lousberg, CC0 1.0. `client/public/licenses/LICENSE-kaykit-skeletons.txt` |
 | Crowd Run castle, towers, trees, rocks, hills (`client/public/models/kk/world.glb`) | [KayKit Medieval Hexagon Pack](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0) by Kay Lousberg, CC0 1.0. `client/public/licenses/LICENSE-kaykit-medieval-hexagon.txt` |
 | Car Out cars, buildings and street props (`client/public/models/kk/city.glb`) | [KayKit City Builder Bits](https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0) by Kay Lousberg, CC0 1.0. `client/public/licenses/LICENSE-kaykit-city.txt` |
+| Zombie Road hero (`client/public/models/kk/hero.glb`) | [KayKit Adventurers](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) Rogue (hooded) by Kay Lousberg, CC0 1.0. `client/public/licenses/LICENSE-kaykit-adventurers.txt` |
+| Zombie Road undead and boss (`client/public/models/kk/zombie.glb`, `boss.glb`) | [KayKit Skeletons](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0) by Kay Lousberg, CC0 1.0 |
 | Walls, torch, banner, pillar, barrel, rubble | [KayKit Dungeon Remastered](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0) by Kay Lousberg, CC0 1.0. Copy of the pack license: `client/public/licenses/LICENSE-kaykit-dungeon.txt` |
 
 The knight is posed in the browser from KayKit's Running, Attack, Cheer and Death clips, then drawn with instancing so a crowd stays a handful of draw calls. Distant units stay on one pose.

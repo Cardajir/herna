@@ -23,7 +23,7 @@ function loadAssets() {
   assetsP.catch(() => (assetsP = null))
   return assetsP
 }
-function bakeMeshes(root, keep) {
+export function bakeMeshes(root, keep) {
   root.updateMatrixWorld(true)
   const parts = [], v = new THREE.Vector3(), nrm = new THREE.Vector3()
   let map = null
