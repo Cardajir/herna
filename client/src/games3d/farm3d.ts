@@ -1,7 +1,7 @@
 // @ts-nocheck
 /* Farm Rush: idle "pick up, carry, sell" game in the style of the farm-stand ads.
-   Walk with a virtual joystick, crates stack on your back, customers buy at the stall,
-   collect the cash and spend it on the pads to unlock new fields, helpers and upgrades. */
+   Every level is a different business (veggie farm, deli, burger diner) with its own layout,
+   products and a time limit. Grow production AND the shop until every upgrade is bought. */
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -19,14 +19,55 @@ let assetsP = null
 function loadAssets() {
   if (assetsP) return assetsP
   const l = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), base = import.meta.env.BASE_URL + 'models/kk/'
-  const get = (f) => new Promise((res, rej) => l.load(base + f, res, undefined, rej))
+  const get = (f) => new Promise((res, rej) => l.load(base + f + '?v=2', res, undefined, rej))
   assetsP = Promise.all([get('farmer.glb'), get('farm.glb')]).then(([farmer, farm]) => ({ farmer, farm }))
   assetsP.catch(() => (assetsP = null))
   return assetsP
 }
 // farm.glb scene order
-const S = { crateT: 0, crateC: 1, crateP: 2, tomato: 3, carrot: 4, potato: 5, table: 6, crate: 7, windmill: 8, market: 9, well: 10, trees: 11, tree: 12, treesB: 13 }
+const S = {
+  crateT: 0, crateC: 1, crateP: 2, tomato: 3, carrot: 4, potato: 5, table: 6, crate: 7, windmill: 8, market: 9, well: 10, trees: 11, tree: 12, treesB: 13,
+  crateCheese: 14, crateHam: 15, crateSteak: 16, fridgeA: 17, fridgeB: 18, oven: 19, stoveMulti: 20, stoveSingle: 21, plate: 22, burger: 23, stew: 24, dinner: 25, pot: 26, counter: 27,
+}
 const HIDE = /Knife|Crossbow|Throwable/
+
+/* ---- businesses: each level cycles through these, each with its own layout ---- */
+const ROW = (x) => [[x[0], -6.3], [x[1], -6.3], [x[2], -6.3]]
+const THEMES = [
+  {
+    id: 'farm', name: 'Veggie Farm', floor: 'dirt', time: 420, speedLabel: 'Grow faster', helperIcon: '🧑‍🌾',
+    products: [
+      { id: 'tomato', label: 'Tomatoes', icon: '🍅', price: 5, grow: 1.5, item: [S.crateT], crop: S.tomato },
+      { id: 'carrot', label: 'Carrots', icon: '🥕', price: 7, grow: 2.0, item: [S.crateC], crop: S.carrot },
+      { id: 'potato', label: 'Potatoes', icon: '🥔', price: 10, grow: 2.6, item: [S.crateP], crop: S.potato },
+    ],
+    prod: ROW([-4.3, 0, 4.3]), pile: [[-4.3, -3.6], [0, -3.6], [4.3, -3.6]], ry: 0,
+    spots: [[-4.6, -0.6], [4.8, -0.6], [-4.6, 1.8]],
+    decor: [[S.windmill, -10, -4.5, 5.5, 0.6], [S.well, -9.5, 2.5, 3, 0], [S.market, 10.5, 1, 4.5, -1.2]],
+  },
+  {
+    id: 'deli', name: 'Deli Market', floor: 'tiles', time: 420, speedLabel: 'Faster fridges', helperIcon: '🧑‍🍳',
+    products: [
+      { id: 'cheese', label: 'Cheese', icon: '🧀', price: 6, grow: 1.6, item: [S.crateCheese], machine: S.fridgeA },
+      { id: 'ham', label: 'Ham', icon: '🍖', price: 9, grow: 2.1, item: [S.crateHam], machine: S.fridgeB },
+      { id: 'steak', label: 'Steaks', icon: '🥩', price: 13, grow: 2.7, item: [S.crateSteak], machine: S.oven },
+    ],
+    prod: [[-6.1, -7], [-6.1, -3.8], [-6.1, -0.6]], pile: [[-4.2, -7], [-4.2, -3.8], [-4.2, -0.6]], ry: Math.PI / 2,
+    spots: [[0.8, -5.6], [4.6, -3.2], [3.8, 0.0]],
+    decor: [[S.market, -10.5, -3, 4.5, 1.2], [S.well, 10, -5, 3, 0], [S.windmill, 11, 4, 5, -0.6]],
+  },
+  {
+    id: 'diner', name: 'Burger Diner', floor: 'checker', time: 420, speedLabel: 'Faster stoves', helperIcon: '🧑‍🍳',
+    products: [
+      { id: 'burger', label: 'Burgers', icon: '🍔', price: 8, grow: 1.6, item: [S.burger], machine: S.stoveMulti },
+      { id: 'stew', label: 'Stew', icon: '🍲', price: 12, grow: 2.2, item: [S.plate, S.stew], machine: S.stoveSingle },
+      { id: 'dinner', label: 'Dinners', icon: '🍽️', price: 17, grow: 2.8, item: [S.dinner], machine: S.oven },
+    ],
+    prod: [[6.1, -7], [6.1, -3.8], [6.1, -0.6]], pile: [[4.2, -7], [4.2, -3.8], [4.2, -0.6]], ry: -Math.PI / 2,
+    spots: [[-0.8, -5.6], [-4.6, -3.2], [-4.6, 0.0]],
+    decor: [[S.market, 10.5, -3, 4.5, -1.2], [S.windmill, -10.5, -3, 5, 0.6], [S.well, -9.5, 3, 3, 0]],
+  },
+]
 
 const CSS = `
 .fr{position:absolute;inset:0;touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -37,28 +78,33 @@ const CSS = `
 .fr .cash b{font:400 26px "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:5px #1a1440;paint-order:stroke fill;min-width:40px}
 .fr .cash.bump{animation:frb .3s cubic-bezier(.3,1.7,.5,1)}
 @keyframes frb{40%{transform:translateX(-50%) scale(1.15)}}
+.fr .clock{position:absolute;right:10px;top:14px;padding:4px 12px;border-radius:999px;background:rgba(26,20,64,.55);border:3px solid #fff;pointer-events:none;font:400 20px "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:4px #1a1440;paint-order:stroke fill}
+.fr .clock.low{background:linear-gradient(#ff7a92,#c4142f);animation:frc .5s ease-in-out infinite alternate}
+@keyframes frc{to{transform:scale(1.1)}}
+.fr .prog{position:absolute;left:18%;right:18%;top:62px;pointer-events:none;text-align:center}
+.fr .prog p{margin:0 0 3px;font:400 14px "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:4px #1a1440;paint-order:stroke fill}
+.fr .prog div{height:12px;border-radius:99px;background:rgba(26,20,64,.5);border:3px solid #fff;overflow:hidden}
+.fr .prog i{display:block;height:100%;width:0;background:linear-gradient(#ffe36b,#ffb300);transition:width .4s}
 .fr .joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.18);border:4px solid rgba(255,255,255,.7);pointer-events:none;display:none}
 .fr .joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#fff;box-shadow:0 4px 0 rgba(0,0,0,.2)}
 .fr .frgo{position:absolute;left:0;right:0;bottom:16%;text-align:center;pointer-events:none;font:400 22px "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:6px #1a1440;paint-order:stroke fill;animation:frbo 1.1s ease-in-out infinite}
 .fr .frgo b{display:block;font-size:40px;color:#ffd23f}
 @keyframes frbo{50%{transform:translateY(-8px) scale(1.05)}}
 .fr .max{position:absolute;left:0;top:0;pointer-events:none;font:400 18px/1 "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:4px #b3122e;paint-order:stroke fill;display:none;will-change:transform}
-.fr .prog{position:absolute;left:22%;right:22%;top:62px;pointer-events:none;text-align:center}
-.fr .prog p{margin:0 0 3px;font:400 14px "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:4px #1a1440;paint-order:stroke fill}
-.fr .prog div{height:12px;border-radius:99px;background:rgba(26,20,64,.5);border:3px solid #fff;overflow:hidden}
-.fr .prog i{display:block;height:100%;width:0;background:linear-gradient(#ffe36b,#ffb300);transition:width .4s}
 .fr .goal{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));text-align:center;pointer-events:none;font:400 15px "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:4px #1a1440;paint-order:stroke fill}
 `
 
 export function mountFarm3D(stage, api) {
   const lvl = store.get('lvl:farm', 1)
+  const TH = THEMES[(lvl - 1) % THEMES.length], cycle = Math.floor((lvl - 1) / THEMES.length)
   const q = effectiveQuality(), hi = q !== 'low'
-  if (!document.getElementById('frcss')) { const s = document.createElement('style'); s.id = 'frcss'; s.textContent = CSS; document.head.append(s) }
+  document.getElementById('frcss')?.remove()
+  { const s = document.createElement('style'); s.id = 'frcss'; s.textContent = CSS; document.head.append(s) }
   const wrap = document.createElement('div'); wrap.className = 'fr'
-  wrap.innerHTML = `<canvas></canvas><div class="cash"><i></i><b>0</b></div><div class="joy"><i></i></div><div class="max">MAX</div><div class="goal"></div><div class="prog"><p></p><div><i></i></div></div><div class="frgo"><b>LOADING…</b>opening the farm</div>`
+  wrap.innerHTML = `<canvas></canvas><div class="cash"><i></i><b>0</b></div><div class="clock">0:00</div><div class="prog"><p></p><div><i></i></div></div><div class="joy"><i></i></div><div class="max">MAX</div><div class="max tfull">STALL FULL</div><div class="goal"></div><div class="frgo"><b>LOADING…</b>opening the ${TH.name.toLowerCase()}</div>`
   stage.append(wrap)
   const $ = (s) => wrap.querySelector(s)
-  const canvas = $('canvas'), goEl = $('.frgo'), cashEl = $('.cash'), cashB = $('.cash b'), joyEl = $('.joy'), knob = $('.joy i'), maxEl = $('.max'), goalEl = $('.goal')
+  const canvas = $('canvas'), goEl = $('.frgo'), cashEl = $('.cash'), cashB = $('.cash b'), joyEl = $('.joy'), knob = $('.joy i'), maxEl = $('.max'), tfullEl = $('.tfull'), goalEl = $('.goal'), clockEl = $('.clock')
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'high' ? 2 : 1.4))
@@ -82,38 +128,44 @@ export function mountFarm3D(stage, api) {
   const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), vv = new THREE.Vector3(), ss = new THREE.Vector3(), ee = new THREE.Euler(), tc = new THREE.Color()
 
   /* ---- economy ---- */
-  const mult = Math.pow(1.6, lvl - 1), pay = 1 + (lvl - 1) * 0.5
-  const KINDS = [
-    { id: 'tomato', price: Math.round(4 * pay), grow: 1.5, model: S.tomato, crate: S.crateT, x: -4.3 },
-    { id: 'carrot', price: Math.round(6 * pay), grow: 2.0, model: S.carrot, crate: S.crateC, x: 0 },
-    { id: 'potato', price: Math.round(9 * pay), grow: 2.6, model: S.potato, crate: S.crateP, x: 4.3 },
+  const costMul = Math.pow(1.45, lvl - 1), payMul = 1 + (lvl - 1) * 0.45
+  const KINDS = TH.products.map((p, i) => ({ ...p, price: Math.round(p.price * payMul), px: TH.prod[i][0], pz: TH.prod[i][1], x: TH.pile[i][0], z: TH.pile[i][1] }))
+  const TIME = Math.round(TH.time * Math.max(0.75, 1 - cycle * 0.08))
+  const H = TH.helperIcon
+  const DEFS = [
+    { id: KINDS[1].id, cost: 20, prod: 1 },
+    { id: 'bag', cost: 35, icon: '🎒', label: 'Carry +5' },
+    { id: 'queue', cost: 50, icon: '🚶', label: 'Longer queue' },
+    { id: 'speed', cost: 70, icon: '⚡', label: TH.speedLabel },
+    { id: 'stall', cost: 90, icon: '🛒', label: '2nd counter' },
+    { id: 'helper', cost: 120, icon: H, label: 'Helper' },
+    { id: KINDS[2].id, cost: 150, prod: 2 },
+    { id: 'shop', cost: 190, icon: '🏪', label: 'Shop +50%' },
+    { id: 'cashier', cost: 230, icon: '💰', label: 'Cashier' },
+    { id: 'boots', cost: 270, icon: '👟', label: 'Run faster' },
+    { id: 'ads', cost: 320, icon: '📣', label: 'Advertising' },
+    { id: 'helper2', cost: 380, icon: H, label: 'Helper' },
+    { id: 'vip', cost: 450, icon: '👑', label: 'VIP buyers' },
   ]
-  const FIELD_Z = -6.3, PILE_Z = -3.6
-  const TILES = [
-    { id: 'carrot', cost: 30, icon: '🥕', label: 'Carrots', x: 0, z: PILE_Z },
-    { id: 'bag', cost: 50, icon: '🎒', label: 'Carry +5', x: -4.6, z: -0.6 },
-    { id: 'stall', cost: 80, icon: '🛒', label: '2nd stall', x: 4.8, z: 1.0 },
-    { id: 'speed', cost: 110, icon: '⚡', label: 'Grow faster', x: -4.6, z: 1.8 },
-    { id: 'helper', cost: 160, icon: '🧑‍🌾', label: 'Farmhand', x: 4.8, z: -1.0 },
-    { id: 'potato', cost: 220, icon: '🥔', label: 'Potatoes', x: 4.3, z: PILE_Z },
-    { id: 'cashier', cost: 280, icon: '💰', label: 'Cashier', x: -4.6, z: 1.8 },
-    { id: 'ads', cost: 350, icon: '📣', label: 'Advertising', x: 0, z: -0.4 },
-    { id: 'helper2', cost: 430, icon: '🧑‍🌾', label: 'Farmhand', x: 4.8, z: 1.0 },
-    { id: 'boots', cost: 520, icon: '👟', label: 'Run faster', x: -4.6, z: -0.6 },
-    { id: 'premium', cost: 650, icon: '⭐', label: 'Premium x2', x: 0, z: -0.4 },
-  ]
-  TILES.forEach((t) => (t.cost = Math.round(t.cost * mult)))
+  let spotK = 0
+  const TILES = DEFS.map((d) => {
+    const t = { ...d, cost: Math.round(d.cost * costMul) }
+    if (d.prod != null) { const k = KINDS[d.prod]; Object.assign(t, { icon: k.icon, label: k.label, x: k.x, z: k.z }) }
+    else { const sp = TH.spots[spotK++ % TH.spots.length]; t.x = sp[0]; t.z = sp[1] }
+    return t
+  })
   const save = store.get('farm:save', null)
-  const restored = save && save.lvl === lvl
-  let cash = restored ? save.cash : 0, earned = restored ? save.earned || 0 : 0
+  const restored = save && save.lvl === lvl && save.theme === TH.id
+  let cash = restored ? save.cash : 0, earned = restored ? save.earned || 0 : 0, tLeft = restored && save.tLeft > 5 ? save.tLeft : TIME
   const bought = new Set(restored ? save.bought : [])
   const has = (id) => bought.has(id)
   const cap = () => (has('bag') ? 10 : 5)
   const growMul = () => (has('speed') ? 0.55 : 1)
   const speed = () => (has('boots') ? 5.6 : 4.3)
-  const priceOf = (k) => KINDS[k].price * (has('premium') ? 2 : 1)
+  const priceOf = (k) => Math.round(KINDS[k].price * (has('shop') ? 1.5 : 1))
   const lanes = () => (has('stall') ? 2 : 1)
   const tableCap = () => (has('stall') ? 48 : 24)
+  const prodOn = (ki) => ki === 0 || has(KINDS[ki].id)
 
   /* ---- ground ---- */
   function paint(w, h, base, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, w, h); fn?.(g, w, h); const t = T(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t }
@@ -123,13 +175,15 @@ export function mountFarm3D(stage, api) {
   const grass = new THREE.Mesh(G(new THREE.PlaneGeometry(120, 120)), M(new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 })))
   grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02; grass.receiveShadow = true; scene.add(grass)
   const YX = 7.2, YZ0 = -8.8, YZ1 = 4
-  const dirtTex = paint(256, 256, '#e9c48d', (g, w, h) => speckle(g, w, h, 1400, 'rgba(255,240,210,.45)', 'rgba(170,120,70,.25)'))
-  dirtTex.repeat.set(4, 4)
-  const yard = new THREE.Mesh(G(new RoundedBoxGeometry(YX * 2, 0.06, YZ1 - YZ0, 3, 0.03)), M(new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 1 })))
+  let floorTex
+  if (TH.floor === 'dirt') { floorTex = paint(256, 256, '#e9c48d', (g, w, h) => speckle(g, w, h, 1400, 'rgba(255,240,210,.45)', 'rgba(170,120,70,.25)')); floorTex.repeat.set(4, 4) }
+  else if (TH.floor === 'tiles') { floorTex = paint(256, 256, '#ded6c6', (g, w, h) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? '#e8e1d3' : '#d6cdbb'; g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60) } speckle(g, w, h, 500, 'rgba(255,255,255,.3)', 'rgba(0,0,0,.06)') }); floorTex.repeat.set(7, 6) }
+  else { floorTex = paint(256, 256, '#fff', (g) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? '#f4ecdc' : '#d9483b'; g.fillRect(x * 64, y * 64, 64, 64) } }); floorTex.repeat.set(7, 6) }
+  const yard = new THREE.Mesh(G(new RoundedBoxGeometry(YX * 2, 0.06, YZ1 - YZ0, 3, 0.03)), M(new THREE.MeshStandardMaterial({ map: floorTex, roughness: TH.floor === 'dirt' ? 1 : 0.55 })))
   yard.position.set(0, 0, (YZ0 + YZ1) / 2); yard.receiveShadow = true; scene.add(yard)
-  // fence (gap where the stall sits)
+  // fence (gap where the counters sit)
   {
-    const wood = M(new THREE.MeshStandardMaterial({ color: 0x9a5e34, roughness: 0.8 }))
+    const wood = M(new THREE.MeshStandardMaterial({ color: TH.floor === 'dirt' ? 0x9a5e34 : TH.floor === 'tiles' ? 0x7a8a96 : 0xc8372d, roughness: 0.7 }))
     const posts = [], rails = []
     const addLine = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 1.4)); for (let i = 0; i <= n; i++) posts.push([x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n]); rails.push([x0, z0, x1, z1, len]) }
     addLine(-YX, YZ0, YX, YZ0); addLine(-YX, YZ0, -YX, YZ1); addLine(YX, YZ0, YX, YZ1); addLine(-YX, YZ1, 0.5, YZ1); addLine(6.6, YZ1, YX, YZ1)
@@ -138,12 +192,16 @@ export function mountFarm3D(stage, api) {
     const rg = G(new RoundedBoxGeometry(1, 0.13, 0.09, 1, 0.03))
     for (const [x0, z0, x1, z1, len] of rails) for (const y of [0.38, 0.7]) { const r = new THREE.Mesh(rg, wood); r.scale.x = len; r.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); r.rotation.y = -Math.atan2(z1 - z0, x1 - x0); r.castShadow = hi; scene.add(r) }
   }
-  // field plots
-  const soilTex = paint(128, 256, '#7a4a2a', (g, w, h) => { for (let y = 0; y < h; y += 32) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, y + 20, w, 10); g.fillStyle = 'rgba(255,220,180,.08)'; g.fillRect(0, y + 4, w, 8) } speckle(g, w, h, 300, 'rgba(255,220,180,.15)', 'rgba(0,0,0,.15)') })
-  soilTex.repeat.set(1, 1)
-  const soilM = M(new THREE.MeshStandardMaterial({ map: soilTex, roughness: 1 }))
-  const plotGeo = G(new RoundedBoxGeometry(3.6, 0.16, 3.6, 2, 0.06))
-  for (const k of KINDS) { const p = new THREE.Mesh(plotGeo, soilM); p.position.set(k.x, 0.06, FIELD_Z); p.receiveShadow = true; scene.add(p) }
+  // field plots (farm only)
+  if (TH.floor === 'dirt') {
+    const soilTex = paint(128, 256, '#7a4a2a', (g, w, h) => { for (let y = 0; y < h; y += 32) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, y + 20, w, 10); g.fillStyle = 'rgba(255,220,180,.08)'; g.fillRect(0, y + 4, w, 8) } speckle(g, w, h, 300, 'rgba(255,220,180,.15)', 'rgba(0,0,0,.15)') })
+    const soilM = M(new THREE.MeshStandardMaterial({ map: soilTex, roughness: 1 })), plotGeo = G(new RoundedBoxGeometry(3.6, 0.16, 3.6, 2, 0.06))
+    for (const k of KINDS) { const p = new THREE.Mesh(plotGeo, soilM); p.position.set(k.px, 0.06, k.pz); p.receiveShadow = true; scene.add(p) }
+  }
+  // production bars next to every pile
+  const barTrack = G(new RoundedBoxGeometry(1.4, 0.08, 0.2, 1, 0.04)), barFillG = G(new THREE.BoxGeometry(1, 0.1, 0.14)); barFillG.translate(0.5, 0, 0)
+  const trackM = M(new THREE.MeshBasicMaterial({ color: 0x2a2440 })), fillM = M(new THREE.MeshBasicMaterial({ color: 0x6be35a })), fullM = M(new THREE.MeshBasicMaterial({ color: 0xff5a6e }))
+  KINDS.forEach((k) => { const tr = new THREE.Mesh(barTrack, trackM); tr.position.set(k.x, 0.08, k.z + 1.05); scene.add(tr); const f = new THREE.Mesh(barFillG, fillM); f.position.set(k.x - 0.65, 0.1, k.z + 1.05); f.scale.x = 0.001; scene.add(f); k.bar = f; k.track = tr })
 
   /* ---- pads (purchase tiles) ---- */
   const padGeo = G(new THREE.PlaneGeometry(2.2, 2.2))
@@ -166,16 +224,16 @@ export function mountFarm3D(stage, api) {
     t.c = document.createElement('canvas'); t.c.width = t.c.height = 256
     t.tex = T(new THREE.CanvasTexture(t.c)); t.tex.colorSpace = THREE.SRGBColorSpace; t.tex.anisotropy = 4
     t.m = new THREE.Mesh(padGeo, M(new THREE.MeshBasicMaterial({ map: t.tex, transparent: true, depthWrite: false })))
-    t.m.rotation.x = -Math.PI / 2; t.m.position.set(t.x, 0.06, t.z); t.m.visible = false; t.m.renderOrder = 2; scene.add(t.m)
+    t.m.rotation.x = -Math.PI / 2; t.m.position.set(t.x, 0.07, t.z); t.m.visible = false; t.m.renderOrder = 2; scene.add(t.m)
     drawPad(t)
   }
   const visibleTiles = () => { const out = []; for (const t of TILES) { if (has(t.id)) continue; out.push(t); if (out.length >= 2) break } return out }
 
   /* ---- instanced pools ---- */
-  let crateKinds = null, billMesh = null
-  const crates = [] // {k, slot info, pos, from, t}
+  let itemKinds = null, billMesh = null, STEP = 0.32
+  const crates = []
   const BILL_MAX = 140
-  const bills = [] // flying bills
+  const bills = []
   const pileBills = { n: 0, amount: 0 }
 
   /* ---- characters ---- */
@@ -204,7 +262,7 @@ export function mountFarm3D(stage, api) {
     const mixer = new THREE.AnimationMixer(root), clip = (n) => THREE.AnimationClip.findByName(farmerG.animations, n)
     const acts = { idle: mixer.clipAction(clip('Idle')), run: mixer.clipAction(clip('Running_A')), cheer: mixer.clipAction(clip('Cheer')) }
     acts.idle.play()
-    return { g: wrapG, mixer, acts, cur: 'idle', x: 0, z: 0, yaw: 0, stack: [], lx: 0, lz: 0, vx: 0, vz: 0 }
+    return { g: wrapG, mixer, acts, cur: 'idle', x: 0, z: 0, yaw: 0, stack: [], lx: 0, lz: 0, vx: 0, vz: 0, tk: -1 }
   }
   function setAct(ch, name) { if (ch.cur === name) return; const a = ch.acts[name], b = ch.acts[ch.cur]; a.reset().play(); a.crossFadeFrom(b, 0.15, false); ch.cur = name }
   function bakeCustomers() {
@@ -226,71 +284,86 @@ export function mountFarm3D(stage, api) {
   }
 
   /* ---- world from assets ---- */
-  const fields = KINDS.map(() => ({ plants: null, n: 0, grow: 0, pile: [], on: false, pop: 0 }))
-  let table = null
+  const prods = KINDS.map(() => ({ plants: null, items: null, machine: null, grow: 0, pile: [] }))
   const TABLE = { x: 2.2, z: 4.0 }, TABLE2 = { x: 5.05, z: 4.0 }, DROP = { x: 2.2, z: 2.3 }, DROP2 = { x: 5.05, z: 2.3 }, MONEY = { x: -0.6, z: 2.6 }
-  let decor = [], placeFn = null, table2 = null, billboard = null
+  let decor = [], placeFn = null, table2 = null, shopB = null, adsB = []
   const tableStack = []
   function buildWorld(farm) {
     const sc = (i) => farm.scenes[i]
     const place = (i, x, z, s, ry = 0) => { const o = sc(i).clone(true); o.traverse((m) => { if (m.isMesh) { m.castShadow = hi; m.receiveShadow = true } }); o.scale.setScalar(s); o.position.set(x, 0, z); o.rotation.y = ry; scene.add(o); return o }
     placeFn = place
-    table = place(S.table, TABLE.x, TABLE.z, 0.95)
+    place(S.table, TABLE.x, TABLE.z, 0.95)
     decor = [place(S.crate, 4.4, 4.0, 0.42, 0.3), place(S.crate, 5.3, 4.1, 0.42, -0.2), place(S.crate, 4.8, 3.95, 0.42, 0.1)]; decor[2].position.y = 0.34
-    place(S.windmill, -10, -4.5, 5.5, 0.6); place(S.market, 10.5, 1, 4.5, -1.2); place(S.well, -9.5, 2.5, 3)
-    for (const [x, z, s, i] of [[-11, -12, 4, S.trees], [-4, -13, 4.5, S.treesB], [5, -13, 4, S.trees], [12, -8, 4, S.treesB], [-12, 6, 3.6, S.trees], [12, 9, 4, S.trees], [-9, 11, 3, S.tree], [10.5, -3, 2.6, S.tree]]) place(i, x, z, s, Math.random() * 6)
-    // crates: baked instanced per kind
-    crateKinds = KINDS.map((k) => { const b = bakeMeshes(sc(k.crate)); G(b.geo); const m = new THREE.InstancedMesh(b.geo, M(new THREE.MeshStandardMaterial({ map: b.map, roughness: 0.7 })), 120); m.count = 0; m.castShadow = hi; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return { m, n: 0 } })
-    // crops
+    for (const [i, x, z, s, ry] of TH.decor) place(i, x, z, s, ry)
+    for (const [x, z, s, i] of [[-11, -12, 4, S.trees], [-4, -13, 4.5, S.treesB], [5, -13, 4, S.trees], [12, -9, 4, S.treesB], [-12, 7, 3.6, S.trees], [12, 9, 4, S.trees], [-9, 11, 3, S.tree], [10.5, -0.5, 2.6, S.tree]]) place(i, x, z, s, Math.random() * 6)
+    if (TH.id === 'diner') for (const z of [-8.3]) for (const x of [-4, -2, 0]) place(S.counter, x, z, 0.75, 0)
+    // products: bake each item, normalise to a common footprint, stack height STEP
+    const baked = KINDS.map((k) => {
+      const g = new THREE.Group(); let y = 0
+      for (const id of k.item) { const o = sc(id).clone(true); o.position.y = y; g.add(o); const bb = new THREE.Box3().setFromObject(o); y = id === S.plate ? bb.max.y - 0.02 : y }
+      const b = bakeMeshes(g); G(b.geo); b.geo.computeBoundingBox()
+      const bb = b.geo.boundingBox, foot = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z), hgt = bb.max.y - bb.min.y
+      let s = 0.66 / foot; if (hgt * s > 0.42) s = 0.42 / hgt
+      b.geo.translate(-(bb.max.x + bb.min.x) / 2, -bb.min.y, -(bb.max.z + bb.min.z) / 2); b.geo.scale(s, s, s)
+      return { b, h: hgt * s }
+    })
+    STEP = Math.max(...baked.map((x) => x.h)) + 0.02
+    itemKinds = baked.map(({ b }) => { const m = new THREE.InstancedMesh(b.geo, M(new THREE.MeshStandardMaterial({ map: b.map, roughness: 0.6 })), 120); m.count = 0; m.castShadow = hi; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return { m, n: 0 } })
+    // producers
     KINDS.forEach((k, ki) => {
-      const b = bakeMeshes(sc(k.model)); G(b.geo)
-      const m = new THREE.InstancedMesh(b.geo, M(new THREE.MeshStandardMaterial({ map: b.map, roughness: 0.6 })), 36); m.castShadow = hi; scene.add(m)
-      const f = fields[ki]; f.plants = m; f.items = []
-      for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) f.items.push({ x: k.x - 1.4 + c * 0.56 + (Math.random() - 0.5) * 0.1, z: FIELD_Z - 1.4 + r * 0.56 + (Math.random() - 0.5) * 0.1, ry: Math.random() * 6.3, s: 0, ph: Math.random() * 6 })
-      f.on = ki === 0 || has(k.id); if (f.on) f.items.forEach((it) => (it.s = 1))
+      const p = prods[ki]
+      if (k.crop != null) {
+        const b = bakeMeshes(sc(k.crop)); G(b.geo)
+        p.plants = new THREE.InstancedMesh(b.geo, M(new THREE.MeshStandardMaterial({ map: b.map, roughness: 0.6 })), 36); p.plants.castShadow = hi; scene.add(p.plants)
+        p.items = []
+        for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) p.items.push({ x: k.px - 1.4 + c * 0.56 + (Math.random() - 0.5) * 0.1, z: k.pz - 1.4 + r * 0.56 + (Math.random() - 0.5) * 0.1, ry: Math.random() * 6.3, s: prodOn(ki) ? 1 : 0, ph: Math.random() * 6 })
+      } else {
+        p.machine = place(k.machine, k.px, k.pz, 0.8, TH.ry); p.ms = prodOn(ki) ? 1 : 0; p.machine.visible = prodOn(ki)
+        if (k.machine === S.stoveSingle) { const pot = place(S.pot, 0, 0, 1); pot.position.set(0, 1.21, 0); pot.scale.setScalar(1); p.machine.add(pot) }
+      }
     })
     // money bills
     const billTex = paint(128, 64, '#5fcf54', (g, w, h) => { g.strokeStyle = '#2e8a35'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#2e8a35'; g.beginPath(); g.arc(w / 2, h / 2, 16, 0, 7); g.fill(); g.fillStyle = '#9ef08a'; g.font = '26px "Lilita One",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', w / 2, h / 2 + 1) })
     billTex.wrapS = billTex.wrapT = THREE.ClampToEdgeWrapping
-    const bm = [M(new THREE.MeshStandardMaterial({ color: 0x4fbf46, roughness: 0.6 }))]
-    const top = M(new THREE.MeshStandardMaterial({ map: billTex, roughness: 0.6 }))
-    billMesh = new THREE.InstancedMesh(G(new THREE.BoxGeometry(0.62, 0.07, 0.32)), [bm[0], bm[0], top, bm[0], bm[0], bm[0]], BILL_MAX + 60)
+    const side = M(new THREE.MeshStandardMaterial({ color: 0x4fbf46, roughness: 0.6 })), top = M(new THREE.MeshStandardMaterial({ map: billTex, roughness: 0.6 }))
+    billMesh = new THREE.InstancedMesh(G(new THREE.BoxGeometry(0.62, 0.07, 0.32)), [side, side, top, side, side, side], BILL_MAX + 60)
     billMesh.count = 0; billMesh.castShadow = hi; billMesh.frustumCulled = false; billMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(billMesh)
   }
 
-  /* ---- crate placement ---- */
-  function pileSlot(ki, i) { const k = KINDS[ki], c = i % 4, l = (i / 4) | 0; return vv.set(k.x - 0.38 + (c % 2) * 0.76, 0.03 + l * 0.33, PILE_Z + 0.2 - ((c / 2) | 0) * 0.76).clone() }
-  function backSlot(ch, i) { const fx = Math.sin(ch.yaw), fz = Math.cos(ch.yaw), f = i * i * 0.012; return new THREE.Vector3(ch.x - fx * 0.46 + ch.lx * f, 0.62 + i * 0.32, ch.z - fz * 0.46 + ch.lz * f) }
-  function tableSlot(i) { const tb = i < 24 ? TABLE : TABLE2; i %= 24; const c = i % 8, l = (i / 8) | 0; return new THREE.Vector3(tb.x - 1.05 + (c % 4) * 0.7, 0.96 + l * 0.32, tb.z - 0.35 + ((c / 4) | 0) * 0.7) }
-  function moveCrate(cr, where) { cr.from = cr.pos.clone(); cr.t = 0; cr.where = where }
-  function cratePos(cr) {
+  /* ---- item placement ---- */
+  function pileSlot(ki, i) { const k = KINDS[ki], c = i % 4, l = (i / 4) | 0; return new THREE.Vector3(k.x - 0.38 + (c % 2) * 0.76, 0.03 + l * STEP, k.z + 0.38 - ((c / 2) | 0) * 0.76) }
+  function backSlot(ch, i) { const fx = Math.sin(ch.yaw), fz = Math.cos(ch.yaw), f = i * i * 0.012; return new THREE.Vector3(ch.x - fx * 0.46 + ch.lx * f, 0.62 + i * STEP, ch.z - fz * 0.46 + ch.lz * f) }
+  function tableSlot(i) { const tb = i < 24 ? TABLE : TABLE2; i %= 24; const c = i % 8, l = (i / 8) | 0; return new THREE.Vector3(tb.x - 1.05 + (c % 4) * 0.7, 0.96 + l * STEP, tb.z - 0.35 + ((c / 4) | 0) * 0.7) }
+  function moveItem(cr, where) { cr.from = cr.pos.clone(); cr.t = 0; cr.where = where }
+  function itemPos(cr) {
     const w = cr.where
     if (w.type === 'pile') return pileSlot(w.ki, w.i)
     if (w.type === 'back') return backSlot(w.ch, w.i)
     if (w.type === 'table') return tableSlot(w.i)
-    if (w.type === 'cust') return new THREE.Vector3(w.c.x, 1.4 + w.i * 0.32, w.c.z)
+    if (w.type === 'cust') return new THREE.Vector3(w.c.x, 1.4 + w.i * STEP, w.c.z)
     return cr.pos
   }
-  const crateYaw = (cr) => (cr.where.type === 'back' ? cr.where.ch.yaw : cr.where.type === 'cust' ? cr.where.c.yaw : 0)
+  const itemYaw = (cr) => (cr.where.type === 'back' ? cr.where.ch.yaw : cr.where.type === 'cust' ? cr.where.c.yaw : 0)
 
   /* ---- money ---- */
-  function addCash(v, x, z) {
-    cash += v; earned += v; cashB.textContent = String(Math.floor(cash)); api.right(Math.floor(cash))
-    cashEl.classList.remove('bump'); void cashEl.offsetWidth; cashEl.classList.add('bump')
-  }
+  function showCash() { cashB.textContent = String(Math.floor(cash)); api.right(Math.floor(cash)) }
+  function addCash(v) { cash += v; earned += v; showCash(); cashEl.classList.remove('bump'); void cashEl.offsetWidth; cashEl.classList.add('bump') }
   function flyBill(from, to, onDone) { if (bills.length >= BILL_MAX) { onDone?.(); return } bills.push({ from: from.clone(), to, t: 0, done: onDone, r: Math.random() * 6 }) }
 
   /* ---- state ---- */
   let state = 'loading', time = 0, raf = 0, last = performance.now(), joy = null, jx = 0, jy = 0, spawnT = 1, pickT = 0, dropT = 0, payT = 0, saveT = 0, collectT = 0, finished = false
-  const page = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera), r = canvas.getBoundingClientRect(); return [((v.x + 1) / 2) * W + r.left, ((1 - v.y) / 2) * H + r.top] }
+  const page = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera), r = canvas.getBoundingClientRect(); return [((v.x + 1) / 2) * W + r.left, ((1 - v.y) / 2) * Hh + r.top] }
   function QPOS(i) {
     const L = lanes()
     if (i < L) return [i === 0 ? TABLE.x : TABLE2.x, 5.4]
     const x = (L === 1 ? TABLE.x : TABLE2.x) + (i - L + 1) * 0.85
     return x <= 8.6 ? [x, 5.4] : [8.6, 5.4 + (x - 8.6)]
   }
-  function spawnCustomer() { const v = (Math.random() * 4) | 0; const want = 1 + ((Math.random() * (1 + (has('stall') ? 1 : 0) + (has('ads') ? 2 : 0) + Math.min(2, lvl - 1))) | 0)
-    customers.push({ v, want, got: 0, held: [], bought: 0, x: 9 + Math.random(), z: 9, yaw: Math.PI, q: customers.filter((c) => c.st !== 'leave').length, st: 'queue', wait: 0, ph: Math.random() * 8, moving: true }) }
+  function spawnCustomer() {
+    const vip = has('vip') && Math.random() < 0.35
+    const want = 1 + ((Math.random() * (1.6 + (has('stall') ? 1 : 0) + (has('ads') ? 1 : 0) + Math.min(2, cycle))) | 0) + (vip ? 2 : 0)
+    customers.push({ v: vip ? 2 : [0, 1, 3][(Math.random() * 3) | 0], vip, want, got: 0, held: [], bought: 0, x: 9 + Math.random(), z: 9, yaw: Math.PI, st: 'queue', wait: 0, ph: Math.random() * 8, moving: true })
+  }
   function walkTo(c, tx, tz, dt, sp = 2.4) { const dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz); if (d < 0.05) { c.moving = false; return true } const s = Math.min(d, sp * dt); c.x += (dx / d) * s; c.z += (dz / d) * s; c.yaw = Math.atan2(dx, dz); c.moving = true; return false }
 
   function moveChar(ch, mx, mz, sp, dt) {
@@ -302,36 +375,52 @@ export function mountFarm3D(stage, api) {
       setAct(ch, 'run')
     } else setAct(ch, 'idle')
     ch.vx += (mx * sp - ch.vx) * Math.min(1, dt * 6); ch.vz += (mz * sp - ch.vz) * Math.min(1, dt * 6)
-    // stack lean: spring towards opposite of velocity
     ch.lx += (-ch.vx * 0.5 - ch.lx) * Math.min(1, dt * 5); ch.lz += (-ch.vz * 0.5 - ch.lz) * Math.min(1, dt * 5)
     ch.g.position.set(ch.x, 0.03, ch.z); ch.g.rotation.y = ch.yaw
   }
   const near = (ch, p, r) => Math.hypot(ch.x - p.x, ch.z - p.z) < r
   function pickFromPiles(ch, max) {
     for (let ki = 0; ki < KINDS.length; ki++) {
-      const f = fields[ki]; if (!f.on || !f.pile.length || ch.stack.length >= max) continue
-      if (!near(ch, { x: KINDS[ki].x, z: PILE_Z }, 1.45)) continue
-      const cr = f.pile.pop(); moveCrate(cr, { type: 'back', ch, i: ch.stack.length }); ch.stack.push(cr); return true
+      const p = prods[ki]; if (!prodOn(ki) || !p.pile.length || ch.stack.length >= max) continue
+      if (!near(ch, KINDS[ki], 1.45)) continue
+      const cr = p.pile.pop(); moveItem(cr, { type: 'back', ch, i: ch.stack.length }); ch.stack.push(cr); return true
     }
     return false
   }
   function dropToTable(ch) {
     if (!ch.stack.length || tableStack.length >= tableCap() || !(near(ch, DROP, 1.5) || (has('stall') && near(ch, DROP2, 1.5)))) return false
-    const cr = ch.stack.pop(); moveCrate(cr, { type: 'table', i: tableStack.length }); tableStack.push(cr); return true
+    const cr = ch.stack.pop(); moveItem(cr, { type: 'table', i: tableStack.length }); tableStack.push(cr); return true
   }
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
   function step(dt) {
     time += dt
     if (state !== 'play') return
-    // grow
-    KINDS.forEach((k, ki) => { const f = fields[ki]; if (!f.on) return; if (f.pile.length >= 8) { f.grow = 0; return } f.grow += dt; if (f.grow >= k.grow * growMul()) { f.grow = 0; const cr = { k: ki, pos: new THREE.Vector3(k.x + (Math.random() - 0.5), 0.3, FIELD_Z + 1.6), t: 0, s: 0 }; cr.from = cr.pos.clone(); cr.where = { type: 'pile', ki, i: f.pile.length }; f.pile.push(cr); crates.push(cr) } })
+    // clock
+    tLeft -= dt
+    clockEl.textContent = '⏱ ' + fmt(Math.max(0, tLeft)); clockEl.classList.toggle('low', tLeft < 60)
+    if (tLeft <= 0 && !finished) { timeUp(); return }
+    // produce
+    KINDS.forEach((k, ki) => {
+      const p = prods[ki]; if (!prodOn(ki)) return
+      const full = p.pile.length >= 10
+      k.bar.material = full ? fullM : fillM
+      if (full) { k.bar.scale.x = 1.3; return }
+      p.grow += dt; k.bar.scale.x = Math.max(0.001, Math.min(1, p.grow / (k.grow * growMul())) * 1.3)
+      if (p.grow >= k.grow * growMul()) {
+        p.grow = 0
+        const cr = { k: ki, pos: new THREE.Vector3(k.px + (Math.random() - 0.5) * 0.6, k.crop != null ? 0.3 : 1.2, k.pz + (k.crop != null ? 1.6 : 0)), t: 0, s: 0 }
+        cr.from = cr.pos.clone(); cr.where = { type: 'pile', ki, i: p.pile.length }; p.pile.push(cr); crates.push(cr)
+        if (p.machine) p.bump = 1
+      }
+    })
     // player
     const fwdX = -0.416, fwdZ = -0.909, rgX = -fwdZ, rgZ = fwdX
     const mx = rgX * jx - fwdX * jy, mz = rgZ * jx - fwdZ * jy
     moveChar(player, mx, mz, speed(), dt)
     pickT -= dt; if (pickT <= 0 && pickFromPiles(player, cap())) { pickT = 0.09; sfx.play('pop') }
-    dropT -= dt; if (dropT <= 0 && dropToTable(player)) { dropT = 0.08; sfx.note(520 + tableStack.length * 20, 0.08, 0.025) }
-    // collect money
+    dropT -= dt; if (dropT <= 0 && dropToTable(player)) { dropT = 0.08; sfx.note(520 + (tableStack.length % 24) * 20, 0.08, 0.025) }
+    // collect money (cashier sends it straight to you)
     collectT -= dt
     if (pileBills.amount > 0 && (near(player, MONEY, 1.5) || has('cashier')) && collectT <= 0) {
       collectT = 0.05; const take = Math.min(pileBills.amount, Math.max(1, Math.ceil(pileBills.amount / 8)))
@@ -343,8 +432,8 @@ export function mountFarm3D(stage, api) {
     payT -= dt
     for (const t of visibleTiles()) {
       if (!near(player, t, 1.05) || cash <= 0) continue
-      const step = Math.min(cash, t.left, Math.max(1, Math.ceil((t.cost * dt) / 1.3)))
-      cash -= step; t.left -= step; cashB.textContent = String(Math.floor(cash)); api.right(Math.floor(cash))
+      const stp = Math.min(cash, t.left, Math.max(1, Math.ceil((t.cost * dt) / 1.3)))
+      cash -= stp; t.left -= stp; showCash()
       if (payT <= 0) { payT = 0.06; flyBill(new THREE.Vector3(player.x, 1.2, player.z), () => new THREE.Vector3(t.x, 0.1, t.z)); sfx.note(600 + (1 - t.left / t.cost) * 500, 0.05, 0.02) }
       drawPad(t)
       if (t.left <= 0) unlock(t)
@@ -352,17 +441,18 @@ export function mountFarm3D(stage, api) {
     // helpers
     for (const h of helpers) {
       if (h.mode === 'collect') {
-        const ok = (ki) => ki >= 0 && fields[ki].on && fields[ki].pile.length > 0
-        if (!ok(h.tk)) { h.tk = -1; let bs = -1; fields.forEach((f, ki) => { if (!ok(ki)) return; const sc = f.pile.length * 10 - Math.hypot(KINDS[ki].x - h.x, PILE_Z - h.z); if (sc > bs) { bs = sc; h.tk = ki } }) }
+        const ok = (ki) => ki >= 0 && prodOn(ki) && prods[ki].pile.length > 0
+        if (!ok(h.tk)) { h.tk = -1; let bs = -1e9; prods.forEach((p, ki) => { if (!ok(ki)) return; const sc = p.pile.length * 10 - Math.hypot(KINDS[ki].x - h.x, KINDS[ki].z - h.z); if (sc > bs) { bs = sc; h.tk = ki } }) }
         if (h.stack.length >= 4 || (h.tk < 0 && h.stack.length)) { h.mode = 'deliver'; h.tk = -1 }
         else if (h.tk >= 0) {
-          const tx = KINDS[h.tk].x + h.off * 0.5, tz = PILE_Z + 0.75, dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz)
+          const k = KINDS[h.tk], tx = k.x + (k.x < 0 ? 0.75 : -0.75) * (TH.id === 'farm' ? 0 : 1) + (TH.id === 'farm' ? h.off * 0.5 : 0), tz = k.z + (TH.id === 'farm' ? 0.75 : h.off * 0.4)
+          const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz)
           moveChar(h, d > 0.2 ? dx / d : 0, d > 0.2 ? dz / d : 0, 3.4, dt)
           h.pt -= dt; if (h.pt <= 0 && pickFromPiles(h, 4)) h.pt = 0.15
         } else moveChar(h, 0, 0, 0, dt)
       } else {
-        const dx = DROP.x + h.off - h.x, dz = DROP.z - 0.2 - h.z, d = Math.hypot(dx, dz)
-        moveChar(h, d > 0.5 ? dx / d : 0, d > 0.5 ? dz / d : 0, 3.2, dt)
+        const dp = has('stall') && tableStack.length >= 24 ? DROP2 : DROP, dx = dp.x + h.off * 0.6 - h.x, dz = dp.z - 0.2 - h.z, d = Math.hypot(dx, dz)
+        moveChar(h, d > 0.5 ? dx / d : 0, d > 0.5 ? dz / d : 0, 3.4, dt)
         h.pt -= dt; if (h.pt <= 0 && dropToTable(h)) h.pt = 0.12
         if (!h.stack.length || (d < 0.6 && tableStack.length >= tableCap())) h.mode = 'collect'
       }
@@ -370,21 +460,21 @@ export function mountFarm3D(stage, api) {
     // customers
     spawnT -= dt
     const queued = customers.filter((c) => c.st === 'queue')
-    const qmax = has('ads') ? 14 : 10
-    if (spawnT <= 0 && queued.length < qmax) { spawnCustomer(); spawnT = (has('ads') ? 0.45 : 0.9) + Math.random() * 0.6 }
-    queued.forEach((c, i) => { c.q = i; const [tx, tz] = QPOS(i); const there = walkTo(c, tx, tz, dt, 3.4); if (there) c.yaw = i < lanes() ? Math.PI : tz > 5.5 ? Math.PI : -Math.PI / 2 })
+    const qmax = has('queue') ? 12 : 5
+    if (spawnT <= 0 && queued.length < qmax) { spawnCustomer(); spawnT = (has('ads') ? 0.45 : 1.0) + Math.random() * 0.6 }
+    queued.forEach((c, i) => { const [tx, tz] = QPOS(i); const there = walkTo(c, tx, tz, dt, 3.4); if (there) c.yaw = i < lanes() ? Math.PI : tz > 5.5 ? Math.PI : -Math.PI / 2 })
     for (let li = 0; li < lanes(); li++) {
       const c = queued[li]
       if (!c || c.moving || Math.hypot(c.x - QPOS(li)[0], c.z - QPOS(li)[1]) > 0.1) continue
       c.wait += dt
       if (tableStack.length && c.wait > 0.12) {
         c.wait = 0
-        const cr = tableStack.pop(); moveCrate(cr, { type: 'cust', c, i: c.held.length }); c.held.push(cr); c.got++
+        const cr = tableStack.pop(); moveItem(cr, { type: 'cust', c, i: c.held.length }); c.held.push(cr); c.got++
         const v = priceOf(cr.k); c.bought += v; pileBills.amount += v; pileBills.n = Math.min(40, Math.ceil(pileBills.amount / 3)); sfx.note(880 + c.got * 120, 0.07, 0.03)
       }
       if (c.got >= c.want || (c.got > 0 && c.wait > 2.5)) {
         c.st = 'leave'; c.leg = 0
-        const [sx, sy] = page(c.x, 2.4 + c.got * 0.3, c.z); floatText(sx, sy, '+$' + c.bought, '#7dff6a', 30 + Math.min(14, c.got * 4))
+        const [sx, sy] = page(c.x, 2.4 + c.got * 0.3, c.z); floatText(sx, sy, (c.vip ? '👑 ' : '') + '+$' + c.bought, c.vip ? '#ffd23f' : '#7dff6a', 30 + Math.min(14, c.got * 4))
       }
     }
     for (let i = customers.length - 1; i >= 0; i--) {
@@ -392,72 +482,82 @@ export function mountFarm3D(stage, api) {
       if (c.leg === 0 && walkTo(c, -1.2, 5.6, dt, 3.2)) c.leg = 1
       else if (c.leg === 1 && walkTo(c, -10, 9, dt, 3.2)) { for (const h of c.held) { const k = crates.indexOf(h); if (k >= 0) crates.splice(k, 1) } customers.splice(i, 1) }
     }
-    // crates tween
     for (const cr of crates) { if (cr.t < 1) cr.t = Math.min(1, cr.t + dt * 5.5); if (cr.s < 1) cr.s = Math.min(1, cr.s + dt * 4) }
-    // bills tween
     for (let i = bills.length - 1; i >= 0; i--) { const b = bills[i]; b.t += dt * 3.2; if (b.t >= 1) { b.done?.(); bills.splice(i, 1) } }
-    // fields grow-in after unlock
-    fields.forEach((f) => { if (f.on) f.items.forEach((it, i) => { if (it.s < 1) it.s = Math.min(1, it.s + dt * (1.5 + (i % 6) * 0.1)) }) })
+    prods.forEach((p, ki) => {
+      if (!prodOn(ki)) return
+      if (p.items) p.items.forEach((it, i) => { if (it.s < 1) it.s = Math.min(1, it.s + dt * (1.5 + (i % 6) * 0.1)) })
+      if (p.machine) { if (p.ms < 1) p.ms = Math.min(1, p.ms + dt * 3); p.bump = Math.max(0, (p.bump || 0) - dt * 5); const s = 0.8 * (p.ms < 1 ? 0.4 + 0.6 * p.ms : 1) * (1 + p.bump * 0.06); p.machine.scale.set(s, s * (1 - p.bump * 0.04), s) }
+    })
     saveT -= dt; if (saveT <= 0) { saveT = 3; persist() }
   }
-  function persist() { if (finished) return; const partial = {}; TILES.forEach((t) => { if (!has(t.id) && t.left < t.cost) partial[t.id] = t.left }); store.set('farm:save', { lvl, cash, earned, bought: [...bought], partial }) }
+  function persist() { if (finished || state === 'end') return; const partial = {}; TILES.forEach((t) => { if (!has(t.id) && t.left < t.cost) partial[t.id] = t.left }); store.set('farm:save', { lvl, theme: TH.id, cash, earned, bought: [...bought], partial, tLeft }) }
+  function timeUp() {
+    state = 'end'; store.set('farm:save', null)
+    const done = TILES.filter((t) => has(t.id)).length
+    setTimeout(() => api.over(lvl, `Time's up! ${done}/${TILES.length} upgrades in ${fmt(TIME)}. Try again faster.`), RM ? 200 : 700)
+  }
 
   function unlock(t) {
-    bought.add(t.id); t.m.visible = false; sfx.play('combo'); if (/carrot|potato|helper/.test(t.id)) confetti?.()
+    bought.add(t.id); t.m.visible = false; sfx.play('combo')
+    if (t.prod != null || /helper|stall|shop/.test(t.id)) confetti?.()
     const [sx, sy] = page(t.x, 1, t.z); floatText(sx, sy, t.label.toUpperCase() + '!', '#ffd23f', 34)
     applyUnlock(t.id, true)
     updateGoal(); persist()
     if (TILES.every((x) => has(x.id)) && !finished) {
-      finished = true; setAct(player, 'cheer')
-      setTimeout(() => { store.set('lvl:farm', lvl + 1); store.set('farm:save', null); api.level(lvl, `Farm complete! You earned $${Math.floor(earned)}.`, () => api.restart(), 3) }, RM ? 300 : 1600)
+      finished = true; state = 'end'; setAct(player, 'cheer')
+      const used = TIME - tLeft, stars = tLeft > TIME * 0.4 ? 3 : tLeft > TIME * 0.15 ? 2 : 1
+      setTimeout(() => { store.set('lvl:farm', lvl + 1); store.set('farm:save', null); api.level(lvl, `${TH.name} complete in ${fmt(used)}! Next: ${THEMES[lvl % THEMES.length].name}.`, () => api.restart(), stars) }, RM ? 300 : 1600)
     }
   }
   function applyUnlock(id, anim) {
     const ki = KINDS.findIndex((k) => k.id === id)
-    if (ki >= 0) { fields[ki].on = true; if (!anim) fields[ki].items.forEach((it) => (it.s = 1)) }
+    if (ki >= 0) { const p = prods[ki]; if (p.items && !anim) p.items.forEach((it) => (it.s = 1)); if (p.machine) { p.machine.visible = true; p.ms = anim ? 0 : 1 } }
     if (id === 'stall' && !table2) { decor.forEach((d) => scene.remove(d)); table2 = placeFn(S.table, TABLE2.x, TABLE2.z, 0.95) }
+    if (id === 'shop' && !shopB) shopB = placeFn(S.market, 3.6, 8.2, 3.4, Math.PI)
+    if (id === 'ads' && !adsB.length) adsB = [placeFn(S.crate, 9.3, 6.2, 0.5, 0.4), placeFn(S.well, 9.6, 7.8, 2.2, 0)]
     if (id === 'cashier' && !cashier) { cashier = makeAnimated(190); cashier.x = MONEY.x - 1.1; cashier.z = MONEY.z - 0.2; cashier.yaw = 0.6; cashier.g.position.set(cashier.x, 0.03, cashier.z); cashier.g.rotation.y = cashier.yaw }
-    if (id === 'ads' && !billboard) { billboard = placeFn(S.market, 7.8, 7.6, 3.2, -0.9) }
     if (id === 'helper' || id === 'helper2') { const h = makeAnimated(id === 'helper' ? 25 : 330); h.x = id === 'helper' ? 3 : -3; h.z = -1; h.mode = 'collect'; h.pt = 0; h.off = id === 'helper' ? -0.8 : 0.8; helpers.push(h) }
   }
   function updateGoal() {
     const v = visibleTiles(), done = TILES.filter((t) => has(t.id)).length
     goalEl.textContent = v.length ? `Next: ${v[0].label} – stand on the pad to buy` : ''
-    $('.prog p').textContent = `FARM ${lvl}: ${done}/${TILES.length} UPGRADES`
+    $('.prog p').textContent = `${TH.name.toUpperCase()}: ${done}/${TILES.length} UPGRADES`
     $('.prog i').style.width = (done / TILES.length) * 100 + '%'
   }
 
   /* ---- draw ---- */
   function draw() {
-    if (!crateKinds) return
-    // crops
-    fields.forEach((f) => { f.items.forEach((it, i) => { const s = f.on ? it.s * (0.62 + Math.sin(time * 2 + it.ph) * 0.02) : 0; ee.set(0, it.ry, Math.sin(time * 1.5 + it.ph) * 0.06); qq.setFromEuler(ee); vv.set(it.x, 0.14, it.z); ss.set(s, s, s); mm.compose(vv, qq, ss); f.plants.setMatrixAt(i, mm) }); f.plants.instanceMatrix.needsUpdate = true })
-    // crates
-    crateKinds.forEach((c) => (c.n = 0))
+    if (!itemKinds) return
+    prods.forEach((p, ki) => { if (!p.items) return; const on = prodOn(ki); p.items.forEach((it, i) => { const s = on ? it.s * (0.62 + Math.sin(time * 2 + it.ph) * 0.02) : 0; ee.set(0, it.ry, Math.sin(time * 1.5 + it.ph) * 0.06); qq.setFromEuler(ee); vv.set(it.x, 0.14, it.z); ss.set(s, s, s); mm.compose(vv, qq, ss); p.plants.setMatrixAt(i, mm) }); p.plants.instanceMatrix.needsUpdate = true })
+    itemKinds.forEach((c) => (c.n = 0))
     for (const cr of crates) {
-      const to = cratePos(cr), e = cr.t < 1 ? 1 - Math.pow(1 - cr.t, 3) : 1
+      const to = itemPos(cr), e = cr.t < 1 ? 1 - Math.pow(1 - cr.t, 3) : 1
       cr.pos.lerpVectors(cr.from, to, e); if (cr.t < 1) cr.pos.y += Math.sin(cr.t * Math.PI) * 1.2
-      const ck = crateKinds[cr.k]; if (ck.n >= 120) continue
-      const sc = 0.33 * (cr.s < 1 ? 0.3 + cr.s * 0.7 : 1); ee.set(0, crateYaw(cr), 0); qq.setFromEuler(ee); ss.set(sc, sc, sc); mm.compose(cr.pos, qq, ss); ck.m.setMatrixAt(ck.n++, mm)
+      const ck = itemKinds[cr.k]; if (ck.n >= 120) continue
+      const sc = cr.s < 1 ? 0.3 + cr.s * 0.7 : 1; ee.set(0, itemYaw(cr), 0); qq.setFromEuler(ee); ss.set(sc, sc, sc); mm.compose(cr.pos, qq, ss); ck.m.setMatrixAt(ck.n++, mm)
     }
-    crateKinds.forEach((c) => { c.m.count = c.n; c.m.instanceMatrix.needsUpdate = true })
-    // customers
+    itemKinds.forEach((c) => { c.m.count = c.n; c.m.instanceMatrix.needsUpdate = true })
     custKinds.forEach((k) => k.n.fill(0))
     for (const c of customers) {
       const ck = custKinds[c.v], f = c.moving ? Math.floor(time * 10 + c.ph) % 8 : 8, i = ck.n[f]++
       if (i >= 24) continue
-      ee.set(0, c.yaw, 0); qq.setFromEuler(ee); vv.set(c.x, 0, c.z); ss.set(1, 1, 1); mm.compose(vv, qq, ss); ck.meshes[f].setMatrixAt(i, mm)
+      const s = c.vip ? 1.12 : 1
+      ee.set(0, c.yaw, 0); qq.setFromEuler(ee); vv.set(c.x, 0, c.z); ss.set(s, s, s); mm.compose(vv, qq, ss); ck.meshes[f].setMatrixAt(i, mm)
     }
     custKinds.forEach((k) => k.meshes.forEach((m, f) => { m.count = Math.min(24, k.n[f]); m.instanceMatrix.needsUpdate = true }))
-    // bills: pile + flying
     let b = 0
     for (let i = 0; i < pileBills.n; i++) { const l = (i / 4) | 0, c = i % 4; ee.set(0, (c * 0.37) % 0.3 - 0.15, 0); qq.setFromEuler(ee); vv.set(MONEY.x - 0.34 + (c % 2) * 0.68, 0.08 + l * 0.075, MONEY.z - 0.2 + ((c / 2) | 0) * 0.4); ss.set(1, 1, 1); mm.compose(vv, qq, ss); billMesh.setMatrixAt(b++, mm) }
     for (const bl of bills) { const to = typeof bl.to === 'function' ? bl.to() : bl.to, e = bl.t; vv.lerpVectors(bl.from, to, e); vv.y += Math.sin(e * Math.PI) * 1.3; ee.set(bl.r + e * 6, bl.r, 0); qq.setFromEuler(ee); ss.set(0.8, 0.8, 0.8); mm.compose(vv, qq, ss); if (b < BILL_MAX + 60) billMesh.setMatrixAt(b++, mm) }
     billMesh.count = b; billMesh.instanceMatrix.needsUpdate = true
-    // pads
     for (const t of TILES) t.m.visible = false
-    for (const t of visibleTiles()) { t.m.visible = true; const on = player && near(player, t, 1.05); const s = on ? 1.08 + Math.sin(time * 12) * 0.02 : 1 + Math.sin(time * 3) * 0.02; t.m.scale.set(s, s, 1) }
-    // max tag
+    if (state === 'play' || state === 'ready') for (const t of visibleTiles()) { t.m.visible = true; const on = player && near(player, t, 1.05); const s = on ? 1.08 + Math.sin(time * 12) * 0.02 : 1 + Math.sin(time * 3) * 0.02; t.m.scale.set(s, s, 1) }
+    KINDS.forEach((k, ki) => { const on = prodOn(ki); k.bar.visible = on; k.track.visible = on })
+    {
+      const tf = tableStack.length >= tableCap() && state === 'play'
+      tfullEl.style.display = tf ? 'block' : 'none'
+      if (tf) { const [sx, sy] = page(TABLE.x, 2.2 + 2 * STEP, TABLE.z), r = canvas.getBoundingClientRect(); tfullEl.style.transform = `translate(${sx - r.left - 50}px,${sy - r.top}px)` }
+    }
     if (player) {
       const full = player.stack.length >= cap()
       maxEl.style.display = full ? 'block' : 'none'
@@ -477,8 +577,8 @@ export function mountFarm3D(stage, api) {
   window.addEventListener('keyup', onKeyUp)
 
   /* ---- loop ---- */
-  let W = 1, H = 1
-  function layout() { W = wrap.clientWidth || 1; H = wrap.clientHeight || 1; renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = W / H < 0.6 ? 50 : 40; camera.updateProjectionMatrix() }
+  let W = 1, Hh = 1
+  function layout() { W = wrap.clientWidth || 1; Hh = wrap.clientHeight || 1; renderer.setSize(W, Hh, false); camera.aspect = W / Hh; camera.fov = W / Hh < 0.6 ? 50 : 40; camera.updateProjectionMatrix() }
   const ro = new ResizeObserver(layout); ro.observe(wrap); layout()
   const camT = new THREE.Vector3(0, 0, -1), CAM = new THREE.Vector3(4.3, 11.6, 9.4)
   function frame(now) {
@@ -493,7 +593,7 @@ export function mountFarm3D(stage, api) {
     raf = requestAnimationFrame(frame)
   }
   raf = requestAnimationFrame(frame)
-  api.score(lvl); api.right(Math.floor(cash)); cashB.textContent = String(Math.floor(cash))
+  api.score(lvl); showCash(); clockEl.textContent = '⏱ ' + fmt(tLeft)
 
   let alive = true
   loadAssets().then(({ farmer, farm }) => {
@@ -501,11 +601,11 @@ export function mountFarm3D(stage, api) {
     farmerG = farmer
     buildWorld(farm)
     bakeCustomers()
-    player = makeAnimated(null); player.x = -2; player.z = -1.5; player.g.position.set(player.x, 0, player.z)
+    player = makeAnimated(null); player.x = 0; player.z = -0.5; player.g.position.set(player.x, 0, player.z)
     for (const id of bought) applyUnlock(id, false)
     state = 'ready'; updateGoal()
-    goEl.innerHTML = '<b>DRAG TO WALK</b>pick up crates, sell them at the stall'
-    if (new URLSearchParams(location.search).has('debug')) window.__fr = { helpers, get table() { return tableStack.length }, addCash: (v) => addCash(v), get cash() { return cash }, player, tiles: TILES }
+    goEl.innerHTML = `<b>${TH.name.toUpperCase()}</b>buy all ${TILES.length} upgrades in ${fmt(TIME)}`
+    if (new URLSearchParams(location.search).has('debug')) window.__fr = { helpers, get table() { return tableStack.length }, addCash: (v) => addCash(v), get cash() { return cash }, player, tiles: TILES, setTime: (v) => (tLeft = v) }
   }).catch((e) => { console.error(e); goEl.innerHTML = '<b>OFFLINE?</b>could not load – tap restart' })
 
   return {

@@ -4,13 +4,13 @@ import type { GameDef } from './types'
 export const farmGame: GameDef = {
   id: 'farm',
   name: 'Farm Rush',
-  theme: 'Pick, Carry & Sell',
+  theme: 'Build Your Business',
   tag: 'New',
   lv: true,
   accent: '#e0902c',
   leftLabel: 'Farm',
   rightLabel: 'Cash',
-  tutorial: 'Drag anywhere to walk. Stack crates on your back at the fields, fill the stall and grab the cash. Spend it on the pads to grow your business: new fields, a second stall, farmhands, a cashier, advertising and premium prices. Buy all 11 upgrades to finish the farm.',
+  tutorial: 'Drag anywhere to walk. Stack goods on your back at the fields or machines, fill the counter and grab the cash. Spend it on the pads to grow production and your shop. Buy every upgrade before the clock runs out. Each level is a new business: farm, deli, burger diner.',
   mount(stage, api) {
     return mountFarm3D(stage, api)
   },
