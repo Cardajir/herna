@@ -43,6 +43,10 @@ const CSS = `
 .fr .frgo b{display:block;font-size:40px;color:#ffd23f}
 @keyframes frbo{50%{transform:translateY(-8px) scale(1.05)}}
 .fr .max{position:absolute;left:0;top:0;pointer-events:none;font:400 18px/1 "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:4px #b3122e;paint-order:stroke fill;display:none;will-change:transform}
+.fr .prog{position:absolute;left:22%;right:22%;top:62px;pointer-events:none;text-align:center}
+.fr .prog p{margin:0 0 3px;font:400 14px "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:4px #1a1440;paint-order:stroke fill}
+.fr .prog div{height:12px;border-radius:99px;background:rgba(26,20,64,.5);border:3px solid #fff;overflow:hidden}
+.fr .prog i{display:block;height:100%;width:0;background:linear-gradient(#ffe36b,#ffb300);transition:width .4s}
 .fr .goal{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));text-align:center;pointer-events:none;font:400 15px "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:4px #1a1440;paint-order:stroke fill}
 `
 
@@ -51,7 +55,7 @@ export function mountFarm3D(stage, api) {
   const q = effectiveQuality(), hi = q !== 'low'
   if (!document.getElementById('frcss')) { const s = document.createElement('style'); s.id = 'frcss'; s.textContent = CSS; document.head.append(s) }
   const wrap = document.createElement('div'); wrap.className = 'fr'
-  wrap.innerHTML = `<canvas></canvas><div class="cash"><i></i><b>0</b></div><div class="joy"><i></i></div><div class="max">MAX</div><div class="goal"></div><div class="frgo"><b>LOADING…</b>opening the farm</div>`
+  wrap.innerHTML = `<canvas></canvas><div class="cash"><i></i><b>0</b></div><div class="joy"><i></i></div><div class="max">MAX</div><div class="goal"></div><div class="prog"><p></p><div><i></i></div></div><div class="frgo"><b>LOADING…</b>opening the farm</div>`
   stage.append(wrap)
   const $ = (s) => wrap.querySelector(s)
   const canvas = $('canvas'), goEl = $('.frgo'), cashEl = $('.cash'), cashB = $('.cash b'), joyEl = $('.joy'), knob = $('.joy i'), maxEl = $('.max'), goalEl = $('.goal')
@@ -88,11 +92,15 @@ export function mountFarm3D(stage, api) {
   const TILES = [
     { id: 'carrot', cost: 30, icon: '🥕', label: 'Carrots', x: 0, z: PILE_Z },
     { id: 'bag', cost: 50, icon: '🎒', label: 'Carry +5', x: -4.6, z: -0.6 },
-    { id: 'speed', cost: 80, icon: '⚡', label: 'Grow faster', x: -4.6, z: 1.8 },
-    { id: 'potato', cost: 140, icon: '🥔', label: 'Potatoes', x: 4.3, z: PILE_Z },
-    { id: 'helper', cost: 200, icon: '🧑‍🌾', label: 'Farmhand', x: 4.8, z: -0.6 },
-    { id: 'boots', cost: 260, icon: '👟', label: 'Run faster', x: 0, z: -0.4 },
-    { id: 'helper2', cost: 360, icon: '🧑‍🌾', label: 'Farmhand', x: 5.4, z: 1.7 },
+    { id: 'stall', cost: 80, icon: '🛒', label: '2nd stall', x: 4.8, z: 1.0 },
+    { id: 'speed', cost: 110, icon: '⚡', label: 'Grow faster', x: -4.6, z: 1.8 },
+    { id: 'helper', cost: 160, icon: '🧑‍🌾', label: 'Farmhand', x: 4.8, z: -1.0 },
+    { id: 'potato', cost: 220, icon: '🥔', label: 'Potatoes', x: 4.3, z: PILE_Z },
+    { id: 'cashier', cost: 280, icon: '💰', label: 'Cashier', x: -4.6, z: 1.8 },
+    { id: 'ads', cost: 350, icon: '📣', label: 'Advertising', x: 0, z: -0.4 },
+    { id: 'helper2', cost: 430, icon: '🧑‍🌾', label: 'Farmhand', x: 4.8, z: 1.0 },
+    { id: 'boots', cost: 520, icon: '👟', label: 'Run faster', x: -4.6, z: -0.6 },
+    { id: 'premium', cost: 650, icon: '⭐', label: 'Premium x2', x: 0, z: -0.4 },
   ]
   TILES.forEach((t) => (t.cost = Math.round(t.cost * mult)))
   const save = store.get('farm:save', null)
@@ -103,6 +111,9 @@ export function mountFarm3D(stage, api) {
   const cap = () => (has('bag') ? 10 : 5)
   const growMul = () => (has('speed') ? 0.55 : 1)
   const speed = () => (has('boots') ? 5.6 : 4.3)
+  const priceOf = (k) => KINDS[k].price * (has('premium') ? 2 : 1)
+  const lanes = () => (has('stall') ? 2 : 1)
+  const tableCap = () => (has('stall') ? 48 : 24)
 
   /* ---- ground ---- */
   function paint(w, h, base, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, w, h); fn?.(g, w, h); const t = T(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t }
@@ -121,7 +132,7 @@ export function mountFarm3D(stage, api) {
     const wood = M(new THREE.MeshStandardMaterial({ color: 0x9a5e34, roughness: 0.8 }))
     const posts = [], rails = []
     const addLine = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 1.4)); for (let i = 0; i <= n; i++) posts.push([x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n]); rails.push([x0, z0, x1, z1, len]) }
-    addLine(-YX, YZ0, YX, YZ0); addLine(-YX, YZ0, -YX, YZ1); addLine(YX, YZ0, YX, YZ1); addLine(-YX, YZ1, 0.5, YZ1); addLine(3.9, YZ1, YX, YZ1)
+    addLine(-YX, YZ0, YX, YZ0); addLine(-YX, YZ0, -YX, YZ1); addLine(YX, YZ0, YX, YZ1); addLine(-YX, YZ1, 0.5, YZ1); addLine(6.6, YZ1, YX, YZ1)
     const pm = new THREE.InstancedMesh(G(new RoundedBoxGeometry(0.2, 0.9, 0.2, 1, 0.05)), wood, posts.length)
     posts.forEach(([x, z], i) => { mm.makeTranslation(x, 0.45, z); pm.setMatrixAt(i, mm) }); pm.castShadow = hi; scene.add(pm)
     const rg = G(new RoundedBoxGeometry(1, 0.13, 0.09, 1, 0.03))
@@ -168,7 +179,7 @@ export function mountFarm3D(stage, api) {
   const pileBills = { n: 0, amount: 0 }
 
   /* ---- characters ---- */
-  let farmerG = null, custKinds = [], player = null, helpers = [], customers = []
+  let cashier = null, farmerG = null, custKinds = [], player = null, helpers = [], customers = []
   function recolor(map, hue) {
     const img = map.image, w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h
     const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, w, h), a = d.data
@@ -217,12 +228,15 @@ export function mountFarm3D(stage, api) {
   /* ---- world from assets ---- */
   const fields = KINDS.map(() => ({ plants: null, n: 0, grow: 0, pile: [], on: false, pop: 0 }))
   let table = null
-  const TABLE = { x: 2.2, z: 4.0 }, DROP = { x: 2.2, z: 2.3 }, MONEY = { x: -0.6, z: 2.6 }
+  const TABLE = { x: 2.2, z: 4.0 }, TABLE2 = { x: 5.05, z: 4.0 }, DROP = { x: 2.2, z: 2.3 }, DROP2 = { x: 5.05, z: 2.3 }, MONEY = { x: -0.6, z: 2.6 }
+  let decor = [], placeFn = null, table2 = null, billboard = null
   const tableStack = []
   function buildWorld(farm) {
     const sc = (i) => farm.scenes[i]
     const place = (i, x, z, s, ry = 0) => { const o = sc(i).clone(true); o.traverse((m) => { if (m.isMesh) { m.castShadow = hi; m.receiveShadow = true } }); o.scale.setScalar(s); o.position.set(x, 0, z); o.rotation.y = ry; scene.add(o); return o }
+    placeFn = place
     table = place(S.table, TABLE.x, TABLE.z, 0.95)
+    decor = [place(S.crate, 4.4, 4.0, 0.42, 0.3), place(S.crate, 5.3, 4.1, 0.42, -0.2), place(S.crate, 4.8, 3.95, 0.42, 0.1)]; decor[2].position.y = 0.34
     place(S.windmill, -10, -4.5, 5.5, 0.6); place(S.market, 10.5, 1, 4.5, -1.2); place(S.well, -9.5, 2.5, 3)
     for (const [x, z, s, i] of [[-11, -12, 4, S.trees], [-4, -13, 4.5, S.treesB], [5, -13, 4, S.trees], [12, -8, 4, S.treesB], [-12, 6, 3.6, S.trees], [12, 9, 4, S.trees], [-9, 11, 3, S.tree], [10.5, -3, 2.6, S.tree]]) place(i, x, z, s, Math.random() * 6)
     // crates: baked instanced per kind
@@ -247,14 +261,14 @@ export function mountFarm3D(stage, api) {
   /* ---- crate placement ---- */
   function pileSlot(ki, i) { const k = KINDS[ki], c = i % 4, l = (i / 4) | 0; return vv.set(k.x - 0.38 + (c % 2) * 0.76, 0.03 + l * 0.33, PILE_Z + 0.2 - ((c / 2) | 0) * 0.76).clone() }
   function backSlot(ch, i) { const fx = Math.sin(ch.yaw), fz = Math.cos(ch.yaw), f = i * i * 0.012; return new THREE.Vector3(ch.x - fx * 0.46 + ch.lx * f, 0.62 + i * 0.32, ch.z - fz * 0.46 + ch.lz * f) }
-  function tableSlot(i) { const c = i % 8, l = (i / 8) | 0; return new THREE.Vector3(TABLE.x - 1.05 + (c % 4) * 0.7, 0.96 + l * 0.32, TABLE.z - 0.35 + ((c / 4) | 0) * 0.7) }
+  function tableSlot(i) { const tb = i < 24 ? TABLE : TABLE2; i %= 24; const c = i % 8, l = (i / 8) | 0; return new THREE.Vector3(tb.x - 1.05 + (c % 4) * 0.7, 0.96 + l * 0.32, tb.z - 0.35 + ((c / 4) | 0) * 0.7) }
   function moveCrate(cr, where) { cr.from = cr.pos.clone(); cr.t = 0; cr.where = where }
   function cratePos(cr) {
     const w = cr.where
     if (w.type === 'pile') return pileSlot(w.ki, w.i)
     if (w.type === 'back') return backSlot(w.ch, w.i)
     if (w.type === 'table') return tableSlot(w.i)
-    if (w.type === 'cust') return new THREE.Vector3(w.c.x, 1.4, w.c.z)
+    if (w.type === 'cust') return new THREE.Vector3(w.c.x, 1.4 + w.i * 0.32, w.c.z)
     return cr.pos
   }
   const crateYaw = (cr) => (cr.where.type === 'back' ? cr.where.ch.yaw : cr.where.type === 'cust' ? cr.where.c.yaw : 0)
@@ -269,8 +283,14 @@ export function mountFarm3D(stage, api) {
   /* ---- state ---- */
   let state = 'loading', time = 0, raf = 0, last = performance.now(), joy = null, jx = 0, jy = 0, spawnT = 1, pickT = 0, dropT = 0, payT = 0, saveT = 0, collectT = 0, finished = false
   const page = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera), r = canvas.getBoundingClientRect(); return [((v.x + 1) / 2) * W + r.left, ((1 - v.y) / 2) * H + r.top] }
-  const QPOS = (i) => (i < 6 ? [TABLE.x + i * 0.85, 5.4] : [TABLE.x + 5 * 0.85, 5.4 + (i - 5) * 0.85])
-  function spawnCustomer() { const v = (Math.random() * 4) | 0; customers.push({ v, x: 9 + Math.random(), z: 9, yaw: Math.PI, q: customers.filter((c) => c.st !== 'leave').length, st: 'queue', wait: 0, ph: Math.random() * 8, moving: true }) }
+  function QPOS(i) {
+    const L = lanes()
+    if (i < L) return [i === 0 ? TABLE.x : TABLE2.x, 5.4]
+    const x = (L === 1 ? TABLE.x : TABLE2.x) + (i - L + 1) * 0.85
+    return x <= 8.6 ? [x, 5.4] : [8.6, 5.4 + (x - 8.6)]
+  }
+  function spawnCustomer() { const v = (Math.random() * 4) | 0; const want = 1 + ((Math.random() * (1 + (has('stall') ? 1 : 0) + (has('ads') ? 2 : 0) + Math.min(2, lvl - 1))) | 0)
+    customers.push({ v, want, got: 0, held: [], bought: 0, x: 9 + Math.random(), z: 9, yaw: Math.PI, q: customers.filter((c) => c.st !== 'leave').length, st: 'queue', wait: 0, ph: Math.random() * 8, moving: true }) }
   function walkTo(c, tx, tz, dt, sp = 2.4) { const dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz); if (d < 0.05) { c.moving = false; return true } const s = Math.min(d, sp * dt); c.x += (dx / d) * s; c.z += (dz / d) * s; c.yaw = Math.atan2(dx, dz); c.moving = true; return false }
 
   function moveChar(ch, mx, mz, sp, dt) {
@@ -296,7 +316,7 @@ export function mountFarm3D(stage, api) {
     return false
   }
   function dropToTable(ch) {
-    if (!ch.stack.length || tableStack.length >= 24 || !near(ch, DROP, 1.5)) return false
+    if (!ch.stack.length || tableStack.length >= tableCap() || !(near(ch, DROP, 1.5) || (has('stall') && near(ch, DROP2, 1.5)))) return false
     const cr = ch.stack.pop(); moveCrate(cr, { type: 'table', i: tableStack.length }); tableStack.push(cr); return true
   }
 
@@ -313,7 +333,7 @@ export function mountFarm3D(stage, api) {
     dropT -= dt; if (dropT <= 0 && dropToTable(player)) { dropT = 0.08; sfx.note(520 + tableStack.length * 20, 0.08, 0.025) }
     // collect money
     collectT -= dt
-    if (pileBills.amount > 0 && near(player, MONEY, 1.5) && collectT <= 0) {
+    if (pileBills.amount > 0 && (near(player, MONEY, 1.5) || has('cashier')) && collectT <= 0) {
       collectT = 0.05; const take = Math.min(pileBills.amount, Math.max(1, Math.ceil(pileBills.amount / 8)))
       pileBills.amount -= take; pileBills.n = Math.min(40, Math.ceil(pileBills.amount / 3))
       flyBill(new THREE.Vector3(MONEY.x, 0.4, MONEY.z), () => new THREE.Vector3(player.x, 1.2, player.z), () => addCash(take))
@@ -340,27 +360,33 @@ export function mountFarm3D(stage, api) {
         const dx = DROP.x + h.off - h.x, dz = DROP.z - 0.2 - h.z, d = Math.hypot(dx, dz)
         moveChar(h, d > 0.5 ? dx / d : 0, d > 0.5 ? dz / d : 0, 3.2, dt)
         h.pt -= dt; if (h.pt <= 0 && dropToTable(h)) h.pt = 0.12
-        if (!h.stack.length || (d < 0.6 && tableStack.length >= 24)) h.mode = 'collect'
+        if (!h.stack.length || (d < 0.6 && tableStack.length >= tableCap())) h.mode = 'collect'
       }
     }
     // customers
     spawnT -= dt
     const queued = customers.filter((c) => c.st === 'queue')
-    if (spawnT <= 0 && queued.length < 9) { spawnCustomer(); spawnT = 1.8 + Math.random() * 1.2 }
-    queued.forEach((c, i) => { c.q = i; const [tx, tz] = QPOS(i); const there = walkTo(c, tx, tz, dt); if (there) c.yaw = i < 6 ? (i === 0 ? Math.PI : -Math.PI / 2) : Math.PI })
-    const front = queued[0]
-    if (front && !front.moving && Math.hypot(front.x - QPOS(0)[0], front.z - QPOS(0)[1]) < 0.1) {
-      front.wait += dt
-      if (tableStack.length && front.wait > 0.35) {
-        const cr = tableStack.pop(); moveCrate(cr, { type: 'cust', c: front }); front.crate = cr; front.st = 'leave'; front.leg = 0
-        const v = KINDS[cr.k].price; pileBills.amount += v; pileBills.n = Math.min(40, Math.ceil(pileBills.amount / 3))
-        const [sx, sy] = page(front.x, 2.2, front.z); floatText(sx, sy, '+$' + v, '#7dff6a', 30); sfx.note(990, 0.08, 0.03)
+    const qmax = has('ads') ? 14 : 10
+    if (spawnT <= 0 && queued.length < qmax) { spawnCustomer(); spawnT = (has('ads') ? 0.45 : 0.9) + Math.random() * 0.6 }
+    queued.forEach((c, i) => { c.q = i; const [tx, tz] = QPOS(i); const there = walkTo(c, tx, tz, dt, 3.4); if (there) c.yaw = i < lanes() ? Math.PI : tz > 5.5 ? Math.PI : -Math.PI / 2 })
+    for (let li = 0; li < lanes(); li++) {
+      const c = queued[li]
+      if (!c || c.moving || Math.hypot(c.x - QPOS(li)[0], c.z - QPOS(li)[1]) > 0.1) continue
+      c.wait += dt
+      if (tableStack.length && c.wait > 0.12) {
+        c.wait = 0
+        const cr = tableStack.pop(); moveCrate(cr, { type: 'cust', c, i: c.held.length }); c.held.push(cr); c.got++
+        const v = priceOf(cr.k); c.bought += v; pileBills.amount += v; pileBills.n = Math.min(40, Math.ceil(pileBills.amount / 3)); sfx.note(880 + c.got * 120, 0.07, 0.03)
+      }
+      if (c.got >= c.want || (c.got > 0 && c.wait > 2.5)) {
+        c.st = 'leave'; c.leg = 0
+        const [sx, sy] = page(c.x, 2.4 + c.got * 0.3, c.z); floatText(sx, sy, '+$' + c.bought, '#7dff6a', 30 + Math.min(14, c.got * 4))
       }
     }
     for (let i = customers.length - 1; i >= 0; i--) {
       const c = customers[i]; if (c.st !== 'leave') continue
-      if (c.leg === 0 && walkTo(c, -1.2, 5.6, dt, 2.8)) c.leg = 1
-      else if (c.leg === 1 && walkTo(c, -10, 9, dt, 2.8)) { const k = crates.indexOf(c.crate); if (k >= 0) crates.splice(k, 1); customers.splice(i, 1) }
+      if (c.leg === 0 && walkTo(c, -1.2, 5.6, dt, 3.2)) c.leg = 1
+      else if (c.leg === 1 && walkTo(c, -10, 9, dt, 3.2)) { for (const h of c.held) { const k = crates.indexOf(h); if (k >= 0) crates.splice(k, 1) } customers.splice(i, 1) }
     }
     // crates tween
     for (const cr of crates) { if (cr.t < 1) cr.t = Math.min(1, cr.t + dt * 5.5); if (cr.s < 1) cr.s = Math.min(1, cr.s + dt * 4) }
@@ -385,9 +411,17 @@ export function mountFarm3D(stage, api) {
   function applyUnlock(id, anim) {
     const ki = KINDS.findIndex((k) => k.id === id)
     if (ki >= 0) { fields[ki].on = true; if (!anim) fields[ki].items.forEach((it) => (it.s = 1)) }
+    if (id === 'stall' && !table2) { decor.forEach((d) => scene.remove(d)); table2 = placeFn(S.table, TABLE2.x, TABLE2.z, 0.95) }
+    if (id === 'cashier' && !cashier) { cashier = makeAnimated(190); cashier.x = MONEY.x - 1.1; cashier.z = MONEY.z - 0.2; cashier.yaw = 0.6; cashier.g.position.set(cashier.x, 0.03, cashier.z); cashier.g.rotation.y = cashier.yaw }
+    if (id === 'ads' && !billboard) { billboard = placeFn(S.market, 7.8, 7.6, 3.2, -0.9) }
     if (id === 'helper' || id === 'helper2') { const h = makeAnimated(id === 'helper' ? 25 : 330); h.x = id === 'helper' ? 3 : -3; h.z = -1; h.mode = 'collect'; h.pt = 0; h.off = id === 'helper' ? -0.8 : 0.8; helpers.push(h) }
   }
-  function updateGoal() { const v = visibleTiles(); goalEl.textContent = v.length ? `Next: ${v[0].label} – stand on the pad to buy` : '' }
+  function updateGoal() {
+    const v = visibleTiles(), done = TILES.filter((t) => has(t.id)).length
+    goalEl.textContent = v.length ? `Next: ${v[0].label} – stand on the pad to buy` : ''
+    $('.prog p').textContent = `FARM ${lvl}: ${done}/${TILES.length} UPGRADES`
+    $('.prog i').style.width = (done / TILES.length) * 100 + '%'
+  }
 
   /* ---- draw ---- */
   function draw() {
@@ -446,7 +480,7 @@ export function mountFarm3D(stage, api) {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now
     step(dt)
-    player?.mixer.update(dt); helpers.forEach((h) => h.mixer.update(dt))
+    player?.mixer.update(dt); cashier?.mixer.update(dt); helpers.forEach((h) => h.mixer.update(dt))
     draw()
     if (player) camT.lerp(vv.set(Math.max(-3, Math.min(3, player.x)), 0, Math.max(-5, Math.min(2.6, player.z)) + 0.3), Math.min(1, dt * 4))
     camera.position.copy(camT).add(CAM); camera.lookAt(camT)
@@ -465,7 +499,7 @@ export function mountFarm3D(stage, api) {
     bakeCustomers()
     player = makeAnimated(null); player.x = -2; player.z = -1.5; player.g.position.set(player.x, 0, player.z)
     for (const id of bought) applyUnlock(id, false)
-    state = 'ready'
+    state = 'ready'; updateGoal()
     goEl.innerHTML = '<b>DRAG TO WALK</b>pick up crates, sell them at the stall'
     if (new URLSearchParams(location.search).has('debug')) window.__fr = { addCash: (v) => addCash(v), get cash() { return cash }, player, tiles: TILES }
   }).catch((e) => { console.error(e); goEl.innerHTML = '<b>OFFLINE?</b>could not load – tap restart' })

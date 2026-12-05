@@ -10,7 +10,7 @@ export const farmGame: GameDef = {
   accent: '#e0902c',
   leftLabel: 'Farm',
   rightLabel: 'Cash',
-  tutorial: 'Drag anywhere to walk. Stand by the crate pile to stack crates on your back, carry them to the stall, then grab the cash. Stand on a pad to spend it on new fields, helpers and upgrades.',
+  tutorial: 'Drag anywhere to walk. Stack crates on your back at the fields, fill the stall and grab the cash. Spend it on the pads to grow your business: new fields, a second stall, farmhands, a cashier, advertising and premium prices. Buy all 11 upgrades to finish the farm.',
   mount(stage, api) {
     return mountFarm3D(stage, api)
   },
