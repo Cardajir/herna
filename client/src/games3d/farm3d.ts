@@ -35,36 +35,36 @@ const HIDE = /Knife|Crossbow|Throwable/
 const ROW = (x) => [[x[0], -6.3], [x[1], -6.3], [x[2], -6.3]]
 const THEMES = [
   {
-    id: 'farm', name: 'Veggie Farm', floor: 'dirt', time: 420, speedLabel: 'Grow faster', helperIcon: '🧑‍🌾',
+    id: 'farm', name: 'Veggie Farm', floor: 'dirt', time: 360, goal: 70, speedLabel: 'Grow faster', helperIcon: '🧑‍🌾',
     products: [
       { id: 'tomato', label: 'Tomatoes', icon: '🍅', price: 5, grow: 1.5, item: [S.crateT], crop: S.tomato },
       { id: 'carrot', label: 'Carrots', icon: '🥕', price: 7, grow: 2.0, item: [S.crateC], crop: S.carrot },
       { id: 'potato', label: 'Potatoes', icon: '🥔', price: 10, grow: 2.6, item: [S.crateP], crop: S.potato },
     ],
     prod: ROW([-4.3, 0, 4.3]), pile: [[-4.3, -3.6], [0, -3.6], [4.3, -3.6]], ry: 0,
-    spots: [[-4.6, -0.6], [4.8, -0.6], [-4.6, 1.8]],
+    spots: [[-4.6, -0.9], [-4.6, 1.6], [0, -0.7], [4.8, -0.9]], hire: [2.6, -1.9],
     decor: [[S.windmill, -10, -4.5, 5.5, 0.6], [S.well, -9.5, 2.5, 3, 0], [S.market, 10.5, 1, 4.5, -1.2]],
   },
   {
-    id: 'deli', name: 'Deli Market', floor: 'tiles', time: 420, speedLabel: 'Faster fridges', helperIcon: '🧑‍🍳',
+    id: 'deli', name: 'Deli Market', floor: 'tiles', time: 390, goal: 80, speedLabel: 'Faster fridges', helperIcon: '🧑‍🍳',
     products: [
       { id: 'cheese', label: 'Cheese', icon: '🧀', price: 6, grow: 1.6, item: [S.crateCheese], machine: S.fridgeA },
       { id: 'ham', label: 'Ham', icon: '🍖', price: 9, grow: 2.1, item: [S.crateHam], machine: S.fridgeB },
       { id: 'steak', label: 'Steaks', icon: '🥩', price: 13, grow: 2.7, item: [S.crateSteak], machine: S.oven },
     ],
     prod: [[-6.1, -7], [-6.1, -3.8], [-6.1, -0.6]], pile: [[-4.2, -7], [-4.2, -3.8], [-4.2, -0.6]], ry: Math.PI / 2,
-    spots: [[0.8, -5.6], [4.6, -3.2], [3.8, 0.0]],
+    spots: [[0.4, -6.2], [4.4, -6.2], [4.6, -2.6], [0.6, -2.8]], hire: [1.2, 0.0],
     decor: [[S.market, -10.5, -3, 4.5, 1.2], [S.well, 10, -5, 3, 0], [S.windmill, 11, 4, 5, -0.6]],
   },
   {
-    id: 'diner', name: 'Burger Diner', floor: 'checker', time: 420, speedLabel: 'Faster stoves', helperIcon: '🧑‍🍳',
+    id: 'diner', name: 'Burger Diner', floor: 'checker', time: 420, goal: 100, speedLabel: 'Faster stoves', helperIcon: '🧑‍🍳',
     products: [
       { id: 'burger', label: 'Burgers', icon: '🍔', price: 8, grow: 1.6, item: [S.burger], machine: S.stoveMulti },
       { id: 'stew', label: 'Stew', icon: '🍲', price: 12, grow: 2.2, item: [S.plate, S.stew], machine: S.stoveSingle },
       { id: 'dinner', label: 'Dinners', icon: '🍽️', price: 17, grow: 2.8, item: [S.dinner], machine: S.oven },
     ],
     prod: [[6.1, -7], [6.1, -3.8], [6.1, -0.6]], pile: [[4.2, -7], [4.2, -3.8], [4.2, -0.6]], ry: -Math.PI / 2,
-    spots: [[-0.8, -5.6], [-4.6, -3.2], [-4.6, 0.0]],
+    spots: [[-0.4, -6.2], [-4.4, -6.2], [-4.6, -2.6], [-0.6, -2.8]], hire: [-1.2, 0.0],
     decor: [[S.market, 10.5, -3, 4.5, -1.2], [S.windmill, -10.5, -3, 5, 0.6], [S.well, -9.5, 3, 3, 0]],
   },
 ]
@@ -130,34 +130,36 @@ export function mountFarm3D(stage, api) {
   /* ---- economy ---- */
   const costMul = Math.pow(1.45, lvl - 1), payMul = 1 + (lvl - 1) * 0.45
   const KINDS = TH.products.map((p, i) => ({ ...p, price: Math.round(p.price * payMul), px: TH.prod[i][0], pz: TH.prod[i][1], x: TH.pile[i][0], z: TH.pile[i][1] }))
-  const TIME = Math.round(TH.time * Math.max(0.75, 1 - cycle * 0.08))
+  const TIME = Math.round(TH.time * Math.max(0.8, 1 - cycle * 0.06)), GOAL = Math.round(TH.goal * (1 + cycle * 0.4))
   const H = TH.helperIcon
+  // upgrade tree: production branch and shop branch, each pad needs its parents first
   const DEFS = [
-    { id: KINDS[1].id, cost: 20, prod: 1 },
-    { id: 'bag', cost: 35, icon: '🎒', label: 'Carry +5' },
-    { id: 'queue', cost: 50, icon: '🚶', label: 'Longer queue' },
-    { id: 'speed', cost: 70, icon: '⚡', label: TH.speedLabel },
-    { id: 'stall', cost: 90, icon: '🛒', label: '2nd counter' },
-    { id: 'helper', cost: 120, icon: H, label: 'Helper' },
-    { id: KINDS[2].id, cost: 150, prod: 2 },
-    { id: 'shop', cost: 190, icon: '🏪', label: 'Shop +50%' },
-    { id: 'cashier', cost: 230, icon: '💰', label: 'Cashier' },
-    { id: 'boots', cost: 270, icon: '👟', label: 'Run faster' },
-    { id: 'ads', cost: 320, icon: '📣', label: 'Advertising' },
-    { id: 'helper2', cost: 380, icon: H, label: 'Helper' },
-    { id: 'vip', cost: 450, icon: '👑', label: 'VIP buyers' },
+    { id: KINDS[1].id, cost: 20, prod: 1, req: [] },
+    { id: 'bag', cost: 35, icon: '🎒', label: 'Carry +5', req: [] },
+    { id: 'queue', cost: 45, icon: '🚶', label: 'Longer queue', req: [] },
+    { id: 'speed', cost: 80, icon: '⚡', label: TH.speedLabel, req: [KINDS[1].id] },
+    { id: 'stall', cost: 100, icon: '🛒', label: '2nd counter', req: ['queue'] },
+    { id: KINDS[2].id, cost: 150, prod: 2, req: [KINDS[1].id] },
+    { id: 'boots', cost: 170, icon: '👟', label: 'Run faster', req: ['bag'] },
+    { id: 'shop', cost: 220, icon: '🏪', label: 'Shop +50%', req: ['stall'] },
+    { id: 'cashier', cost: 260, icon: '💰', label: 'Cashier', req: ['stall'] },
+    { id: 'ads', cost: 320, icon: '📣', label: 'Advertising', req: ['queue', 'shop'] },
+    { id: 'vip', cost: 420, icon: '👑', label: 'VIP buyers', req: ['ads'] },
   ]
-  let spotK = 0
   const TILES = DEFS.map((d) => {
-    const t = { ...d, cost: Math.round(d.cost * costMul) }
+    const t = { ...d, cost: Math.round(d.cost * costMul), slot: -1 }
     if (d.prod != null) { const k = KINDS[d.prod]; Object.assign(t, { icon: k.icon, label: k.label, x: k.x, z: k.z }) }
-    else { const sp = TH.spots[spotK++ % TH.spots.length]; t.x = sp[0]; t.z = sp[1] }
     return t
   })
+  const MAXH = 6, HIRE_HUES = [25, 330, 190, 95, 260, 55]
+  const hirePad = { id: 'hire', icon: TH.helperIcon, label: 'Hire helper', x: TH.hire[0], z: TH.hire[1], cost: 0, left: 0 }
+  const hireCost = (n) => Math.round(60 * costMul * Math.pow(1.75, n))
   const save = store.get('farm:save', null)
   const restored = save && save.lvl === lvl && save.theme === TH.id
   let cash = restored ? save.cash : 0, earned = restored ? save.earned || 0 : 0, tLeft = restored && save.tLeft > 5 ? save.tLeft : TIME
   const bought = new Set(restored ? save.bought : [])
+  let hired = restored ? save.hired || 0 : 0, served = restored ? save.served || 0 : 0
+  hirePad.cost = hireCost(hired); hirePad.left = restored && save.hireLeft ? save.hireLeft : hirePad.cost
   const has = (id) => bought.has(id)
   const cap = () => (has('bag') ? 10 : 5)
   const growMul = () => (has('speed') ? 0.55 : 1)
@@ -219,15 +221,25 @@ export function mountFarm3D(stage, api) {
     g.font = `${W * 0.17}px "Lilita One",sans-serif`; g.lineWidth = 12; g.strokeStyle = '#1d6b2a'; const s = '$' + Math.ceil(t.left); g.strokeText(s, W / 2, W * 0.8); g.fillStyle = '#b6ff8a'; g.fillText(s, W / 2, W * 0.8)
     t.tex.needsUpdate = true
   }
-  for (const t of TILES) {
-    t.left = restored && save.partial?.[t.id] ? save.partial[t.id] : t.cost
+  for (const t of [...TILES, hirePad]) {
+    if (t !== hirePad) t.left = restored && save.partial?.[t.id] ? save.partial[t.id] : t.cost
     t.c = document.createElement('canvas'); t.c.width = t.c.height = 256
     t.tex = T(new THREE.CanvasTexture(t.c)); t.tex.colorSpace = THREE.SRGBColorSpace; t.tex.anisotropy = 4
     t.m = new THREE.Mesh(padGeo, M(new THREE.MeshBasicMaterial({ map: t.tex, transparent: true, depthWrite: false })))
     t.m.rotation.x = -Math.PI / 2; t.m.position.set(t.x, 0.07, t.z); t.m.visible = false; t.m.renderOrder = 2; scene.add(t.m)
     drawPad(t)
   }
-  const visibleTiles = () => { const out = []; for (const t of TILES) { if (has(t.id)) continue; out.push(t); if (out.length >= 2) break } return out }
+  const reqOk = (t) => t.req.every(has)
+  function visibleTiles() {
+    const used = new Set(TILES.filter((t) => t.slot >= 0 && !has(t.id)).map((t) => t.slot)), out = []
+    for (const t of TILES) {
+      if (has(t.id) || !reqOk(t)) continue
+      if (t.prod == null && t.slot < 0) { const f = TH.spots.findIndex((_, i) => !used.has(i)); if (f < 0) continue; t.slot = f; used.add(f); t.x = TH.spots[f][0]; t.z = TH.spots[f][1]; t.m.position.set(t.x, 0.07, t.z) }
+      out.push(t)
+    }
+    return out
+  }
+  const activePads = () => (hired < MAXH ? [...visibleTiles(), hirePad] : visibleTiles())
 
   /* ---- instanced pools ---- */
   let itemKinds = null, billMesh = null, STEP = 0.32
@@ -430,7 +442,7 @@ export function mountFarm3D(stage, api) {
     }
     // pay pads
     payT -= dt
-    for (const t of visibleTiles()) {
+    for (const t of activePads()) {
       if (!near(player, t, 1.05) || cash <= 0) continue
       const stp = Math.min(cash, t.left, Math.max(1, Math.ceil((t.cost * dt) / 1.3)))
       cash -= stp; t.left -= stp; showCash()
@@ -473,7 +485,8 @@ export function mountFarm3D(stage, api) {
         const v = priceOf(cr.k); c.bought += v; pileBills.amount += v; pileBills.n = Math.min(40, Math.ceil(pileBills.amount / 3)); sfx.note(880 + c.got * 120, 0.07, 0.03)
       }
       if (c.got >= c.want || (c.got > 0 && c.wait > 2.5)) {
-        c.st = 'leave'; c.leg = 0
+        c.st = 'leave'; c.leg = 0; served++; updateGoal()
+        if (served >= GOAL && !finished) levelDone()
         const [sx, sy] = page(c.x, 2.4 + c.got * 0.3, c.z); floatText(sx, sy, (c.vip ? '👑 ' : '') + '+$' + c.bought, c.vip ? '#ffd23f' : '#7dff6a', 30 + Math.min(14, c.got * 4))
       }
     }
@@ -491,24 +504,29 @@ export function mountFarm3D(stage, api) {
     })
     saveT -= dt; if (saveT <= 0) { saveT = 3; persist() }
   }
-  function persist() { if (finished || state === 'end') return; const partial = {}; TILES.forEach((t) => { if (!has(t.id) && t.left < t.cost) partial[t.id] = t.left }); store.set('farm:save', { lvl, theme: TH.id, cash, earned, bought: [...bought], partial, tLeft }) }
+  function persist() { if (finished || state === 'end') return; const partial = {}; TILES.forEach((t) => { if (!has(t.id) && t.left < t.cost) partial[t.id] = t.left }); store.set('farm:save', { lvl, theme: TH.id, cash, earned, bought: [...bought], partial, tLeft, served, hired, hireLeft: hirePad.left < hirePad.cost ? hirePad.left : 0 }) }
   function timeUp() {
     state = 'end'; store.set('farm:save', null)
-    const done = TILES.filter((t) => has(t.id)).length
-    setTimeout(() => api.over(lvl, `Time's up! ${done}/${TILES.length} upgrades in ${fmt(TIME)}. Try again faster.`), RM ? 200 : 700)
+    setTimeout(() => api.over(lvl, `Time's up! You served ${served}/${GOAL} customers. Upgrade faster to keep the queue moving.`), RM ? 200 : 700)
   }
 
+  function addHelper(i) { const h = makeAnimated(HIRE_HUES[i % HIRE_HUES.length]); h.x = TH.hire[0]; h.z = TH.hire[1]; h.mode = 'collect'; h.pt = 0; h.off = ((i % 3) - 1) * 0.8; helpers.push(h); return h }
   function unlock(t) {
+    if (t === hirePad) {
+      addHelper(hired); hired++; sfx.play('combo'); confetti?.()
+      const [sx, sy] = page(t.x, 1, t.z); floatText(sx, sy, `HELPER #${hired}!`, '#ffd23f', 34)
+      hirePad.cost = hireCost(hired); hirePad.left = hirePad.cost; hirePad.label = hired >= MAXH ? 'Team full' : 'Hire helper'; drawPad(hirePad); persist(); return
+    }
     bought.add(t.id); t.m.visible = false; sfx.play('combo')
-    if (t.prod != null || /helper|stall|shop/.test(t.id)) confetti?.()
+    if (t.prod != null || /stall|shop/.test(t.id)) confetti?.()
     const [sx, sy] = page(t.x, 1, t.z); floatText(sx, sy, t.label.toUpperCase() + '!', '#ffd23f', 34)
     applyUnlock(t.id, true)
     updateGoal(); persist()
-    if (TILES.every((x) => has(x.id)) && !finished) {
-      finished = true; state = 'end'; setAct(player, 'cheer')
-      const used = TIME - tLeft, stars = tLeft > TIME * 0.4 ? 3 : tLeft > TIME * 0.15 ? 2 : 1
-      setTimeout(() => { store.set('lvl:farm', lvl + 1); store.set('farm:save', null); api.level(lvl, `${TH.name} complete in ${fmt(used)}! Next: ${THEMES[lvl % THEMES.length].name}.`, () => api.restart(), stars) }, RM ? 300 : 1600)
-    }
+  }
+  function levelDone() {
+    finished = true; state = 'end'; setAct(player, 'cheer'); confetti?.()
+    const used = TIME - tLeft, stars = tLeft > TIME * 0.35 ? 3 : tLeft > TIME * 0.12 ? 2 : 1
+    setTimeout(() => { store.set('lvl:farm', lvl + 1); store.set('farm:save', null); api.level(lvl, `${TH.name}: ${GOAL} customers served in ${fmt(used)}! Next: ${THEMES[lvl % THEMES.length].name}.`, () => api.restart(), stars) }, RM ? 300 : 1600)
   }
   function applyUnlock(id, anim) {
     const ki = KINDS.findIndex((k) => k.id === id)
@@ -517,13 +535,11 @@ export function mountFarm3D(stage, api) {
     if (id === 'shop' && !shopB) shopB = placeFn(S.market, 3.6, 8.2, 3.4, Math.PI)
     if (id === 'ads' && !adsB.length) adsB = [placeFn(S.crate, 9.3, 6.2, 0.5, 0.4), placeFn(S.well, 9.6, 7.8, 2.2, 0)]
     if (id === 'cashier' && !cashier) { cashier = makeAnimated(190); cashier.x = MONEY.x - 1.1; cashier.z = MONEY.z - 0.2; cashier.yaw = 0.6; cashier.g.position.set(cashier.x, 0.03, cashier.z); cashier.g.rotation.y = cashier.yaw }
-    if (id === 'helper' || id === 'helper2') { const h = makeAnimated(id === 'helper' ? 25 : 330); h.x = id === 'helper' ? 3 : -3; h.z = -1; h.mode = 'collect'; h.pt = 0; h.off = id === 'helper' ? -0.8 : 0.8; helpers.push(h) }
   }
   function updateGoal() {
-    const v = visibleTiles(), done = TILES.filter((t) => has(t.id)).length
-    goalEl.textContent = v.length ? `Next: ${v[0].label} – stand on the pad to buy` : ''
-    $('.prog p').textContent = `${TH.name.toUpperCase()}: ${done}/${TILES.length} UPGRADES`
-    $('.prog i').style.width = (done / TILES.length) * 100 + '%'
+    goalEl.textContent = 'Stand on a pad to buy upgrades or hire helpers'
+    $('.prog p').textContent = `SERVE ${Math.min(served, GOAL)}/${GOAL} CUSTOMERS`
+    $('.prog i').style.width = Math.min(100, (served / GOAL) * 100) + '%'
   }
 
   /* ---- draw ---- */
@@ -551,7 +567,8 @@ export function mountFarm3D(stage, api) {
     for (const bl of bills) { const to = typeof bl.to === 'function' ? bl.to() : bl.to, e = bl.t; vv.lerpVectors(bl.from, to, e); vv.y += Math.sin(e * Math.PI) * 1.3; ee.set(bl.r + e * 6, bl.r, 0); qq.setFromEuler(ee); ss.set(0.8, 0.8, 0.8); mm.compose(vv, qq, ss); if (b < BILL_MAX + 60) billMesh.setMatrixAt(b++, mm) }
     billMesh.count = b; billMesh.instanceMatrix.needsUpdate = true
     for (const t of TILES) t.m.visible = false
-    if (state === 'play' || state === 'ready') for (const t of visibleTiles()) { t.m.visible = true; const on = player && near(player, t, 1.05); const s = on ? 1.08 + Math.sin(time * 12) * 0.02 : 1 + Math.sin(time * 3) * 0.02; t.m.scale.set(s, s, 1) }
+    hirePad.m.visible = false
+    if (state === 'play' || state === 'ready') for (const t of activePads()) { t.m.visible = true; const on = player && near(player, t, 1.05); const s = on ? 1.08 + Math.sin(time * 12) * 0.02 : 1 + Math.sin(time * 3) * 0.02; t.m.scale.set(s, s, 1) }
     KINDS.forEach((k, ki) => { const on = prodOn(ki); k.bar.visible = on; k.track.visible = on })
     {
       const tf = tableStack.length >= tableCap() && state === 'play'
@@ -603,9 +620,10 @@ export function mountFarm3D(stage, api) {
     bakeCustomers()
     player = makeAnimated(null); player.x = 0; player.z = -0.5; player.g.position.set(player.x, 0, player.z)
     for (const id of bought) applyUnlock(id, false)
+    for (let i = 0; i < hired; i++) addHelper(i)
     state = 'ready'; updateGoal()
-    goEl.innerHTML = `<b>${TH.name.toUpperCase()}</b>buy all ${TILES.length} upgrades in ${fmt(TIME)}`
-    if (new URLSearchParams(location.search).has('debug')) window.__fr = { helpers, get table() { return tableStack.length }, addCash: (v) => addCash(v), get cash() { return cash }, player, tiles: TILES, setTime: (v) => (tLeft = v) }
+    goEl.innerHTML = `<b>${TH.name.toUpperCase()}</b>serve ${GOAL} customers in ${fmt(TIME)}`
+    if (new URLSearchParams(location.search).has('debug')) window.__fr = { helpers, bought, hire: hirePad, vis: visibleTiles, get table() { return tableStack.length }, addCash: (v) => addCash(v), get cash() { return cash }, player, tiles: TILES, setTime: (v) => (tLeft = v), setServed: (v) => (served = v) }
   }).catch((e) => { console.error(e); goEl.innerHTML = '<b>OFFLINE?</b>could not load – tap restart' })
 
   return {
