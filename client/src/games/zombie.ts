@@ -10,7 +10,7 @@ export const zombieGame: GameDef = {
   accent: '#5a6270',
   leftLabel: 'Level',
   rightLabel: 'Max',
-  tutorial: 'Drag left and right. Your gun fires by itself. Shoot red gates to turn them blue, smash ice blocks for upgrades and stop the boss.',
+  tutorial: 'Drag left and right to steer your squad. Everyone fires by itself. Shoot red gates to turn them blue, grab golden pads for upgrades, blast tyre barricades and stop the boss.',
   mount(stage, api) {
     return mountZombie3D(stage, api)
   },
