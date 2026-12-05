@@ -352,10 +352,14 @@ export function mountFarm3D(stage, api) {
     // helpers
     for (const h of helpers) {
       if (h.mode === 'collect') {
-        let best = -1, bc = 0; fields.forEach((f, ki) => { if (f.on && f.pile.length > bc) { bc = f.pile.length; best = ki } })
-        if (h.stack.length >= 4 || (best < 0 && h.stack.length)) h.mode = 'deliver'
-        else if (best >= 0) { const tx = KINDS[best].x, tz = PILE_Z + 1.2, dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz); moveChar(h, d > 0.6 ? dx / d : 0, d > 0.6 ? dz / d : 0, 3.2, dt); h.pt -= dt; if (h.pt <= 0 && pickFromPiles(h, 4)) h.pt = 0.15 }
-        else moveChar(h, 0, 0, 0, dt)
+        const ok = (ki) => ki >= 0 && fields[ki].on && fields[ki].pile.length > 0
+        if (!ok(h.tk)) { h.tk = -1; let bs = -1; fields.forEach((f, ki) => { if (!ok(ki)) return; const sc = f.pile.length * 10 - Math.hypot(KINDS[ki].x - h.x, PILE_Z - h.z); if (sc > bs) { bs = sc; h.tk = ki } }) }
+        if (h.stack.length >= 4 || (h.tk < 0 && h.stack.length)) { h.mode = 'deliver'; h.tk = -1 }
+        else if (h.tk >= 0) {
+          const tx = KINDS[h.tk].x + h.off * 0.5, tz = PILE_Z + 0.75, dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz)
+          moveChar(h, d > 0.2 ? dx / d : 0, d > 0.2 ? dz / d : 0, 3.4, dt)
+          h.pt -= dt; if (h.pt <= 0 && pickFromPiles(h, 4)) h.pt = 0.15
+        } else moveChar(h, 0, 0, 0, dt)
       } else {
         const dx = DROP.x + h.off - h.x, dz = DROP.z - 0.2 - h.z, d = Math.hypot(dx, dz)
         moveChar(h, d > 0.5 ? dx / d : 0, d > 0.5 ? dz / d : 0, 3.2, dt)
@@ -501,7 +505,7 @@ export function mountFarm3D(stage, api) {
     for (const id of bought) applyUnlock(id, false)
     state = 'ready'; updateGoal()
     goEl.innerHTML = '<b>DRAG TO WALK</b>pick up crates, sell them at the stall'
-    if (new URLSearchParams(location.search).has('debug')) window.__fr = { addCash: (v) => addCash(v), get cash() { return cash }, player, tiles: TILES }
+    if (new URLSearchParams(location.search).has('debug')) window.__fr = { helpers, get table() { return tableStack.length }, addCash: (v) => addCash(v), get cash() { return cash }, player, tiles: TILES }
   }).catch((e) => { console.error(e); goEl.innerHTML = '<b>OFFLINE?</b>could not load – tap restart' })
 
   return {
