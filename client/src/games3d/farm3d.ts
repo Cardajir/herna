@@ -130,7 +130,8 @@ export function mountFarm3D(stage, api) {
   /* ---- economy ---- */
   const costMul = Math.pow(1.45, lvl - 1), payMul = 1 + (lvl - 1) * 0.45
   const KINDS = TH.products.map((p, i) => ({ ...p, price: Math.round(p.price * payMul), px: TH.prod[i][0], pz: TH.prod[i][1], x: TH.pile[i][0], z: TH.pile[i][1] }))
-  const TIME = Math.round(TH.time * Math.max(0.8, 1 - cycle * 0.06)), GOAL = Math.round(TH.goal * (1 + cycle * 0.4))
+  // every level asks for more customers per minute: goal grows ~30 %, time only a little
+  const TIME = 300 + 30 * Math.min(lvl - 1, 6), GOAL = Math.round(90 * Math.pow(1.3, lvl - 1) / 5) * 5
   const H = TH.helperIcon
   // upgrade tree: production branch and shop branch, each pad needs its parents first
   const DEFS = [
