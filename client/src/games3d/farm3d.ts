@@ -42,7 +42,7 @@ const THEMES = [
       { id: 'potato', label: 'Potatoes', icon: '🥔', price: 10, grow: 2.6, item: [S.crateP], crop: S.potato },
     ],
     prod: ROW([-4.3, 0, 4.3]), pile: [[-4.3, -3.6], [0, -3.6], [4.3, -3.6]], ry: 0,
-    spots: [[-4.6, -0.9], [-4.6, 1.6], [0, -0.7], [4.8, -0.9]], rep: { hire: [2.4, -2.4], shop: [-2.4, 0.4], ads: [2.6, 0.0] },
+    spots: [[-5.2, -1.3], [-2.9, -1.3], [-0.6, -1.3], [6.3, -1.3], [-5.2, 0.9], [6.3, 0.9]], rep: { hire: [1.7, -1.3], shop: [-2.9, 0.9], ads: [4.0, -1.3] }, side: 1,
     decor: [[S.windmill, -10, -4.5, 5.5, 0.6], [S.well, -9.5, 2.5, 3, 0], [S.market, 10.5, 1, 4.5, -1.2]],
   },
   {
@@ -53,7 +53,7 @@ const THEMES = [
       { id: 'steak', label: 'Steaks', icon: '🥩', price: 13, grow: 2.7, item: [S.crateSteak], machine: S.oven },
     ],
     prod: [[-6.1, -7], [-6.1, -3.8], [-6.1, -0.6]], pile: [[-4.2, -7], [-4.2, -3.8], [-4.2, -0.6]], ry: Math.PI / 2,
-    spots: [[0.4, -6.2], [4.4, -6.2], [4.6, -2.6], [0.6, -2.8]], rep: { hire: [1.2, 0.0], shop: [-1.8, 0.6], ads: [3.4, -0.2] },
+    spots: [[0.2, -6.6], [2.5, -6.6], [4.8, -6.6], [0.2, -4.3], [2.5, -4.3], [4.8, -4.3]], rep: { hire: [2.5, -2.0], shop: [0.2, -2.0], ads: [4.8, -2.0] }, side: 1,
     decor: [[S.market, -10.5, -3, 4.5, 1.2], [S.well, 10, -5, 3, 0], [S.windmill, 11, 4, 5, -0.6]],
   },
   {
@@ -64,7 +64,7 @@ const THEMES = [
       { id: 'dinner', label: 'Dinners', icon: '🍽️', price: 17, grow: 2.8, item: [S.dinner], machine: S.oven },
     ],
     prod: [[6.1, -7], [6.1, -3.8], [6.1, -0.6]], pile: [[4.2, -7], [4.2, -3.8], [4.2, -0.6]], ry: -Math.PI / 2,
-    spots: [[-0.4, -6.2], [-4.4, -6.2], [-4.6, -2.6], [-0.6, -2.8]], rep: { hire: [-1.2, 0.0], shop: [-3.6, -0.2], ads: [1.4, -0.6] },
+    spots: [[-0.2, -6.6], [-2.5, -6.6], [-4.8, -6.6], [-0.2, -4.3], [-2.5, -4.3], [-4.8, -4.3]], rep: { hire: [-2.5, -2.0], shop: [-0.2, -2.0], ads: [-4.8, -2.0] }, side: -1,
     decor: [[S.market, 10.5, -3, 4.5, -1.2], [S.windmill, -10.5, -3, 5, 0.6], [S.well, -9.5, 3, 3, 0]],
   },
 ]
@@ -137,7 +137,6 @@ export function mountFarm3D(stage, api) {
   const DEFS = [
     { id: KINDS[1].id, cost: 20, prod: 1, req: [] },
     { id: 'bag', cost: 35, icon: '🎒', label: 'Carry +5', req: [] },
-    { id: 'speed', cost: 80, icon: '⚡', label: TH.speedLabel, req: [KINDS[1].id] },
     { id: 'stall', cost: 100, icon: '🛒', label: '2nd counter', req: [] },
     { id: KINDS[2].id, cost: 150, prod: 2, req: [KINDS[1].id] },
     { id: 'boots', cost: 170, icon: '👟', label: 'Run faster', req: ['bag'] },
@@ -155,9 +154,11 @@ export function mountFarm3D(stage, api) {
     { id: 'shop', rep: true, icon: '🏪', name: 'Shop', max: 10, base: 50, x: TH.rep.shop[0], z: TH.rep.shop[1] },
     { id: 'ads', rep: true, icon: '📣', name: 'Customers', max: 10, base: 45, x: TH.rep.ads[0], z: TH.rep.ads[1] },
   ]
+  // every production spot levels up too: faster output and a bigger pile
+  KINDS.forEach((k, ki) => REPS.push({ id: 'p' + ki, ki, rep: true, icon: k.icon, name: k.label, max: 10, base: 30 + ki * 25, x: k.x + TH.side * 1.95, z: k.z }))
   const R = Object.fromEntries(REPS.map((r) => [r.id, r]))
   const repCost = (r) => Math.round(r.base * costMul * Math.pow(1.65, r.lv))
-  const repLabel = (r) => (r.id === 'hire' ? `Hire helper ${r.lv + 1}` : `${r.name} Lv ${r.lv + 1}`)
+  const repLabel = (r) => (r.id === 'hire' ? `Hire helper ${r.lv + 1}` : `${r.name} Lv ${r.lv + 2 - (r.ki != null ? 0 : 1)}`)
   const save = store.get('farm:save', null)
   const restored = save && save.lvl === lvl && save.theme === TH.id
   let cash = restored ? save.cash : 0, earned = restored ? save.earned || 0 : 0, tLeft = restored && save.tLeft > 5 ? save.tLeft : TIME
@@ -167,7 +168,8 @@ export function mountFarm3D(stage, api) {
   const lv = (id) => R[id].lv
   const has = (id) => bought.has(id)
   const cap = () => (has('bag') ? 10 : 5)
-  const growMul = () => (has('speed') ? 0.55 : 1)
+  const growMul = (ki) => Math.pow(0.8, R['p' + ki].lv)
+  const pileCap = (ki) => 10 + R['p' + ki].lv * 2
   const speed = () => (has('boots') ? 5.6 : 4.3)
   const priceOf = (k) => Math.round(KINDS[k].price * (1 + 0.25 * lv('shop')))
   const lanes = () => (has('stall') ? 2 : 1)
@@ -244,7 +246,7 @@ export function mountFarm3D(stage, api) {
     }
     return out
   }
-  const activePads = () => [...visibleTiles(), ...REPS.filter((r) => r.lv < r.max)]
+  const activePads = () => [...visibleTiles(), ...REPS.filter((r) => r.lv < r.max && (r.ki == null || prodOn(r.ki)))]
 
   /* ---- instanced pools ---- */
   let itemKinds = null, billMesh = null, STEP = 0.32
@@ -420,11 +422,11 @@ export function mountFarm3D(stage, api) {
     // produce
     KINDS.forEach((k, ki) => {
       const p = prods[ki]; if (!prodOn(ki)) return
-      const full = p.pile.length >= 10
+      const full = p.pile.length >= pileCap(ki)
       k.bar.material = full ? fullM : fillM
       if (full) { k.bar.scale.x = 1.3; return }
-      p.grow += dt; k.bar.scale.x = Math.max(0.001, Math.min(1, p.grow / (k.grow * growMul())) * 1.3)
-      if (p.grow >= k.grow * growMul()) {
+      p.grow += dt; k.bar.scale.x = Math.max(0.001, Math.min(1, p.grow / (k.grow * growMul(ki))) * 1.3)
+      if (p.grow >= k.grow * growMul(ki)) {
         p.grow = 0
         const cr = { k: ki, pos: new THREE.Vector3(k.px + (Math.random() - 0.5) * 0.6, k.crop != null ? 0.3 : 1.2, k.pz + (k.crop != null ? 1.6 : 0)), t: 0, s: 0 }
         cr.from = cr.pos.clone(); cr.where = { type: 'pile', ki, i: p.pile.length }; p.pile.push(cr); crates.push(cr)
@@ -521,7 +523,7 @@ export function mountFarm3D(stage, api) {
       t.lv++; sfx.play('combo')
       if (t.id === 'hire') { addHelper(t.lv - 1); confetti?.() }
       repVisual(t.id)
-      const msg = t.id === 'hire' ? `HELPER #${t.lv}!` : t.id === 'shop' ? `PRICES +${t.lv * 25}%!` : `MORE CUSTOMERS! LV ${t.lv}`
+      const msg = t.id === 'hire' ? `HELPER #${t.lv}!` : t.id === 'shop' ? `PRICES +${t.lv * 25}%!` : t.ki != null ? `${t.name.toUpperCase()} LV ${t.lv + 1}!` : `MORE CUSTOMERS! LV ${t.lv}`
       const [sx, sy] = page(t.x, 1, t.z); floatText(sx, sy, msg, '#ffd23f', 32)
       t.cost = repCost(t); t.left = t.cost; t.label = repLabel(t); drawPad(t); persist(); return
     }
