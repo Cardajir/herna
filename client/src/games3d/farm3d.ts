@@ -597,13 +597,13 @@ export function mountFarm3D(stage, api) {
   let W = 1, Hh = 1
   function layout() { W = wrap.clientWidth || 1; Hh = wrap.clientHeight || 1; renderer.setSize(W, Hh, false); camera.aspect = W / Hh; camera.fov = W / Hh < 0.6 ? 50 : 40; camera.updateProjectionMatrix() }
   const ro = new ResizeObserver(layout); ro.observe(wrap); layout()
-  const camT = new THREE.Vector3(0, 0, -1), CAM = new THREE.Vector3(4.3, 11.6, 9.4)
+  const camT = new THREE.Vector3(0, 0, -1), CAM = new THREE.Vector3(5.16, 13.92, 11.28)
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now
     step(dt)
     player?.mixer.update(dt); cashier?.mixer.update(dt); helpers.forEach((h) => h.mixer.update(dt))
     draw()
-    if (player) camT.lerp(vv.set(Math.max(-3, Math.min(3, player.x)), 0, Math.max(-5, Math.min(2.6, player.z)) + 0.3), Math.min(1, dt * 4))
+    if (player) camT.lerp(vv.set(Math.max(-3, Math.min(3, player.x)), 0, Math.max(-5, Math.min(1.6, player.z)) + 0.3), Math.min(1, dt * 4))
     camera.position.copy(camT).add(CAM); camera.lookAt(camT)
     sun.position.set(camT.x + 7, 16, camT.z + 6); sun.target.position.copy(camT)
     renderer.render(scene, camera)
