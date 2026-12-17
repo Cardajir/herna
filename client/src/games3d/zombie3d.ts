@@ -12,6 +12,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { sfx } from '../audio'
+import { feel, makeShaker, useShaker, timeScale } from '../feel'
 import { effectiveQuality } from '../meta'
 import { store } from '../storage'
 import { floatText, confetti } from '../classic/engine'
@@ -80,6 +81,7 @@ export function mountZombie3D(stage, api) {
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 16, bottom: -14, near: 1, far: 60 }); sun.shadow.bias = -0.0006; sun.shadow.radius = 4
   scene.add(sun, sun.target)
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200)
+  const shaker = makeShaker(0.45, 0.015); useShaker(shaker)
   const composer = hi ? new EffectComposer(renderer) : null
   let bloom = null
   if (composer) { composer.addPass(new RenderPass(scene, camera)); bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.82); composer.addPass(bloom); composer.addPass(new OutputPass()) }
@@ -307,10 +309,10 @@ export function mountZombie3D(stage, api) {
   const page = (x, y, z) => { const [a, b] = screen(x, y, z), r = canvas.getBoundingClientRect(); return [a + r.left, b + r.top] }
   function loseSoldiers(k) {
     if (k <= 0 || state === 'end') return
-    n = Math.max(0, n - k); formation(); shake = Math.max(shake, 0.25); hurtEl.classList.add('on'); setTimeout(() => hurtEl.classList.remove('on'), 110); sfx.play('bad')
+    n = Math.max(0, n - k); formation(); feel(k > 2 ? 'medium' : 'small', { stop: false }); hurtEl.classList.add('on'); setTimeout(() => hurtEl.classList.remove('on'), 110); sfx.play('bad')
     if (n <= 0) lose('Your squad was overrun.')
   }
-  function lose(msg) { if (state === 'end') return; state = 'end'; sfx.play('lose'); setTimeout(() => api.over(lvl, msg), RM ? 300 : 1300) }
+  function lose(msg) { if (state === 'end') return; state = 'end'; sfx.play('lose'); feel('large', { flash: 'rgba(255,0,40,.35)', stop: false }); setTimeout(() => api.over(lvl, msg), RM ? 300 : 1300) }
   function win() {
     if (state === 'end') return
     state = 'end'; sfx.play('win'); confetti()
@@ -354,13 +356,13 @@ export function mountZombie3D(stage, api) {
         hit = true; gt.prog = (gt.prog || 0) + 1; if (gt.prog >= 2) { gt.prog = 0; gt.v += 1; drawGate(gt); gt.face.scale.y = 2.0 } shatter(b.x, 1.2, b.z, gt.v > 0 ? '#9fd4ff' : '#ff9aa5', 1, 0.4); break }
       if (!hit) for (const w of walls) { if (w.dead || Math.abs(b.z + w.z) > 0.6 || Math.abs(b.x - w.x) > w.w / 2) continue
         hit = true; w.hp -= b.dmg; w.g.position.x = w.x + (Math.random() - 0.5) * 0.08; shatter(b.x, 0.9, b.z + 0.5, '#2a2a2e', 1, 0.6)
-        if (w.hp <= 0) { w.dead = true; shatter(w.x, 0.8, -w.z, '#202024', 34, 1.5); scene.remove(w.g); shake = Math.max(shake, 0.2); sfx.play('clear') } else drawHp(w)
+        if (w.hp <= 0) { w.dead = true; shatter(w.x, 0.8, -w.z, '#202024', 34, 1.5); scene.remove(w.g); feel('medium'); sfx.play('clear') } else drawHp(w)
         break }
       if (!hit) for (const z of zombies) { if (!z.alive || Math.abs(b.z - z.z) > 0.5 || Math.abs(b.x - z.x) > 0.6) continue
         hit = true; z.hp -= b.dmg; z.flash = 0.1
         if (z.hp <= 0) { z.alive = false; shatter(z.x, 0.8, z.z, '#e8e2d0', 7, 1); shatter(z.x, 0.6, z.z, '#8a2a2a', 4, 0.8) }
         break }
-      if (!hit && boss && bossOn && Math.abs(b.z - bossZ) < 1.2 && Math.abs(b.x) < 2) { hit = true; bHp -= b.dmg; bossFill.style.width = Math.max(0, (bHp / bossHp) * 100) + '%'; shatter(b.x, 2 + Math.random() * 2, bossZ + 1, '#ffd36b', 1, 0.6); if (bHp <= 0) { shatter(0, 2, bossZ, '#e8e2d0', 70, 2); shake = 0.7; win() } }
+      if (!hit && boss && bossOn && Math.abs(b.z - bossZ) < 1.2 && Math.abs(b.x) < 2) { hit = true; bHp -= b.dmg; bossFill.style.width = Math.max(0, (bHp / bossHp) * 100) + '%'; shatter(b.x, 2 + Math.random() * 2, bossZ + 1, '#ffd36b', 1, 0.6); if (bHp <= 0) { shatter(0, 2, bossZ, '#e8e2d0', 70, 2); feel('large'); win() } }
       if (hit || b.life <= 0) bullets.splice(i, 1)
     }
     if (state === 'end') return
@@ -371,12 +373,12 @@ export function mountZombie3D(stage, api) {
       if (Math.abs(hx - gt.x) < gt.w / 2) {
         const before = n; n = gt.op === '×' ? n * gt.v : Math.max(0, n + gt.v); formation()
         const [sx, sy] = page(hx, 2.4, hz); floatText(sx, sy, (gt.op === '×' ? '×' : gt.v > 0 ? '+' : '') + gt.v, n >= before ? '#5dff8a' : '#ff5a6e', 42)
-        sfx.play(n >= before ? 'gate' : 'bad'); gt.g.visible = false; shatter(gt.x, 1.2, -gt.z, n >= before ? '#5aa8ff' : '#ff5a6e', 24, 1.1)
+        sfx.play(n >= before ? 'gate' : 'bad'); feel(n >= before ? 'small' : 'medium', { stop: false }); gt.g.visible = false; shatter(gt.x, 1.2, -gt.z, n >= before ? '#5aa8ff' : '#ff5a6e', 24, 1.1)
         if (n <= 0) lose('Your squad was wiped out by a bad gate.')
       }
     }
     for (const w of walls) if (!w.dead && Math.abs(-w.z - hz) < 0.8 && Math.abs(hx - w.x) < w.w / 2 + hw - 0.2) { w.dead = true; scene.remove(w.g); shatter(w.x, 0.8, -w.z, '#202024', 34, 1.5); loseSoldiers(Math.ceil(w.hp / 15)) }
-    for (const p of pads) if (!p.taken && Math.abs(-p.z - hz) < 1 && Math.abs(hx - p.x) < 1.1 + hw * 0.5) { p.taken = true; stat[p.type] += 1; statUI(p.type); const [sx, sy] = page(p.x, 2.5, -p.z); floatText(sx, sy, p.type === 'dmg' ? 'DAMAGE UP!' : 'FIRE RATE UP!', '#ffe36b', 34); sfx.play('combo'); shatter(p.x, 0.5, -p.z, '#ffd23f', 26, 1.2); scene.remove(p.g) }
+    for (const p of pads) if (!p.taken && Math.abs(-p.z - hz) < 1 && Math.abs(hx - p.x) < 1.1 + hw * 0.5) { p.taken = true; feel('small'); stat[p.type] += 1; statUI(p.type); const [sx, sy] = page(p.x, 2.5, -p.z); floatText(sx, sy, p.type === 'dmg' ? 'DAMAGE UP!' : 'FIRE RATE UP!', '#ffe36b', 34); sfx.play('combo'); shatter(p.x, 0.5, -p.z, '#ffd23f', 26, 1.2); scene.remove(p.g) }
     // zombies close in
     for (const z of zombies) {
       if (!z.alive) continue
@@ -430,14 +432,14 @@ export function mountZombie3D(stage, api) {
   const ro = new ResizeObserver(layout); ro.observe(wrap); layout()
   const camPos = new THREE.Vector3(0, 9, 8), look = new THREE.Vector3(), cv = new THREE.Vector3()
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now
+    const dt = Math.min(0.05, (now - last) / 1000) * timeScale(); last = now
     step(dt); bossMixer?.update(dt); draw(dt); stepShards(dt)
     const depth = Math.ceil(Math.min(n, MAXS) / PER_ROW) * SP
     const extra = state === 'boss' || (state === 'end' && bossOn) ? 3 : 0
     camPos.lerp(cv.set(hx * 0.3, 8.5 + extra + depth * 0.3, hz + 7.5 + depth * 0.6 + extra * 0.6), Math.min(1, dt * 5))
     camera.position.copy(camPos)
-    if (shake > 0 && !RM) { shake = Math.max(0, shake - dt); camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake }
-    look.set(hx * 0.2, 0, hz - 8 - extra); camera.lookAt(look)
+    const sh = shaker.sample(); camera.position.x += sh.x; camera.position.y += sh.y
+    look.set(hx * 0.2, 0, hz - 8 - extra); camera.lookAt(look); camera.rotation.z += sh.roll
     sun.position.set(hx + 6, 16, hz + 5); sun.target.position.set(hx, 0, hz - 5)
     if (composer) composer.render(); else renderer.render(scene, camera)
     raf = requestAnimationFrame(frame)
@@ -461,7 +463,7 @@ export function mountZombie3D(stage, api) {
   return {
     key(k) { const L = lim(); if (k === 'ArrowLeft' || k === 'a') thx = Math.max(-L, thx - 1.4); if (k === 'ArrowRight' || k === 'd') thx = Math.min(L, thx + 1.4); begin() },
     stop() {
-      alive = false; cancelAnimationFrame(raf); ro.disconnect()
+      useShaker(null); alive = false; cancelAnimationFrame(raf); ro.disconnect()
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp)
       geos.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose()); texs.forEach((t) => t.dispose()); envRT.dispose(); composer?.dispose(); renderer.dispose(); wrap.remove()
     },

@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { sfx } from '../audio'
+import { feel, haptic, makeShaker, useShaker } from '../feel'
 import { effectiveQuality } from '../meta'
 import { store } from '../storage'
 import { floatText, confetti } from '../classic/engine'
@@ -122,6 +123,7 @@ export function mountFarm3D(stage, api) {
   Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 }); sun.shadow.bias = -0.0005; sun.shadow.radius = 3
   scene.add(sun, sun.target)
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200)
+  const shaker = makeShaker(0.22, 0.008); useShaker(shaker)
 
   const geos = [], mats = [], texs = []
   const G = (g) => (geos.push(g), g), M = (m) => (mats.push(m), m), T = (t) => (texs.push(t), t)
@@ -437,7 +439,7 @@ export function mountFarm3D(stage, api) {
     const fwdX = -0.416, fwdZ = -0.909, rgX = -fwdZ, rgZ = fwdX
     const mx = rgX * jx - fwdX * jy, mz = rgZ * jx - fwdZ * jy
     moveChar(player, mx, mz, speed(), dt)
-    pickT -= dt; if (pickT <= 0 && pickFromPiles(player, cap())) { pickT = 0.09; sfx.play('pop') }
+    pickT -= dt; if (pickT <= 0 && pickFromPiles(player, cap())) { pickT = 0.09; sfx.play('pop'); haptic(6) }
     dropT -= dt; if (dropT <= 0 && dropToTable(player)) { dropT = 0.08; sfx.note(520 + (tableStack.length % 24) * 20, 0.08, 0.025) }
     // collect money (cashier sends it straight to you)
     collectT -= dt
@@ -513,28 +515,28 @@ export function mountFarm3D(stage, api) {
   }
   function persist() { if (finished || state === 'end') return; const partial = {}; TILES.forEach((t) => { if (!has(t.id) && t.left < t.cost) partial[t.id] = t.left }); store.set('farm:save', { lvl, theme: TH.id, cash, earned, bought: [...bought], partial, tLeft, served, rep: Object.fromEntries(REPS.map((r) => [r.id, r.lv])), repLeft: Object.fromEntries(REPS.map((r) => [r.id, r.left < r.cost ? r.left : 0])) }) }
   function timeUp() {
-    state = 'end'; store.set('farm:save', null)
+    state = 'end'; store.set('farm:save', null); feel('large', { stop: false, flash: 'rgba(255,0,40,.3)' })
     setTimeout(() => api.over(lvl, `Time's up! You served ${served}/${GOAL} customers. Upgrade faster to keep the queue moving.`), RM ? 200 : 700)
   }
 
   function addHelper(i) { const h = makeAnimated(HIRE_HUES[i % HIRE_HUES.length]); h.x = R.hire.x; h.z = R.hire.z; h.mode = 'collect'; h.pt = 0; h.off = ((i % 3) - 1) * 0.8; helpers.push(h); return h }
   function unlock(t) {
     if (t.rep) {
-      t.lv++; sfx.play('combo')
+      t.lv++; sfx.play('combo'); feel('medium', { stop: false })
       if (t.id === 'hire') { addHelper(t.lv - 1); confetti?.() }
       repVisual(t.id)
       const msg = t.id === 'hire' ? `HELPER #${t.lv}!` : t.id === 'shop' ? `PRICES +${t.lv * 25}%!` : t.ki != null ? `${t.name.toUpperCase()} LV ${t.lv + 1}!` : `MORE CUSTOMERS! LV ${t.lv}`
       const [sx, sy] = page(t.x, 1, t.z); floatText(sx, sy, msg, '#ffd23f', 32)
       t.cost = repCost(t); t.left = t.cost; t.label = repLabel(t); drawPad(t); persist(); return
     }
-    bought.add(t.id); t.m.visible = false; sfx.play('combo')
+    bought.add(t.id); t.m.visible = false; sfx.play('combo'); feel('medium', { stop: false })
     if (t.prod != null || /stall|shop/.test(t.id)) confetti?.()
     const [sx, sy] = page(t.x, 1, t.z); floatText(sx, sy, t.label.toUpperCase() + '!', '#ffd23f', 34)
     applyUnlock(t.id, true)
     updateGoal(); persist()
   }
   function levelDone() {
-    finished = true; state = 'end'; setAct(player, 'cheer'); confetti?.()
+    finished = true; state = 'end'; setAct(player, 'cheer'); confetti?.(); feel('large', { stop: false })
     const used = TIME - tLeft, stars = tLeft > TIME * 0.35 ? 3 : tLeft > TIME * 0.12 ? 2 : 1
     setTimeout(() => { store.set('lvl:farm', lvl + 1); store.set('farm:save', null); api.level(lvl, `${TH.name}: ${GOAL} customers served in ${fmt(used)}! Next: ${THEMES[lvl % THEMES.length].name}.`, () => api.restart(), stars) }, RM ? 300 : 1600)
   }
@@ -616,7 +618,7 @@ export function mountFarm3D(stage, api) {
     player?.mixer.update(dt); cashier?.mixer.update(dt); helpers.forEach((h) => h.mixer.update(dt))
     draw()
     if (player) camT.lerp(vv.set(Math.max(-3, Math.min(3, player.x)), 0, Math.max(-5, Math.min(1.6, player.z)) + 0.3), Math.min(1, dt * 4))
-    camera.position.copy(camT).add(CAM); camera.lookAt(camT)
+    const sh = shaker.sample(); camera.position.copy(camT).add(CAM); camera.position.x += sh.x; camera.position.y += sh.y; camera.lookAt(camT); camera.rotation.z += sh.roll
     sun.position.set(camT.x + 7, 16, camT.z + 6); sun.target.position.copy(camT)
     renderer.render(scene, camera)
     raf = requestAnimationFrame(frame)
@@ -642,7 +644,7 @@ export function mountFarm3D(stage, api) {
   return {
     key(k) { keys.add(k); keyVec(); begin() },
     stop() {
-      persist(); alive = false; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keyup', onKeyUp)
+      useShaker(null); persist(); alive = false; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keyup', onKeyUp)
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp)
       geos.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose()); texs.forEach((t) => t.dispose()); envRT.dispose(); renderer.dispose(); wrap.remove()
     },

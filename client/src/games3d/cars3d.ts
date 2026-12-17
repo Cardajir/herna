@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { sfx } from '../audio'
+import { feel, makeShaker, useShaker } from '../feel'
 import { effectiveQuality } from '../meta'
 import { store } from '../storage'
 import { floatText } from '../classic/engine'
@@ -44,6 +45,7 @@ export function mountCars3D(stage, api) {
   Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 }); sun.shadow.bias = -0.0006; sun.shadow.radius = 4
   scene.add(sun)
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200)
+  const shaker = makeShaker(0.18, 0.01); useShaker(shaker); const camBase = new THREE.Vector3()
 
   const geos = [], mats = [], texs = []
   const G = (g) => (geos.push(g), g), M = (m) => (mats.push(m), m), T = (t) => (texs.push(t), t)
@@ -183,12 +185,12 @@ export function mountCars3D(stage, api) {
       const dist = f.k * CELL + 0.12
       tw(0.08 + f.k * 0.06, (e) => g.position.copy(from).addScaledVector(dir, dist * e), (t) => t * t).then(() => {
         const hit = cars[f.hit]; if (hit?.g) { const hg = hit.g, r0 = hg.rotation.z; tw(0.5, (e, k) => (hg.rotation.z = r0 + Math.sin(k * 18) * 0.12 * (1 - k)), (t) => t) }
-        const [sx, sy] = screenOf(g.position.clone().addScaledVector(dir, 0.8).setY(1)); floatText(sx, sy, 'BAM!', '#ff3b5c', 30)
+        const [sx, sy] = screenOf(g.position.clone().addScaledVector(dir, 0.8).setY(1)); floatText(sx, sy, 'BAM!', '#ff3b5c', 30); feel('medium')
         return tw(0.45, (e) => g.position.copy(from).addScaledVector(dir, dist * (1 - e)), E.elastic)
       }).then(() => (c.moving = false))
       return
     }
-    c.gone = true; sfx.play('whoosh')
+    c.gone = true; sfx.play('whoosh'); feel('small', { stop: false })
     cellsOf(c).forEach(([r, cc]) => (occ[r * N + cc] = null))
     left--; showInfo()
     smoke(from.clone().addScaledVector(dir, -CELL), 6)
@@ -197,7 +199,7 @@ export function mountCars3D(stage, api) {
       .then(() => tw(0.75, (e) => { g.position.copy(from).addScaledVector(dir, -0.18 + (far + 0.18) * e); g.rotation.x = 0 }, E.in))
       .then(() => { level.remove(g) })
     if (!left) {
-      busy = true
+      busy = true; feel('medium', { stop: false })
       setTimeout(() => { lvl++; store.set('lvl:parking', lvl); api.level(lvl - 1, bumps ? `Lot cleared with ${bumps} crash${bumps > 1 ? 'es' : ''}.` : 'Lot cleared without a single crash!', start, bumps ? (bumps < 3 ? 2 : 1) : 3) }, 900)
     }
   }
@@ -211,7 +213,7 @@ export function mountCars3D(stage, api) {
     const size = (N || 6) * CELL + 0.9, t = Math.tan((camera.fov * Math.PI) / 360)
     const d = Math.max((size / 2) / (t * camera.aspect), (size * 0.75 / 2) / t) * 1.0
     const dir = new THREE.Vector3(0, 1, 0.72).normalize()
-    camera.position.copy(dir.multiplyScalar(d)); camera.position.z += 0.9; camera.lookAt(0, 0, 0.9); camera.updateProjectionMatrix()
+    camera.position.copy(dir.multiplyScalar(d)); camera.position.z += 0.9; camera.lookAt(0, 0, 0.9); camera.updateProjectionMatrix(); camBase.copy(camera.position)
   }
   const ro = new ResizeObserver(layout); ro.observe(wrap); layout()
   let raf = 0, last = performance.now(), time = 0
@@ -219,6 +221,7 @@ export function mountCars3D(stage, api) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt
     stepTweens(dt); stepSmoke(dt)
     if (cars) cars.forEach((c, i) => { if (!c.gone && c.g) c.g.userData.arrow.position.y = 0.36 * ((2 * CELL - 0.3) / 0.94) + 0.1 + Math.sin(time * 4 + i) * 0.05 })
+    const sh = shaker.sample(); camera.position.set(camBase.x + sh.x, camBase.y, camBase.z + sh.y); camera.lookAt(sh.x * 0.3, 0, 0.9); camera.rotation.z += sh.roll
     renderer.render(scene, camera)
     raf = requestAnimationFrame(frame)
   }
@@ -232,7 +235,7 @@ export function mountCars3D(stage, api) {
 
   return {
     stop() {
-      alive = false; cancelAnimationFrame(raf); ro.disconnect(); canvas.removeEventListener('pointerup', onTap)
+      useShaker(null); alive = false; cancelAnimationFrame(raf); ro.disconnect(); canvas.removeEventListener('pointerup', onTap)
       geos.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose()); texs.forEach((t) => t.dispose()); envRT.dispose(); renderer.dispose(); wrap.remove()
     },
   }

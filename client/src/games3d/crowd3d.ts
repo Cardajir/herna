@@ -65,6 +65,7 @@ function bakeProp(scene, height) {
 }
 
 import { sfx } from '../audio'
+import { feel, makeShaker, useShaker, timeScale } from '../feel'
 import { effectiveQuality } from '../meta'
 import { store } from '../storage'
 import { floatText, confetti } from '../classic/engine'
@@ -129,6 +130,7 @@ export function mountCrowd3D(stage, api) {
   scene.add(sun, sun.target)
 
   const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 200)
+  const shaker = makeShaker(0.4, 0.012); useShaker(shaker)
   const composer = hi ? new EffectComposer(renderer) : null
   let bloom = null
   if (composer) {
@@ -460,11 +462,11 @@ export function mountCrowd3D(stage, api) {
     state = 'end'
     if (win) {
       store.set('lvl:crowd', lvl + 1)
-      if (castle) { castle.userData.sy = castle.scale.y; castleFall = 0.001 } for (let i = 0; i < 8; i++) setTimeout(() => knock(6, 1.6), i * 90); shake = 0.7; bloomKick = 1.4; sfx.play('win'); confetti()
+      if (castle) { castle.userData.sy = castle.scale.y; castleFall = 0.001 } for (let i = 0; i < 8; i++) setTimeout(() => knock(6, 1.6), i * 90); feel('large'); bloomKick = 1.4; sfx.play('win'); confetti()
       const [px, py] = pageXY(0, 6, -END - 3); floatText(px, py, 'VICTORY!', '#ffd23f', 52)
       setTimeout(() => api.level(lvl, `Your crowd of ${n} smashed the tower.`, () => api.restart(), n > bossStart * 0.6 ? 3 : n > bossStart * 0.25 ? 2 : 1), RM ? 300 : 1500)
     } else {
-      shake = 0.4; sfx.play('lose')
+      feel('large', { flash: 'rgba(255,0,40,.3)', stop: false }); sfx.play('lose')
       setTimeout(() => api.over(lvl, n <= 0 ? 'Your crowd was wiped out.' : `The tower still had ${boss} left.`), RM ? 300 : 1100)
     }
   }
@@ -486,7 +488,7 @@ export function mountCrowd3D(stage, api) {
           sfx.play(up ? 'gate' : 'bad')
           const [px, py] = pageXY(cx, 2.6, -d - 1)
           floatText(px, py, op[0] + op[1], up ? '#5dff8a' : '#ff5a6e', 44)
-          if (pnl.goodG) { bloomKick = 0.6; shatter(pnl.x, 0.7, -r.z, '#5aa8ff', 24, 1.1) } else { shake = 0.2; shatter(pnl.x, 0.7, -r.z, '#ff5a6e', 20, 1) }
+          if (pnl.goodG) { feel('small'); bloomKick = 0.6; shatter(pnl.x, 0.7, -r.z, '#5aa8ff', 24, 1.1) } else { feel('medium', { stop: false }); shatter(pnl.x, 0.7, -r.z, '#ff5a6e', 20, 1) }
           if (n <= 0) { finish(false); return }
         }
         if (r.t === 'e' && d >= r.z - 2.2 - radius(n) && !r.done) { state = 'fight'; foe = r; fightT = 0; sfx.play('clash'); return }
@@ -500,9 +502,9 @@ export function mountCrowd3D(stage, api) {
         n -= k; foe.n -= k
         setCount(me, Math.max(0, n), cx, -d, BLUE); setCount(foe.sq, Math.max(0, foe.n), 0, -foe.z, RED)
         shatter(cx, 0.6, -d - radius(n) * 0.6, BLUE, 2, 0.8); shatter(0, 0.6, -foe.z + 0.8, RED, 2, 0.8)
-        shake = Math.max(shake, 0.08); sfx.play('pop')
+        shaker.add(0.06); sfx.play('pop')
         if (n <= 0) { n = 0; finish(false); return }
-        if (foe.n <= 0) { foe.done = true; foe.tag.remove(); state = 'run'; clampX(); const [px, py] = pageXY(cx, 2, -d - 2); floatText(px, py, 'WIPED OUT!', '#ffd23f', 36) }
+        if (foe.n <= 0) { foe.done = true; foe.tag.remove(); state = 'run'; clampX(); const [px, py] = pageXY(cx, 2, -d - 2); floatText(px, py, 'WIPED OUT!', '#ffd23f', 36); feel('medium') }
       }
       // pull both crowds together
       foe.sq.u.forEach((u) => (u.tz = Math.min(u.tz, 0) * 0.5 + 0.6))
@@ -515,7 +517,7 @@ export function mountCrowd3D(stage, api) {
         setCount(me, Math.max(0, n), cx, -d, BLUE)
         knock(2, 0.8)
         shatter(cx, 0.8, -d - radius(n), '#ffbf6b', 3, 1)
-        shake = Math.max(shake, 0.1); sfx.play('pop')
+        shaker.add(0.07); sfx.play('pop')
         if (boss <= 0) { boss = 0; finish(true); return }
         if (n <= 0) { n = 0; finish(false); return }
       }
@@ -532,7 +534,7 @@ export function mountCrowd3D(stage, api) {
 
   const camPos = new THREE.Vector3(0, 9, 11), look = new THREE.Vector3()
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now
+    const dt = Math.min(0.05, (now - last) / 1000) * timeScale(); last = now
     step(dt)
     const cz = -d
     const running = state === 'run' || state === 'ready'
@@ -558,8 +560,8 @@ export function mountCrowd3D(stage, api) {
     const pull = Math.min(4, radius(n) * 0.9) + (state === 'siege' || state === 'end' ? 3 : 0)
     camPos.lerp(vv.set(cx * 0.35, 12.5 + pull * 1.1, cz + 5.8 + pull * 0.5), Math.min(1, dt * 4))
     camera.position.copy(camPos)
-    if (shake > 0 && !RM) { shake = Math.max(0, shake - dt); camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake }
-    look.set(cx * 0.25, 0, cz - 6.5); camera.lookAt(look)
+    const sh = shaker.sample(); camera.position.x += sh.x; camera.position.y += sh.y
+    look.set(cx * 0.25, 0, cz - 6.5); camera.lookAt(look); camera.rotation.z += sh.roll
     sun.position.set(cx + 6, 16, cz + 6); sun.target.position.set(cx, 0, cz - 4)
     // tags
     placeTag(meTag, cx, 1.35 + radius(n) * 0.1, cz - radius(n) * 0.2, String(n))
@@ -588,6 +590,7 @@ export function mountCrowd3D(stage, api) {
   return {
     key(k) { if (k === 'ArrowLeft' || k === 'a') { tcx -= 1.2; clampX() } if (k === 'ArrowRight' || k === 'd') { tcx += 1.2; clampX() } begin() },
     stop() {
+      useShaker(null)
       alive = false
       cancelAnimationFrame(raf); ro.disconnect()
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove)

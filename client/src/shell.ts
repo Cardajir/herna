@@ -2,6 +2,7 @@ import { posterURL } from './classic/engine'
 const REAL_COVERS = new Set(['crowd', 'parking', 'zombie', 'farm'])
 import { sfx, startMusic, stopMusic } from './audio'
 import { banner } from './fx'
+import { settings as feelSet, feel } from './feel'
 import { loadScores, onlineEnabled, submitScore } from './leaderboard'
 import { gameSkin, look, paintChrome, skinShop, skinUnlocked, THEME_SHOP, themeIndex, themeUnlocked, unlockGameSkin, unlockTheme } from './look'
 import { claimDaily, dailyState, markTutorial, qualitySetting, saveStars, seenTutorial, setQuality, type QSetting } from './meta'
@@ -63,6 +64,8 @@ function qLabel(v: string) {
   return v === 'low' ? 'L' : v === 'med' ? 'M' : v === 'high' ? 'H' : 'A'
 }
 
+function fxState() { return feelSet.motion ? 'full' : feelSet.haptics ? 'calm' : 'still' }
+function fxLabel() { const s = fxState(); return s === 'full' ? '✨' : s === 'calm' ? '〰' : '▫' }
 function render() {
   if (current) return
   const daily = dailyState()
@@ -72,6 +75,7 @@ function render() {
       <div class="coins" id="coins"><span>◆</span><b>${coins()}</b></div>
       <button class="icon-btn" id="shop" aria-label="Skins">◆</button>
       <button class="icon-btn" id="quality" aria-label="Graphics quality">${qLabel(qualitySetting())}</button>
+      <button class="icon-btn" id="motion" aria-label="Screen shake, flashes and vibration">${fxLabel()}</button>
       <button class="icon-btn ${sfx.muted ? 'off' : ''}" id="mute" aria-label="Toggle sound">${sfx.muted ? '🔇' : '🔊'}</button>
     </header>
     <div class="logo"><h1>ARCADE</h1><p>The games from the ads. Without the ads.</p></div>
@@ -90,6 +94,14 @@ function render() {
     b.classList.toggle('off', off)
     if (off) stopMusic()
     else startMusic('hub')
+  }
+  document.getElementById('motion')!.onclick = () => {
+    // full effects -> calm (no shake or flashes, vibration kept) -> still (nothing)
+    const st = fxState(), next = st === 'full' ? 'calm' : st === 'calm' ? 'still' : 'full'
+    feelSet.motion = next === 'full'; feelSet.haptics = next !== 'still'
+    document.getElementById('motion')!.textContent = fxLabel()
+    banner(next === 'full' ? 'Effects: full' : next === 'calm' ? 'Effects: calm' : 'Effects: off')
+    if (next !== 'still') feel('medium', { stop: false })
   }
   document.getElementById('quality')!.onclick = () => {
     const order: QSetting[] = ['auto', 'low', 'med', 'high']

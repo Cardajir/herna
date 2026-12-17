@@ -29,7 +29,7 @@ h1, h2, h3, .go, .gold, .card strong, .ready b {
 .shop { position: absolute; left: 8px; right: 8px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; gap: 6px; justify-content: center; z-index: 3; }
 .shop button { min-height: 40px; padding: 0 10px; border-radius: 12px; background: rgba(8,12,30,.72); border: 2px solid #ffd23f; color: #fff; font-weight: 800; font-size: 13px; }
 .shop button:disabled { opacity: .55; }
-.coach { position: absolute; left: 16px; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 6; background: linear-gradient(#fff, #e7ecff); color: #1a1440; border-radius: 18px; padding: 14px; box-shadow: 0 8px 0 #8f98c8; font-weight: 800; }
+.coach { position: absolute; left: 16px; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 1000; background: linear-gradient(#fff, #e7ecff); color: #1a1440; border-radius: 18px; padding: 14px; box-shadow: 0 8px 0 #8f98c8; font-weight: 800; }
 .daily { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; background: linear-gradient(#fff, #e7ecff); color: #1a1440; border-radius: 18px; padding: 10px 12px; box-shadow: 0 6px 0 #8f98c8; font-weight: 800; }
 .daily .go { width: auto; margin: 0; min-height: 40px; }
 .coach button, .daily button { margin-top: 8px; }
