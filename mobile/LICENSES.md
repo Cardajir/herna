@@ -3,6 +3,9 @@
 | Asset | Source | Licence |
 |---|---|---|
 | All 3D models: people (`assets/models/people`), goods, crops, machines, counters, fences, buildings, vehicles, plants, pads and money (`assets/models/world`) | Made for this game with the Sculta CLI. Regenerate with `python3 assets/sculta/gen_people.py assets/models/people` and `python3 assets/sculta/gen_world.py assets/models/world`. | Our own work. Sculta itself is GPL-3.0, but its output is not covered. |
+| Sound effects (`assets/sounds`): pick, coin, register, cash, pay, unlock, newpad, zone_pop, zone_sting, win, applause, lose, click | SFX Kit by Wyzowl, from the npm package `@fastmotion/sfx` 0.7.0 | CC0 1.0 |
+| Sound effects (`assets/sounds`): drop_a–d | Kenney (kenney.nl), Starter Kit City Builder on GitHub | MIT, `assets/sounds/LICENSE-Kenney-Starter-Kit-City-Builder.md` |
+| Sound effect (`assets/sounds`): steps | Kenney (kenney.nl), Starter Kit 3D Platformer on GitHub | CC0 1.0 |
 | Lilita One font (`assets/fonts`) | Juan Montoreano, via Fontsource | SIL Open Font License 1.1 |
 
-No third-party model packs are used.
+No third-party model packs are used. Sounds were trimmed, made mono and peak-normalised with ffmpeg.

@@ -1,64 +1,74 @@
-## Tiny procedural sound bank (no audio files): every cue is synthesised once at start-up.
+## Sound bank: recorded CC0 effects (see LICENSES.md), each cue with its own mix level and,
+## where it repeats a lot, several takes and a little random pitch so it never sounds robotic.
 extends Node
 
-const RATE := 22050
+const S := "res://assets/sounds/"
+const CUES := {
+	"pick": {"files": ["pick"], "db": -9.0, "vary": 0.04},
+	"drop": {"files": ["drop_a", "drop_b", "drop_c", "drop_d"], "db": -7.0, "vary": 0.06},
+	"coin": {"files": ["coin"], "db": -11.0, "vary": 0.05},
+	"register": {"files": ["register"], "db": -8.0, "vary": 0.03},
+	"cash": {"files": ["cash"], "db": -13.0, "vary": 0.08},
+	"pay": {"files": ["pay"], "db": -13.0, "vary": 0.0},
+	"unlock": {"files": ["unlock"], "db": -5.0, "vary": 0.0},
+	"newpad": {"files": ["newpad"], "db": -7.0, "vary": 0.05},
+	"zone": {"files": ["zone_pop", "zone_sting"], "db": -4.0, "vary": 0.0, "layer": true},
+	"win": {"files": ["win", "applause"], "db": -3.0, "vary": 0.0, "layer": true},
+	"lose": {"files": ["lose"], "db": -5.0, "vary": 0.0},
+	"click": {"files": ["click"], "db": -6.0, "vary": 0.0},
+}
+## Gaps (ms) so rapid repeats stay crisp instead of smearing into noise.
+const GAP := {"pick": 55, "drop": 60, "coin": 70, "cash": 85, "pay": 70, "register": 150}
+
 var bank := {}
 var players: Array[AudioStreamPlayer] = []
 var next := 0
 var last := {}
+var steps: AudioStreamPlayer
 
 func _ready() -> void:
-	bank.pop = _tone([[660.0, 420.0]], 0.07, 0.5, "sine")
-	bank.drop = _tone([[240.0, 180.0]], 0.08, 0.55, "knock")
-	bank.coin = _tone([[1318.0, 1318.0], [1760.0, 1760.0]], 0.14, 0.32, "square")
-	bank.cash = _tone([[2093.0, 2400.0]], 0.05, 0.22, "sine")
-	bank.pay = _tone([[880.0, 990.0]], 0.05, 0.25, "triangle")
-	bank.win = _tone([[523.0, 523.0], [659.0, 659.0], [784.0, 784.0], [1046.0, 1046.0]], 0.7, 0.4, "square")
-	bank.lose = _tone([[440.0, 330.0], [330.0, 220.0]], 0.6, 0.4, "triangle")
-	for i in 10:
+	for name in CUES:
+		var list := []
+		for f in CUES[name].files:
+			list.append(load(S + f + ".ogg"))
+		bank[name] = list
+	for i in 14:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		players.append(p)
-
-## A short cue: segments play one after another, each sliding from f0 to f1.
-func _tone(segs: Array, dur: float, vol: float, wave: String) -> AudioStreamWAV:
-	var n := int(RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var ph := 0.0
-	var seg_len := n / segs.size()
-	var rng := RandomNumberGenerator.new()
-	for i in n:
-		var si := mini(i / seg_len, segs.size() - 1)
-		var k := float(i - si * seg_len) / seg_len
-		var f: float = lerpf(segs[si][0], segs[si][1], k)
-		ph += f / RATE
-		var x := fmod(ph, 1.0)
-		var v := 0.0
-		match wave:
-			"sine": v = sin(ph * TAU)
-			"square": v = 0.6 if x < 0.5 else -0.6
-			"triangle": v = 4.0 * absf(x - 0.5) - 1.0
-			"knock": v = sin(ph * TAU) * 0.7 + rng.randf_range(-0.5, 0.5) * (1.0 - float(i) / n)
-		var local := float(i % seg_len) / seg_len
-		var env := minf(1.0, local * 30.0) * pow(1.0 - local, 1.6)
-		var s := int(clampf(v * env * vol, -1.0, 1.0) * 32767.0)
-		data.encode_s16(i * 2, s)
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = RATE
-	w.data = data
-	return w
+	steps = AudioStreamPlayer.new()
+	var st: AudioStreamOggVorbis = load(S + "steps.ogg")
+	st.loop = true
+	steps.stream = st
+	steps.volume_db = -80.0
+	add_child(steps)
 
 func play(name: String, pitch := 1.0) -> void:
 	if not bank.has(name):
 		return
 	var now := Time.get_ticks_msec()
-	if now - int(last.get(name, -1000)) < 35:
+	if now - int(last.get(name, -10000)) < int(GAP.get(name, 35)):
 		return
 	last[name] = now
-	var p := players[next]
-	next = (next + 1) % players.size()
-	p.stream = bank[name]
-	p.pitch_scale = clampf(pitch, 0.5, 2.0)
-	p.play()
+	var cue: Dictionary = CUES[name]
+	var list: Array = bank[name]
+	var picks := list if cue.get("layer", false) else [list[randi() % list.size()]]
+	for stream in picks:
+		var p := players[next]
+		next = (next + 1) % players.size()
+		p.stream = stream
+		p.volume_db = cue.db
+		p.pitch_scale = clampf(pitch * (1.0 + randf_range(-cue.vary, cue.vary)), 0.5, 2.0)
+		p.play()
+
+## Footsteps loop while running: louder and quicker with speed, silent when standing.
+func run(speed: float) -> void:
+	if speed > 1.5:
+		if not steps.playing:
+			steps.play()
+		steps.volume_db = lerpf(steps.volume_db, -15.0, 0.2)
+		steps.pitch_scale = clampf(speed / 4.3, 0.85, 1.35)
+	else:
+		steps.volume_db = lerpf(steps.volume_db, -60.0, 0.25)
+		if steps.volume_db < -55.0 and steps.playing:
+			steps.stop()

@@ -789,7 +789,7 @@ func _open_zone(id: String, anim: bool) -> void:
 		focus_t = 2.4
 		_banner("NEW AREA!", zn.name)
 		_confetti(c3 + Vector3(0, 1.0, 0), 120)
-		Sfx.play("win", 1.1)
+		Sfx.play("zone")
 		_feel(0.6, 40)
 		var tz := create_tween()
 		tz.tween_property(self, "zoom", _zoom_goal(), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1146,6 +1146,7 @@ func _unlock(t: Dictionary) -> void:
 		_rep_visual(t.id)
 		var msg := "HELPER #%d!" % t.lv if t.id == "hire" else ("PRICES +%d%%!" % (t.lv * 25) if t.id == "shop" else ("%s LV %d!" % [t.name.to_upper(), t.lv + 1] if t.has("ki") else "MORE CUSTOMERS!"))
 		_float_text(Vector3(t.x, 1.0, t.z), msg, Color("#ffd23f"), 40)
+		Sfx.play("unlock", 1.0 + mini(t.lv, 8) * 0.03)
 		t.cost = rep_cost(t)
 		t.left = float(t.cost)
 		_draw_pad(t)
@@ -1159,6 +1160,7 @@ func _unlock(t: Dictionary) -> void:
 	else:
 		_float_text(Vector3(t.x, 1.0, t.z), t.label.to_upper() + "!", Color("#ffd23f"), 40)
 		_confetti(Vector3(t.x, 0.5, t.z), 40)
+		Sfx.play("unlock")
 		_apply_unlock(t.id, true)
 	_feel(0.45, 30)
 	_update_goal()
@@ -1237,6 +1239,7 @@ func _process(delta: float) -> void:
 
 func _step(dt: float) -> void:
 	if state != "play":
+		Sfx.run(0.0)
 		return
 	t_left -= dt
 	clock_lbl.text = "%d:%02d" % [int(maxf(0, t_left)) / 60, int(maxf(0, t_left)) % 60]
@@ -1275,11 +1278,12 @@ func _step(dt: float) -> void:
 	if kv.length() > 0.1:
 		mv = rg * kv.x - FWD * kv.y
 	_move_char(player, mv.x, mv.y, run_speed(), dt)
+	Sfx.run(Vector2(player.vx, player.vz).length())
 	pick_t -= dt
 	if pick_t <= 0 and _pick(player, cap()):
 		pick_t = 0.09
 		_buzz(8)
-		Sfx.play("pop", 0.9 + player.stack.size() * 0.04)
+		Sfx.play("pick", 0.95 + player.stack.size() * 0.035)
 	drop_t -= dt
 	if drop_t <= 0 and _drop(player):
 		drop_t = 0.08
@@ -1353,6 +1357,7 @@ func _step(dt: float) -> void:
 			c.st = "leave"
 			c.leg = 0
 			served += 1
+			Sfx.play("register", 1.0 + (0.12 if c.vip else 0.0))
 			_float_text(Vector3(c.x, 2.4 + c.got * 0.3, c.z), ("VIP +$%d" if c.vip else "+$%d") % c.bought, Color("#ffd23f") if c.vip else Color("#7dff6a"), 34 + mini(14, c.got * 4))
 			_update_goal()
 			if served >= GOAL and not finished:
@@ -1513,7 +1518,7 @@ func _draw(dt: float) -> void:
 				t.shown = true
 				t.pop = 0.0 if state == "play" else 1.0
 				if state == "play":
-					Sfx.play("pop", 1.3)
+					Sfx.play("newpad")
 					_float_text(Vector3(t.x, 0.6, t.z), "NEW!", Color("#7dff6a"), 34)
 			t.pop = minf(1.0, t.get("pop", 1.0) + dt * 2.2)
 			var pe := _ease_back(t.pop)
@@ -1975,7 +1980,7 @@ func _show_card(kind: String, msg := "") -> void:
 	tw.tween_property(card, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _on_card_button(kind: String) -> void:
-	Sfx.play("pop", 1.2)
+	Sfx.play("click")
 	match kind:
 		"ready":
 			card.queue_free()
