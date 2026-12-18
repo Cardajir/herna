@@ -23,9 +23,9 @@ func _initialize() -> void:
 		_think()
 		await process_frame
 		log_t += 0.05
-		if log_t >= 15.0:
+		if log_t >= 20.0:
 			log_t = 0.0
-			print("  t=%3d served=%d cash=%d pile=%d stack=%d table=%d pos=(%.1f,%.1f)" % [int(main.TIME - main.t_left), main.served, int(main.cash), main.pile_amount, main.player.stack.size(), main.table_stack.size(), main.player.x, main.player.z])
+			print("  t=%3d served=%d cash=%d pile=%d stack=%d table=%d pos=(%.1f,%.1f) mode=%s joy=%s" % [int(main.TIME - main.t_left), main.served, int(main.cash), main.pile_amount, main.player.stack.size(), main.table_stack.size(), main.player.x, main.player.z, mode, main.joy])
 	print("RESULT lvl=%d state=%s served=%d/%d time_left=%.0f bought=%s reps=%s" % [lvl, main.state, main.served, main.GOAL, main.t_left, main.bought.keys(), main.reps.map(func(r): return "%s:%d" % [r.id, r.lv])])
 	quit(0)
 

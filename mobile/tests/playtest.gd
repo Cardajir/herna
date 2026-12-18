@@ -42,17 +42,25 @@ func _initialize() -> void:
 	await secs(2.5)
 	check(main.cash > 0, "collected cash")
 	await shot("3_cash")
-	# buy the first pad with real money plus a top-up, then a helper
-	main.cash += 2000
-	var t: Dictionary = main._visible_tiles()[0]
-	await walk_to(t.x, t.z, 8.0)
+	# upgrade the first goods, open the west area, walk into it, then hire a helper
+	main.cash += 3000
+	var p0: Dictionary = main.R.p0
+	await walk_to(p0.x, p0.z, 8.0)
+	await secs(1.6)
+	check(p0.lv > 0, "upgraded the first goods")
+	var zw: Dictionary = main.tiles.filter(func(t): return t.id == "zone_w")[0]
+	await walk_to(zw.x, zw.z, 8.0)
 	await secs(3.0)
-	check(main.has(t.id), "bought %s" % t.id)
+	check(main.has("zone_w") and main.prod_on(1), "opened the west area")
+	await shot("3b_zone")
+	var k1: Dictionary = main.kinds[1]
+	await walk_to(k1.x, k1.z + 0.8, 12.0)
+	check(Vector2(main.player.x - k1.x, main.player.z - k1.z - 0.8).length() < 1.0, "walked into the new area")
 	var h0: int = main.helpers.size()
-	await walk_to(main.R.hire.x, main.R.hire.z, 8.0)
+	await walk_to(main.R.hire.x, main.R.hire.z, 12.0)
 	await secs(3.0)
 	check(main.helpers.size() > h0, "hired a helper")
-	await walk_to(0, -0.5, 6.0)
+	await walk_to(0, 0.5, 10.0)
 	await secs(8.0)
 	await shot("4_helper")
 	print("STATE ", main.debug_state())

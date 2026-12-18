@@ -5,9 +5,6 @@ extends Node3D
 
 const FONT := preload("res://assets/fonts/LilitaOne.ttf")
 const W := "res://assets/models/world/"
-const YX := 7.2
-const YZ0 := -8.8
-const YZ1 := 4.0
 const TABLE := Vector2(2.2, 4.0)
 const TABLE2 := Vector2(5.05, 4.0)
 const DROP := Vector2(2.2, 2.3)
@@ -74,6 +71,16 @@ var trauma := 0.0
 var shake_t := 0.0
 var last_buzz := 0
 var STEP := 0.32
+# expanding map
+var zone_open := {"core": true}
+var zone_nodes := {}
+var fence_nodes := {}
+var zoom := 0.92
+var focus := Vector3.ZERO
+var focus_t := 0.0
+var arrow: Node3D
+var critters: Array = []
+var dust: CPUParticles3D
 
 # ---------------------------------------------------------------- ui
 var ui: CanvasLayer
@@ -98,7 +105,7 @@ func _ready() -> void:
 	lvl = int(prog.get("lvl", 1))
 	theme = FarmData.THEMES[(lvl - 1) % FarmData.THEMES.size()]
 	cycle = (lvl - 1) / FarmData.THEMES.size()
-	cost_mul = pow(1.45, lvl - 1)
+	cost_mul = pow(1.33, lvl - 1)
 	pay_mul = 1.0 + (lvl - 1) * 0.45
 	TIME = FarmData.time_for(lvl)
 	GOAL = FarmData.goal_for(lvl)
@@ -109,10 +116,16 @@ func _ready() -> void:
 	_build_world()
 	_build_ui()
 	player = _make_char(theme.player)
-	player.x = 0.0
-	player.z = -0.5
+	player.x = 1.6
+	player.z = 1.0
+	_make_dust()
 	for id in bought.keys():
-		_apply_unlock(id, false)
+		if FarmData.ZONES.has(id):
+			_open_zone(id, false)
+		else:
+			_apply_unlock(id, false)
+	zoom = _zoom_goal()
+	_spawn_critters("core", 4)
 	for i in R.hire.lv:
 		_add_helper(i)
 	_rep_visual("shop")
@@ -127,28 +140,30 @@ func _setup_economy() -> void:
 	for i in pr.size():
 		var k: Dictionary = pr[i].duplicate(true)
 		k.price = int(round(k.price * pay_mul))
-		k.px = theme.prod[i].x
-		k.pz = theme.prod[i].y
-		k.x = theme.pile[i].x
-		k.z = theme.pile[i].y
+		var pile: Vector2 = FarmData.PILES[i]
+		k.x = pile.x
+		k.z = pile.y
+		k.px = pile.x
+		k.pz = pile.y - (2.9 if k.has("crop") else 1.8)
+		k.zone = FarmData.PROD_ZONE[i]
 		kinds.append(k)
-	for d in FarmData.tree_defs(theme):
+	for d in FarmData.tree_defs():
 		var t: Dictionary = d.duplicate(true)
 		t.cost = int(round(d.cost * cost_mul))
 		t.slot = -1
 		t.rep = false
-		if d.has("prod"):
-			var k: Dictionary = kinds[d.prod]
-			t.label = k.label
-			t.x = k.x
-			t.z = k.z
-			t.kind = "prod"
+		t.kind = d.get("kind", "tree")
+		t.size = 1.0
+		if t.kind == "zone":
+			t.label = theme.zones[t.id].name
+			t.x = FarmData.PADS[t.id].x
+			t.z = FarmData.PADS[t.id].y
+			t.size = 1.2
 		else:
-			t.kind = "tree"
 			t.x = 0.0
 			t.z = 0.0
 		tiles.append(t)
-	var rp: Dictionary = theme.rep
+	var rp: Dictionary = FarmData.PADS
 	reps = [
 		{"id": "hire", "rep": true, "name": "Helper", "max": 6, "base": 60.0, "x": rp.hire.x, "z": rp.hire.y, "kind": "hire"},
 		{"id": "shop", "rep": true, "name": "Shop", "max": 10, "base": 50.0, "x": rp.shop.x, "z": rp.shop.y, "kind": "shop"},
@@ -156,10 +171,19 @@ func _setup_economy() -> void:
 	]
 	for ki in kinds.size():
 		var k: Dictionary = kinds[ki]
-		reps.append({"id": "p%d" % ki, "ki": ki, "rep": true, "name": k.label, "max": 10, "base": 30.0 + ki * 25.0, "x": k.x + theme.side * 1.95, "z": k.z, "kind": "prod"})
+		reps.append({"id": "p%d" % ki, "ki": ki, "rep": true, "name": k.label, "max": 10, "base": 30.0 + ki * 25.0, "x": k.x + 2.0, "z": k.z, "kind": "prod"})
 	for r in reps:
 		r.lv = 0
+		r.size = 1.0
+		r.need = FarmData.REP_NEED.get(r.id, 0)
 		R[r.id] = r
+
+## Purchases made so far: pads appear one after another as this grows.
+func nbuy() -> int:
+	var n := bought.size()
+	for r in reps:
+		n += r.lv
+	return n
 
 func has(id: String) -> bool:
 	return bought.has(id)
@@ -191,7 +215,7 @@ func table_cap() -> int:
 	return 48 if has("stall") else 24
 
 func prod_on(ki: int) -> bool:
-	return ki == 0 or has(kinds[ki].id)
+	return zone_open.has(kinds[ki].zone)
 
 func grow_time(ki: int) -> float:
 	return kinds[ki].grow * pow(0.8, lv("p%d" % ki))
@@ -214,7 +238,7 @@ func _save_json(path: String, d) -> void:
 
 func _restore() -> void:
 	var s := _load_json(SAVE_PATH)
-	var ok: bool = s.get("lvl", -1) == lvl and s.get("theme", "") == theme.id
+	var ok: bool = s.get("lvl", -1) == lvl and s.get("theme", "") == theme.id and int(s.get("ver", 0)) == 2
 	t_left = TIME
 	for t in tiles:
 		t.left = t.cost
@@ -253,7 +277,7 @@ func _persist() -> void:
 	for r in reps:
 		rl[r.id] = r.lv
 		rleft[r.id] = r.left if r.left < r.cost else 0
-	_save_json(SAVE_PATH, {"lvl": lvl, "theme": theme.id, "cash": cash, "earned": earned, "served": served, "t_left": t_left,
+	_save_json(SAVE_PATH, {"ver": 2, "lvl": lvl, "theme": theme.id, "cash": cash, "earned": earned, "served": served, "t_left": t_left,
 		"bought": bought.keys(), "partial": partial, "rep": rl, "rep_left": rleft})
 
 func _notification(what: int) -> void:
@@ -350,128 +374,425 @@ func _build_env() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = theme.sky.darkened(0.15)
-	sky_mat.sky_horizon_color = theme.sky.lightened(0.35)
-	sky_mat.ground_horizon_color = theme.sky.lightened(0.35)
+	sky_mat.sky_top_color = theme.sky.darkened(0.25)
+	sky_mat.sky_horizon_color = theme.sky.lightened(0.2)
+	sky_mat.ground_horizon_color = theme.sky.lightened(0.2)
 	sky_mat.ground_bottom_color = theme.grass[0]
 	env.sky = Sky.new()
 	env.sky.sky_material = sky_mat
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.35
-	env.ambient_light_color = Color("#ffe9cc")
-	env.ambient_light_energy = 0.4
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.82
+	env.ambient_light_sky_contribution = 0.3
+	env.ambient_light_color = Color("#d8c8ff")
+	env.ambient_light_energy = 0.32
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.78
+	env.tonemap_white = 4.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.25
-	env.adjustment_contrast = 1.14
-	env.adjustment_brightness = 0.93
+	env.adjustment_saturation = 1.28
+	env.adjustment_contrast = 1.12
+	env.adjustment_brightness = 0.9
+	env.glow_enabled = true
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.1
 	env.fog_enabled = false
-	env.fog_light_color = Color("#bfe6a0")
-	env.fog_density = 0.004
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, 35, 0)
-	sun.light_color = Color("#fff1d6")
-	sun.light_energy = 1.0
-	sun.shadow_blur = 1.5
+	sun.rotation_degrees = Vector3(-50, 38, 0)
+	sun.light_color = Color("#ffe2b8")
+	sun.light_energy = 1.25
+	sun.shadow_blur = 1.2
+	sun.shadow_opacity = 0.85
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 40.0
+	sun.directional_shadow_max_distance = 45.0
 	add_child(sun)
 	cam = Camera3D.new()
 	cam.fov = 45.0
 	cam.current = true
 	add_child(cam)
+	# soft vignette between the 3D view and the HUD
+	var vl := CanvasLayer.new()
+	vl.layer = 0
+	add_child(vl)
+	var vr := ColorRect.new()
+	vr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vs := Shader.new()
+	vs.code = "shader_type canvas_item;\nvoid fragment() {\n\tvec2 d = (UV - vec2(0.5)) * vec2(1.0, 0.75);\n\tCOLOR = vec4(0.06, 0.03, 0.12, smoothstep(0.25, 0.62, length(d)) * 0.5);\n}\n"
+	var vm := ShaderMaterial.new()
+	vm.shader = vs
+	vr.material = vm
+	vl.add_child(vr)
+
+## World-space material so textures line up across the separate zone floors.
+func _world_mat(tex: Texture2D, repeat_m: float, rough := 0.95) -> StandardMaterial3D:
+	var m := _mat(Color.WHITE, rough)
+	m.albedo_texture = tex
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / repeat_m
+	return m
+
+func _yard_mat(zone_id := "core") -> StandardMaterial3D:
+	if zone_id != "core":
+		if theme.yard == "tiles":
+			return _world_mat(_checker_tex(Color("#b4ab9d"), Color("#a0968a"), 4, 3), 2.4, 0.7)
+		if theme.yard == "checker":
+			return _world_mat(_noise_tex(Color("#47474d"), Color("#55555b"), 0.2, 128), 5.0, 0.85)
+	match theme.yard:
+		"dirt":
+			return _world_mat(_noise_tex(Color("#a06a3c"), Color("#b98047"), 0.09), 3.0)
+		"tiles":
+			return _world_mat(_checker_tex(Color("#b9784f"), Color("#a5663f"), 4, 3), 2.9, 0.55)
+	return _world_mat(_checker_tex(Color("#e2d6c1"), Color("#2f5560"), 8, 0), 4.8, 0.4)
 
 func _build_ground() -> void:
 	var outside := MeshInstance3D.new()
 	var gm := PlaneMesh.new()
-	gm.size = Vector2(140, 140)
+	gm.size = Vector2(160, 160)
 	outside.mesh = gm
-	var gmat := _mat(Color.WHITE)
-	match theme.outside:
-		"cobble":
-			gmat.albedo_texture = _checker_tex(theme.grass[0], theme.grass[1], 8, 3)
-			gmat.uv1_scale = Vector3(60, 60, 1)
-		_:
-			gmat.albedo_texture = _noise_tex(theme.grass[0], theme.grass[1], 0.04)
-			gmat.uv1_scale = Vector3(18, 18, 1)
-	outside.material_override = gmat
+	if theme.outside == "cobble":
+		outside.material_override = _world_mat(_checker_tex(theme.grass[0], theme.grass[1], 8, 3), 6.0)
+	else:
+		outside.material_override = _world_mat(_noise_tex(theme.grass[0], theme.grass[1], 0.04), 7.0)
 	outside.position.y = -0.03
 	add_child(outside)
+	# a walkway under the queue
+	var walk := MeshInstance3D.new()
+	var wm := BoxMesh.new()
+	wm.size = Vector3(26, 0.04, 2.2)
+	walk.mesh = wm
+	var wcol := {"farm": Color("#c9a46a"), "deli": Color("#a9a39a"), "diner": Color("#7d7469")}
+	walk.material_override = _world_mat(_noise_tex(wcol[theme.id], wcol[theme.id].lightened(0.08), 0.12, 128), 3.0)
+	walk.position = Vector3(1.0, -0.01, 5.6)
+	add_child(walk)
 	if theme.outside == "sand":
 		# a desert highway behind the queue
 		var road := MeshInstance3D.new()
 		var rm := BoxMesh.new()
-		rm.size = Vector3(140, 0.04, 4.6)
+		rm.size = Vector3(160, 0.04, 4.6)
 		road.mesh = rm
-		road.material_override = _mat(Color("#3b3b40"), 0.9)
+		road.material_override = _mat(Color("#34343a"), 0.9)
 		road.position = Vector3(0, -0.01, 11.5)
 		add_child(road)
-		for i in 30:
+		for i in 36:
 			var d := MeshInstance3D.new()
 			var dm := BoxMesh.new()
 			dm.size = Vector3(1.6, 0.05, 0.16)
 			d.mesh = dm
 			d.material_override = _mat(Color("#f3c740"), 0.6)
-			d.position = Vector3(-45 + i * 3.2, 0.0, 11.5)
+			d.position = Vector3(-55 + i * 3.2, 0.0, 11.5)
 			add_child(d)
-	var yard := MeshInstance3D.new()
-	var ym := BoxMesh.new()
-	ym.size = Vector3(YX * 2, 0.06, YZ1 - YZ0)
-	yard.mesh = ym
-	var ymat := _mat(Color.WHITE, 0.95)
-	match theme.yard:
-		"dirt":
-			ymat.albedo_texture = _noise_tex(Color("#c99560"), Color("#dcae74"), 0.09)
-			ymat.uv1_scale = Vector3(5, 5, 1)
-		"tiles":
-			ymat.albedo_texture = _checker_tex(Color("#c98c66"), Color("#b77a55"), 4, 3)
-			ymat.uv1_scale = Vector3(5, 5, 1)
-			ymat.roughness = 0.5
-		_:
-			ymat.albedo_texture = _checker_tex(Color("#e6dccb"), Color("#3f6670"), 8, 0)
-			ymat.uv1_scale = Vector3(3, 3, 1)
-			ymat.roughness = 0.35
-	yard.material_override = ymat
-	yard.position = Vector3(0, 0, (YZ0 + YZ1) / 2.0)
-	add_child(yard)
-	# themed fence segments, with a gap for the counters
-	var lines := [[Vector2(-YX, YZ0), Vector2(YX, YZ0)], [Vector2(-YX, YZ0), Vector2(-YX, YZ1)], [Vector2(YX, YZ0), Vector2(YX, YZ1)],
-		[Vector2(-YX, YZ1), Vector2(0.5, YZ1)], [Vector2(6.6, YZ1), Vector2(YX, YZ1)]]
-	var fl: float = theme.fence_len
-	for ln in lines:
-		var a: Vector2 = ln[0]
-		var b: Vector2 = ln[1]
-		var n := maxi(1, int(round(a.distance_to(b) / fl)))
-		var seg := a.distance_to(b) / n
-		var ang := -atan2(b.y - a.y, b.x - a.x)
-		for i in n:
-			var c := a.lerp(b, (i + 0.5) / n)
-			var f := _inst(theme.fence, Vector3(c.x, 0, c.y), 1.0, rad_to_deg(ang))
-			f.scale = Vector3(seg / fl, 1, 1)
+	# one floor per area; locked areas stay wild until bought
+	var ymat := _yard_mat()
+	var zmat := _yard_mat("zone")
+	for id in FarmData.ZONES:
+		var r: Rect2 = FarmData.ZONES[id]
+		var zn := {"name": theme.zones[id].name if id != "core" else "", "decor": [], "clutter": [], "scatter": [], "sign": null}
+		var floor := MeshInstance3D.new()
+		var fm := BoxMesh.new()
+		fm.size = Vector3(r.size.x, 0.06, r.size.y)
+		floor.mesh = fm
+		floor.material_override = ymat if id == "core" else zmat
+		floor.position = Vector3(r.get_center().x, 0, r.get_center().y)
+		floor.visible = id == "core"
+		add_child(floor)
+		zn.ground = floor
+		if id != "core":
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash(theme.id + id)
+			var n := int(r.get_area() / 7.0)
+			for i in n:
+				var path: String = theme.clutter[rng.randi() % theme.clutter.size()]
+				var pos := Vector3(rng.randf_range(r.position.x + 0.8, r.end.x - 0.8), 0, rng.randf_range(r.position.y + 0.8, r.end.y - 0.8))
+				var c := _inst(path, pos, rng.randf_range(0.75, 1.1), rng.randf() * 360.0)
+				c.set_meta("s0", c.scale)
+				zn.clutter.append(c)
+			var sign := _inst(W + "sign_board.glb", Vector3(r.get_center().x, 0, r.get_center().y + 1.0), 0.75, 0.0)
+			var lt := Label3D.new()
+			lt.text = "%s\nBUY TO EXPAND" % zn.name.to_upper()
+			lt.font = FONT
+			lt.font_size = 64
+			lt.line_spacing = -8
+			lt.outline_size = 14
+			lt.modulate = Color("#6b3d1f")
+			lt.outline_modulate = Color("#fff4dc")
+			lt.pixel_size = 0.0075
+			lt.position = Vector3(0, 2.05, 0.12)
+			sign.add_child(lt)
+			sign.set_meta("s0", sign.scale)
+			zn.sign = sign
+			for d in theme.zones[id].decor:
+				var dn := _inst(d[0], Vector3(d[1], 0, d[2]), d[3], d[4])
+				dn.set_meta("s0", dn.scale)
+				dn.visible = false
+				zn.decor.append(dn)
+		zone_nodes[id] = zn
 	# soil beds for the veggie farm
 	if theme.yard == "dirt":
-		var smat := _mat(Color.WHITE, 1.0)
-		smat.albedo_texture = _noise_tex(Color("#5e3820"), Color("#7a4a2c"), 0.12, 128)
+		var smat := _world_mat(_noise_tex(Color("#4a2a16"), Color("#5e3820"), 0.12, 128), 2.0, 1.0)
+		var rmat := _mat(Color("#57321b"), 1.0)
 		for k in kinds:
+			var bed := Node3D.new()
+			bed.position = Vector3(k.px, 0, k.pz)
+			add_child(bed)
 			var p := MeshInstance3D.new()
 			var pm := BoxMesh.new()
 			pm.size = Vector3(3.6, 0.16, 3.6)
 			p.mesh = pm
 			p.material_override = smat
-			p.position = Vector3(k.px, 0.06, k.pz)
-			add_child(p)
+			p.position.y = 0.06
+			bed.add_child(p)
 			for r in 6:
 				var row := MeshInstance3D.new()
 				var rmesh := BoxMesh.new()
 				rmesh.size = Vector3(3.4, 0.1, 0.22)
 				row.mesh = rmesh
-				row.material_override = _mat(Color("#6b4026"), 1.0)
-				row.position = Vector3(k.px, 0.16, k.pz - 1.4 + r * 0.56)
-				add_child(row)
+				row.material_override = rmat
+				row.position = Vector3(0, 0.16, -1.4 + r * 0.56)
+				bed.add_child(row)
+			bed.visible = zone_open.has(k.zone)
+			k.bed = bed
+	_build_scatter()
+	_rebuild_fences(false)
+
+## Grass, flowers or pebbles: one MultiMesh set for the outside and one per locked area.
+func _build_scatter() -> void:
+	if theme.scatter.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(theme.id)
+	var regions := {"out": Rect2(-22, -22, 44, 36)}
+	for id in FarmData.ZONES:
+		if id != "core":
+			regions[id] = FarmData.ZONES[id]
+	for key in regions:
+		var r: Rect2 = regions[key]
+		var pts := []
+		var n := int(r.get_area() * (0.5 if key == "out" else 0.9))
+		for i in n:
+			var p := Vector2(rng.randf_range(r.position.x, r.end.x), rng.randf_range(r.position.y, r.end.y))
+			if key == "out":
+				var inside := false
+				for id in FarmData.ZONES:
+					if FarmData.ZONES[id].grow(0.3).has_point(p):
+						inside = true
+				if inside or (p.y > 4.2 and p.y < 6.9 and p.x > -12.0 and p.x < 14.0) or (theme.outside == "sand" and p.y > 9.0 and p.y < 14.0):
+					continue
+			pts.append(p)
+		var nodes := []
+		for sc in theme.scatter:
+			var list := []
+			for p in pts:
+				if rng.randf() < sc[1]:
+					list.append(p)
+			if list.is_empty():
+				continue
+			var holder := Node3D.new()
+			add_child(holder)
+			var mis := _mm_for(_mesh_parts(sc[0]), list.size())
+			for mi in mis:
+				remove_child(mi)
+				holder.add_child(mi)
+				var mm: MultiMesh = mi.multimesh
+				var local: Transform3D = mi.get_meta("local")
+				for i in list.size():
+					var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.5))
+					mm.set_instance_transform(i, Transform3D(b, Vector3(list[i].x, 0.0, list[i].y)) * local)
+				mm.visible_instance_count = list.size()
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			nodes.append(holder)
+		if key != "out":
+			zone_nodes[key].scatter = nodes
+
+# ================================================================ zones
+func _zone_rects_open() -> Array:
+	var out := []
+	for id in zone_open:
+		out.append(FarmData.ZONES[id])
+	return out
+
+## True when another open area continues past this side of r.
+func _open_beyond(r: Rect2, side: String) -> bool:
+	for q in _zone_rects_open():
+		if q == r:
+			continue
+		match side:
+			"x0": if is_equal_approx(q.end.x, r.position.x) and q.position.y < r.end.y and q.end.y > r.position.y: return true
+			"x1": if is_equal_approx(q.position.x, r.end.x) and q.position.y < r.end.y and q.end.y > r.position.y: return true
+			"z0": if is_equal_approx(q.end.y, r.position.y) and q.position.x < r.end.x and q.end.x > r.position.x: return true
+			"z1": if is_equal_approx(q.position.y, r.end.y) and q.position.x < r.end.x and q.end.x > r.position.x: return true
+	return false
+
+## Keeps a walker inside the open areas, half a metre off every fence.
+func _clamp_pos(x: float, z: float) -> Vector2:
+	var best := Vector2(x, z)
+	var bd := INF
+	for id in zone_open:
+		var r: Rect2 = FarmData.ZONES[id]
+		var x0 := r.position.x + (-0.5 if _open_beyond(r, "x0") else 0.5)
+		var x1 := r.end.x + (0.5 if _open_beyond(r, "x1") else -0.5)
+		var z0 := r.position.y + (-0.5 if _open_beyond(r, "z0") else 0.5)
+		var z1 := r.end.y - 0.5
+		if id == "core":
+			z1 = DROP.y + 0.25
+		var p := Vector2(clampf(x, x0, x1), clampf(z, z0, z1))
+		var d := p.distance_squared_to(Vector2(x, z))
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
+func _cell_open(cx: int, cz: int) -> bool:
+	var p := Vector2(cx + 0.5, cz + 0.5)
+	for id in zone_open:
+		if FarmData.ZONES[id].has_point(p):
+			return true
+	return false
+
+## Fence pieces along the outline of the open areas, with a gap for the counters.
+func _fence_pieces() -> Array:
+	var runs := []
+	for cz in range(-16, 8):
+		var start := -999
+		for cx in range(-17, 18):
+			var edge := _cell_open(cx, cz) != _cell_open(cx, cz - 1) and not (cz == 4 and cx >= 0 and cx <= 6)
+			if edge and start == -999:
+				start = cx
+			elif not edge and start != -999:
+				runs.append([Vector2(start, cz), Vector2(cx, cz)])
+				start = -999
+	for cx in range(-17, 18):
+		var start := -999
+		for cz in range(-16, 8):
+			var edge := _cell_open(cx, cz) != _cell_open(cx - 1, cz)
+			if edge and start == -999:
+				start = cz
+			elif not edge and start != -999:
+				runs.append([Vector2(cx, start), Vector2(cx, cz)])
+				start = -999
+	var out := []
+	var fl: float = theme.fence_len
+	for ln in runs:
+		var a: Vector2 = ln[0]
+		var b: Vector2 = ln[1]
+		var n := maxi(1, int(round(a.distance_to(b) / fl)))
+		var seg := a.distance_to(b) / n
+		var ang := rad_to_deg(-atan2(b.y - a.y, b.x - a.x))
+		for i in n:
+			var c := a.lerp(b, (i + 0.5) / n)
+			out.append({"key": "%.2f|%.2f|%.0f|%.2f" % [c.x, c.y, ang, seg], "c": c, "ang": ang, "sx": seg / fl})
+	return out
+
+func _rebuild_fences(anim: bool) -> void:
+	var want := {}
+	for f in _fence_pieces():
+		want[f.key] = f
+	for key in fence_nodes.keys():
+		if not want.has(key):
+			var n: Node3D = fence_nodes[key]
+			fence_nodes.erase(key)
+			if anim:
+				_pop_out(n, randf() * 0.25)
+			else:
+				n.queue_free()
+	var i := 0
+	for key in want:
+		if fence_nodes.has(key):
+			continue
+		var f: Dictionary = want[key]
+		var n := _inst(theme.fence, Vector3(f.c.x, 0, f.c.y), 1.0, f.ang)
+		n.scale = Vector3(f.sx, 1, 1)
+		fence_nodes[key] = n
+		if anim:
+			_pop_in(n, 0.5 + i * 0.015, n.scale)
+			i += 1
+
+func _pop_in(n: Node3D, delay: float, target := Vector3.ZERO) -> void:
+	if target == Vector3.ZERO:
+		target = n.get_meta("s0", n.scale)
+	n.scale = target * 0.01
+	n.visible = true
+	var tw := create_tween()
+	tw.tween_interval(delay)
+	tw.tween_property(n, "scale", target, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _pop_out(n: Node3D, delay: float) -> void:
+	var tw := create_tween()
+	tw.tween_interval(delay)
+	tw.tween_property(n, "scale", n.scale * 1.15, 0.08)
+	tw.tween_property(n, "scale", n.scale * 0.01, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_callback(n.queue_free)
+
+func _zoom_goal() -> float:
+	return 0.92 + 0.11 * (zone_open.size() - 1)
+
+func _open_zone(id: String, anim: bool) -> void:
+	zone_open[id] = true
+	var zn: Dictionary = zone_nodes[id]
+	var r: Rect2 = FarmData.ZONES[id]
+	var c3 := Vector3(r.get_center().x, 0, r.get_center().y)
+	for i in zn.clutter.size():
+		if anim:
+			_pop_out(zn.clutter[i], 0.05 + i * 0.025)
+		else:
+			zn.clutter[i].queue_free()
+	zn.clutter.clear()
+	if zn.sign:
+		if anim:
+			_pop_out(zn.sign, 0.0)
+		else:
+			zn.sign.queue_free()
+		zn.sign = null
+	for h in zn.scatter:
+		if anim:
+			var tw := create_tween()
+			tw.tween_property(h, "scale:y", 0.01, 0.4)
+			tw.tween_callback(h.queue_free)
+		else:
+			h.queue_free()
+	zn.scatter.clear()
+	zn.ground.visible = true
+	if anim:
+		zn.ground.scale = Vector3(0.02, 1, 0.02)
+		var tw := create_tween()
+		tw.tween_interval(0.35)
+		tw.tween_property(zn.ground, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for i in zn.decor.size():
+		if anim:
+			_pop_in(zn.decor[i], 0.9 + i * 0.14)
+		else:
+			zn.decor[i].visible = true
+	for ki in kinds.size():
+		var k: Dictionary = kinds[ki]
+		if k.zone != id:
+			continue
+		if k.has("bed"):
+			if anim:
+				_pop_in(k.bed, 0.7, Vector3.ONE)
+			else:
+				k.bed.visible = true
+		if ki < prods.size():
+			var p: Dictionary = prods[ki]
+			if p.has("cells"):
+				for c in p.cells:
+					c.s = -0.6 - randf() * 0.6 if anim else 1.0
+			if p.has("machine"):
+				p.machine.visible = true
+				p.ms = -0.8 if anim else 1.0
+	_rebuild_fences(anim)
+	_spawn_critters(id, 5 if theme.critter_kind == "walk" else 6)
+	if anim:
+		focus = c3
+		focus_t = 2.4
+		_banner("NEW AREA!", zn.name)
+		_confetti(c3 + Vector3(0, 1.0, 0), 120)
+		Sfx.play("win", 1.1)
+		_feel(0.6, 40)
+		var tz := create_tween()
+		tz.tween_property(self, "zoom", _zoom_goal(), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _build_world() -> void:
 	# counters: the Sculta market stall, turned to face the yard
@@ -525,7 +846,7 @@ func _build_world() -> void:
 					p.cells.append({"x": k.px - 1.4 + c * 0.56 + randf_range(-0.05, 0.05), "z": k.pz - 1.4 + r * 0.56 + randf_range(-0.05, 0.05), "ry": randf() * TAU,
 						"s": 1.0 if prod_on(ki) else 0.0, "ph": randf() * 6.0})
 		else:
-			var m := _inst(k.machine, Vector3(k.px, 0, k.pz), 0.9, theme.ry)
+			var m := _inst(k.machine, Vector3(k.px, 0, k.pz), 0.9, 0.0)
 			m.visible = prod_on(ki)
 			p.machine = m
 		# production bar
@@ -554,8 +875,12 @@ func _build_world() -> void:
 		_make_pad(t)
 	for r in reps:
 		_make_pad(r)
+	arrow = _inst(W + "guide_arrow.glb", Vector3.ZERO, 0.9, rad_to_deg(atan2(CAM_OFF.x, CAM_OFF.z)))
+	arrow.visible = false
+	for m in arrow.find_children("*", "GeometryInstance3D", true, false):
+		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-const PAD_COLORS := {"prod": Color("#5fbf4a"), "tree": Color("#8f6bd8"), "shop": Color("#f08a2a"), "hire": Color("#3d8bea")}
+const PAD_COLORS := {"prod": Color("#5fbf4a"), "tree": Color("#8f6bd8"), "shop": Color("#f08a2a"), "hire": Color("#3d8bea"), "zone": Color("#f2b02a")}
 
 func _make_pad(t: Dictionary) -> void:
 	var root := Node3D.new()
@@ -585,6 +910,7 @@ func _make_pad(t: Dictionary) -> void:
 	var price := _flat_label(44, Color("#fffbe8"), Color("#1d6b2a"))
 	price.position = Vector3(0, 0.1, 0.3)
 	root.add_child(price)
+	root.scale = Vector3.ONE * t.size
 	t.node = root
 	t.fill = fill
 	t.title = title
@@ -693,8 +1019,9 @@ func _add_helper(i: int) -> void:
 func _move_char(ch: Dictionary, mx: float, mz: float, sp: float, dt: float) -> void:
 	var l := Vector2(mx, mz).length()
 	if l > 0.05:
-		ch.x = clampf(ch.x + mx * sp * dt, -YX + 0.5, YX - 0.5)
-		ch.z = clampf(ch.z + mz * sp * dt, YZ0 + 0.5, DROP.y + 0.25)
+		var np := _clamp_pos(ch.x + mx * sp * dt, ch.z + mz * sp * dt)
+		ch.x = np.x
+		ch.z = np.y
 		var target := atan2(mx, mz)
 		ch.yaw = lerp_angle(ch.yaw, target, minf(1.0, dt * 14.0))
 		_set_anim(ch, "run", clampf(l * sp / 4.3, 0.6, 1.4))
@@ -734,7 +1061,7 @@ func _item_target(it: Dictionary) -> Vector3:
 		"pile": return _pile_slot(w.ki, w.i)
 		"back": return _back_slot(w.ch, w.i)
 		"table": return _table_slot(w.i)
-		"cust": return Vector3(w.c.x, 1.45 + w.i * STEP, w.c.z)
+		"cust": return Vector3(w.c.x + sin(w.c.yaw) * 0.32, 0.62 + w.i * STEP, w.c.z + cos(w.c.yaw) * 0.32)
 	return it.pos
 
 func _item_yaw(it: Dictionary) -> float:
@@ -777,9 +1104,10 @@ func _visible_tiles() -> Array:
 	for t in tiles:
 		if t.slot >= 0 and not has(t.id):
 			used[t.slot] = true
+	var nb := nbuy()
 	var out := []
 	for t in tiles:
-		if has(t.id):
+		if has(t.id) or nb < t.need:
 			continue
 		var ok := true
 		for q in t.req:
@@ -789,7 +1117,7 @@ func _visible_tiles() -> Array:
 			continue
 		if t.kind == "tree" and t.slot < 0:
 			var f := -1
-			for i in theme.spots.size():
+			for i in FarmData.SPOTS.size():
 				if not used.has(i):
 					f = i
 					break
@@ -797,15 +1125,16 @@ func _visible_tiles() -> Array:
 				continue
 			t.slot = f
 			used[f] = true
-			t.x = theme.spots[f].x
-			t.z = theme.spots[f].y
+			t.x = FarmData.SPOTS[f].x
+			t.z = FarmData.SPOTS[f].y
 		out.append(t)
 	return out
 
 func _active_pads() -> Array:
 	var out := _visible_tiles()
+	var nb := nbuy()
 	for r in reps:
-		if r.lv < r.max and (not r.has("ki") or prod_on(r.ki)):
+		if r.lv < r.max and nb >= r.need and (not r.has("ki") or prod_on(r.ki)):
 			out.append(r)
 	return out
 
@@ -825,8 +1154,12 @@ func _unlock(t: Dictionary) -> void:
 		return
 	bought[t.id] = true
 	t.node.visible = false
-	_float_text(Vector3(t.x, 1.0, t.z), t.label.to_upper() + "!", Color("#ffd23f"), 40)
-	_apply_unlock(t.id, true)
+	if t.kind == "zone":
+		_open_zone(t.id, true)
+	else:
+		_float_text(Vector3(t.x, 1.0, t.z), t.label.to_upper() + "!", Color("#ffd23f"), 40)
+		_confetti(Vector3(t.x, 0.5, t.z), 40)
+		_apply_unlock(t.id, true)
 	_feel(0.45, 30)
 	_update_goal()
 	_persist()
@@ -841,15 +1174,6 @@ func _rep_visual(id: String) -> void:
 			ads_nodes.append(_inst(d[0], Vector3(d[1], 0, d[2]), d[3], d[4]))
 
 func _apply_unlock(id: String, anim: bool) -> void:
-	for ki in kinds.size():
-		if kinds[ki].id == id:
-			var p: Dictionary = prods[ki]
-			if p.has("cells") and not anim:
-				for c in p.cells:
-					c.s = 1.0
-			if p.has("machine"):
-				p.machine.visible = true
-				p.ms = 0.0 if anim else 1.0
 	if id == "stall" and table2_node == null:
 		for d in decor_crates:
 			d.queue_free()
@@ -872,7 +1196,7 @@ func _qpos(i: int) -> Vector2:
 	return Vector2(x, 5.4) if x <= 8.6 else Vector2(8.6, 5.4 + (x - 8.6))
 
 func _spawn_customer() -> void:
-	var vip := randf() < lv("ads") * 0.06
+	var vip := randf() < lv("ads") * 0.06 + (0.12 if has("zone_e") else 0.0)
 	var want := 1 + int(randf() * (1.6 + (1.0 if has("stall") else 0.0) + lv("ads") * 0.35 + mini(2, cycle))) + (2 if vip else 0)
 	var c := _make_char(theme.customers[randi() % theme.customers.size()], 1.12 if vip else 1.0)
 	c.vip = vip
@@ -971,7 +1295,7 @@ func _step(dt: float) -> void:
 	pay_t -= dt
 	var on_pad = null
 	for t in _active_pads():
-		if _near(player, t.x, t.z, 0.95):
+		if _near(player, t.x, t.z, 0.95 * t.size):
 			on_pad = t
 	# paying starts only after standing on a pad for a moment, so walking across pads is free
 	if on_pad != pad_on:
@@ -1001,7 +1325,7 @@ func _step(dt: float) -> void:
 	var qmax := mini(14, 5 + lv("ads") * 2)
 	if spawn_t <= 0 and queued.size() < qmax:
 		_spawn_customer()
-		spawn_t = (1.0 + randf() * 0.6) * pow(0.86, lv("ads"))
+		spawn_t = (1.0 + randf() * 0.6) * pow(0.86, lv("ads")) * (0.75 if has("zone_e") else 1.0)
 	for i in queued.size():
 		var c: Dictionary = queued[i]
 		var q := _qpos(i)
@@ -1067,7 +1391,8 @@ func _step(dt: float) -> void:
 		if p.has("machine"):
 			p.ms = minf(1.0, p.ms + dt * 3.0)
 			p.bump = maxf(0.0, p.bump - dt * 5.0)
-			var s: float = 0.8 * (0.4 + 0.6 * p.ms) * (1.0 + p.bump * 0.06)
+			p.machine.visible = p.ms > 0.0
+			var s: float = 0.9 * (0.4 + 0.6 * clampf(p.ms, 0.0, 1.0)) * (1.0 + p.bump * 0.06)
 			p.machine.scale = Vector3(s, s * (1.0 - p.bump * 0.05), s)
 	save_t -= dt
 	if save_t <= 0:
@@ -1092,8 +1417,8 @@ func _helper_ai(h: Dictionary, dt: float) -> void:
 			h.tk = -1
 		elif h.tk >= 0:
 			var k: Dictionary = kinds[h.tk]
-			var tx: float = k.x + (h.off * 0.5 if theme.id == "farm" else (0.75 if k.x < 0 else -0.75))
-			var tz: float = k.z + (0.75 if theme.id == "farm" else h.off * 0.4)
+			var tx: float = k.x + h.off * 0.5
+			var tz: float = k.z + 0.8
 			var d := Vector2(tx - h.x, tz - h.z)
 			var l := d.length()
 			_move_char(h, d.x / l if l > 0.2 else 0.0, d.y / l if l > 0.2 else 0.0, 3.4, dt)
@@ -1184,11 +1509,24 @@ func _draw(dt: float) -> void:
 		r.node.visible = false
 	if state == "play" or state == "ready":
 		for t in _active_pads():
+			if not t.get("shown", false):
+				t.shown = true
+				t.pop = 0.0 if state == "play" else 1.0
+				if state == "play":
+					Sfx.play("pop", 1.3)
+					_float_text(Vector3(t.x, 0.6, t.z), "NEW!", Color("#7dff6a"), 34)
+			t.pop = minf(1.0, t.get("pop", 1.0) + dt * 2.2)
+			var pe := _ease_back(t.pop)
 			t.node.visible = true
 			t.node.position = Vector3(t.x, 0.0, t.z)
-			var on := _near(player, t.x, t.z, 0.95)
-			var s := 1.06 + sin(time * 12.0) * 0.02 if on else 1.0 + sin(time * 3.0) * 0.015
-			t.node.scale = Vector3(s, 1, s)
+			var on := _near(player, t.x, t.z, 0.95 * t.size)
+			var s: float = (1.06 + sin(time * 12.0) * 0.02 if on else 1.0 + sin(time * 3.0) * 0.015) * t.size * pe
+			t.node.scale = Vector3(s, maxf(pe, 0.01), s)
+	_draw_arrow()
+	_draw_critters(dt)
+	if dust:
+		dust.emitting = state == "play" and Vector2(player.vx, player.vz).length() > 2.0
+
 	# production bars visibility
 	for ki in prods.size():
 		prods[ki].track.visible = prod_on(ki)
@@ -1207,8 +1545,18 @@ func _draw(dt: float) -> void:
 func _camera(dt: float) -> void:
 	if player.is_empty():
 		return
-	var target := Vector3(clampf(player.x, -3.0, 3.0), 0, clampf(player.z, -5.0, 1.6) + 0.3)
-	cam_t = cam_t.lerp(target, minf(1.0, dt * 4.0))
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for r in _zone_rects_open():
+		lo = Vector2(minf(lo.x, r.position.x), minf(lo.y, r.position.y))
+		hi = Vector2(maxf(hi.x, r.end.x), maxf(hi.y, r.end.y))
+	var mx := 5.5 * zoom
+	var cx := clampf(player.x, lo.x + mx, hi.x - mx) if hi.x - lo.x > mx * 2.0 else (lo.x + hi.x) / 2.0
+	var target := Vector3(cx, 0, clampf(player.z, lo.y + 3.0, 1.6) + 0.3)
+	if focus_t > 0.0:
+		focus_t -= dt
+		target = focus
+	cam_t = cam_t.lerp(target, minf(1.0, dt * (2.5 if focus_t > 0.0 else 4.0)))
 	var off := Vector3.ZERO
 	var roll := 0.0
 	if trauma > 0.0:
@@ -1217,9 +1565,182 @@ func _camera(dt: float) -> void:
 		var s := trauma * trauma
 		off = Vector3(0.22 * s * sin(shake_t * 1.7), 0.15 * s * sin(shake_t * 2.3), 0)
 		roll = 0.008 * s * sin(shake_t * 1.1)
-	cam.position = cam_t + CAM_OFF + off
+	cam.position = cam_t + CAM_OFF * zoom + off
 	cam.look_at(cam_t, Vector3.UP)
 	cam.rotation.z += roll
+
+func _ease_back(t: float) -> float:
+	var c1 := 1.70158
+	var c3 := c1 + 1.0
+	return 1.0 + c3 * pow(t - 1.0, 3.0) + c1 * pow(t - 1.0, 2.0)
+
+## The bouncing arrow: first a tutorial (pile, counter, cash), later the cheapest pad you can pay for.
+func _draw_arrow() -> void:
+	var tgt = null
+	var h := 2.1
+	if state == "play":
+		if nbuy() == 0 and served < 3:
+			if player.stack.is_empty() and table_stack.size() < 3:
+				tgt = Vector2(kinds[0].x, kinds[0].z)
+				h = 1.8
+			elif not player.stack.is_empty():
+				tgt = DROP
+				h = 2.6
+			elif pile_amount > 0:
+				tgt = MONEY
+		if tgt == null:
+			var best = null
+			for t in _active_pads():
+				if t.left <= cash and (best == null or t.left < best.left):
+					best = t
+			if best != null:
+				tgt = Vector2(best.x, best.z)
+			elif pile_amount >= 25 and not has("cashier"):
+				tgt = MONEY
+	if tgt == null or _near(player, tgt.x, tgt.y, 1.4):
+		arrow.visible = false
+		return
+	arrow.visible = true
+	arrow.position = Vector3(tgt.x, h + absf(sin(time * 4.0)) * 0.35, tgt.y)
+
+# ================================================================ life and effects
+func _spawn_critters(zone_id: String, n: int) -> void:
+	var r: Rect2 = FarmData.ZONES[zone_id]
+	if zone_id == "core":
+		r = Rect2(-7, 4.8, 16, 3.2)
+	for i in n:
+		var node := _inst(theme.critter, Vector3.ZERO, 1.0, 0.0)
+		var c := {"node": node, "home": r, "x": randf_range(r.position.x + 0.5, r.end.x - 0.5), "z": randf_range(r.position.y + 0.5, r.end.y - 0.5),
+			"y": 0.0, "st": "idle", "t": randf() * 3.0, "tx": 0.0, "tz": 0.0, "yaw": randf() * TAU, "ph": randf() * 10.0, "d0": 1.0}
+		critters.append(c)
+
+func _draw_critters(dt: float) -> void:
+	var fly: bool = theme.critter_kind == "fly"
+	for c in critters:
+		var near := not player.is_empty() and _near(player, c.x, c.z, 1.7)
+		if near and c.st != "fly" and c.st != "flee":
+			var away := Vector2(c.x - player.x, c.z - player.z).normalized()
+			var r: Rect2 = c.home
+			var dest := Vector2(c.x, c.z) + away * (6.0 if fly else 2.5)
+			c.tx = clampf(dest.x, r.position.x + 0.4, r.end.x - 0.4)
+			c.tz = clampf(dest.y, r.position.y + 0.4, r.end.y - 0.4)
+			c.st = "fly" if fly else "flee"
+			c.d0 = maxf(0.5, Vector2(c.tx - c.x, c.tz - c.z).length())
+		if c.st == "idle":
+			c.t -= dt
+			c.node.rotation.x = maxf(0.0, sin(time * 7.0 + c.ph)) * 0.5
+			if c.t <= 0.0:
+				var r: Rect2 = c.home
+				c.tx = clampf(c.x + randf_range(-2.5, 2.5), r.position.x + 0.4, r.end.x - 0.4)
+				c.tz = clampf(c.z + randf_range(-2.5, 2.5), r.position.y + 0.4, r.end.y - 0.4)
+				c.st = "walk"
+		else:
+			var sp: float = 0.7 if c.st == "walk" else (3.2 if c.st == "flee" else 5.0)
+			var d := Vector2(c.tx - c.x, c.tz - c.z)
+			var l := d.length()
+			c.node.rotation.x = 0.0
+			if l < 0.08:
+				c.st = "idle"
+				c.t = randf_range(1.0, 4.0)
+				c.y = 0.0
+			else:
+				var stp := minf(l, sp * dt)
+				c.x += d.x / l * stp
+				c.z += d.y / l * stp
+				c.yaw = lerp_angle(c.yaw, atan2(-d.x, -d.y), minf(1.0, dt * 10.0))
+				c.ph += dt * 14.0
+				if c.st == "fly":
+					var f: float = 1.0 - l / c.d0
+					c.y = sin(clampf(f, 0.0, 1.0) * PI) * 2.4
+				else:
+					c.y = absf(sin(c.ph)) * 0.06
+		c.node.position = Vector3(c.x, c.y, c.z)
+		c.node.rotation.y = c.yaw
+
+func _make_dust() -> void:
+	dust = CPUParticles3D.new()
+	var m := SphereMesh.new()
+	m.radius = 0.09
+	m.height = 0.18
+	m.radial_segments = 8
+	m.rings = 4
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	m.material = mat
+	dust.mesh = m
+	dust.amount = 18
+	dust.lifetime = 0.55
+	dust.local_coords = false
+	dust.emitting = false
+	dust.direction = Vector3(0, 1, 0)
+	dust.spread = 40.0
+	dust.initial_velocity_min = 0.4
+	dust.initial_velocity_max = 0.9
+	dust.gravity = Vector3(0, 0.6, 0)
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.6))
+	curve.add_point(Vector2(0.3, 1.0))
+	curve.add_point(Vector2(1, 0.0))
+	dust.scale_amount_curve = curve
+	var g := Gradient.new()
+	var dc: Color = {"farm": Color("#d9b68a"), "deli": Color("#e0d8cc"), "diner": Color("#efe2c4")}[theme.id]
+	g.set_color(0, Color(dc, 0.75))
+	g.set_color(1, Color(dc, 0.0))
+	dust.color_ramp = g
+	dust.position.y = 0.1
+	player.root.add_child(dust)
+
+func _confetti(at: Vector3, n: int) -> void:
+	var p := CPUParticles3D.new()
+	var m := BoxMesh.new()
+	m.size = Vector3(0.12, 0.02, 0.18)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	m.material = mat
+	p.mesh = m
+	p.amount = n
+	p.lifetime = 2.2
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.local_coords = false
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 55.0
+	p.initial_velocity_min = 5.0
+	p.initial_velocity_max = 9.0
+	p.gravity = Vector3(0, -9.0, 0)
+	p.damping_min = 1.5
+	p.damping_max = 3.0
+	p.angular_velocity_min = -720.0
+	p.angular_velocity_max = 720.0
+	p.particle_flag_rotate_y = true
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0])
+	g.colors = PackedColorArray([Color("#ff5a6e"), Color("#ffd23f"), Color("#5fd35a"), Color("#3d8bea"), Color("#c46bff")])
+	p.color_initial_ramp = g
+	p.position = at
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(3.0).timeout.connect(p.queue_free)
+
+func _banner(title: String, sub: String) -> void:
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	box.position = Vector2(-330, 300)
+	box.custom_minimum_size = Vector2(660, 0)
+	box.add_child(_label(title, 78, Color("#ffd23f"), Color("#1a1440"), 18))
+	box.add_child(_label(sub, 44, Color.WHITE, Color("#1a1440"), 12))
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(box)
+	box.pivot_offset = Vector2(330, 60)
+	box.scale = Vector2(0.3, 0.3)
+	var tw := create_tween()
+	tw.tween_property(box, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.5)
+	tw.tween_property(box, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(box.queue_free)
 
 # ================================================================ feel
 func _buzz(ms: int) -> void:
@@ -1460,7 +1981,7 @@ func _on_card_button(kind: String) -> void:
 			card.queue_free()
 			card = null
 			state = "play"
-			hint_lbl.text = "Stand on a pad to buy. Helpers can be hired any time."
+			hint_lbl.text = "Follow the arrow: grab goods, fill the stall, collect the cash."
 			var tw := create_tween()
 			tw.tween_interval(6.0)
 			tw.tween_property(hint_lbl, "modulate:a", 0.0, 0.6)

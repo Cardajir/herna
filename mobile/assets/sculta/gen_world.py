@@ -519,6 +519,137 @@ def sign_board():
 def money_tray():
     return [f"tray = box(1.2, 0.9, 0.08, z0=0) | bevel(vertical, 0.1) | shell(0.02, open_top=true) {m('tray_wood', WOOD, 0.7)}"]
 
+# ------------------------------------------------------------------ ground scatter and critters
+@model
+def grass_tuft():
+    return [f"blades = [cone(0.03, 0.0, 0.2 + rand(i, 5) * 0.16, segs=3) | rot(rand(i, 7) * 30 - 15, rand(i, 9) * 30 - 15, 0) | move(0.09 * cos(i * 2.4), 0.09 * sin(i * 2.4), 0) for i in range(8)] {m('tuft', (0.3, 0.58, 0.2), 0.9)}",
+            f"blades2 = [cone(0.026, 0.0, 0.14 + rand(i, 3) * 0.12, segs=3) | rot(rand(i, 4) * 30 - 15, rand(i, 6) * 30 - 15, 0) | move(0.13 * cos(i * 1.7 + 1), 0.13 * sin(i * 1.7 + 1), 0) for i in range(5)] {m('tuft_light', (0.47, 0.72, 0.28), 0.9)}"]
+
+
+@model
+def dry_tuft():
+    return [f"blades = [cone(0.026, 0.0, 0.2 + rand(i, 5) * 0.16, segs=3) | rot(rand(i, 7) * 40 - 20, rand(i, 9) * 40 - 20, 0) | move(0.08 * cos(i * 2.4), 0.08 * sin(i * 2.4), 0) for i in range(9)] {m('dry', (0.72, 0.6, 0.32), 0.95)}"]
+
+
+@model
+def pebbles():
+    return [f"stones = [icosphere(0.06 + rand(i, 2) * 0.05, subdiv=1) | scale(1.3, 1, 0.6) | move(0.18 * cos(i * 2.1), 0.18 * sin(i * 2.1), 0.03) for i in range(4)] {m('pebble', (0.62, 0.58, 0.54), 0.9)}"]
+
+
+@model
+def chicken():
+    return [f"body = sphere(0.16, segs=16, rings=10, at=(0, 0, 0.24)) | scale(1, 1.25, 0.95) {m('feather', (0.97, 0.95, 0.9), 0.8)}",
+            f"tail = cone(0.09, 0.0, 0.16) | rot(-120, 0, 0) | move(0, 0.2, 0.32) {m('feather', (0.97, 0.95, 0.9), 0.8)}",
+            f"wings = [sphere(0.08, segs=10, rings=6) | scale(0.4, 1.4, 0.8) | move(x, 0.02, 0.25) for x in [-0.15, 0.15]] {m('wing', (0.9, 0.86, 0.8), 0.8)}",
+            f"head = sphere(0.09, segs=12, rings=8, at=(0, -0.17, 0.42)) {m('feather', (0.97, 0.95, 0.9), 0.8)}",
+            f"comb = [sphere(0.035, segs=8, rings=6, at=(0, -0.18 + i * 0.04, 0.52)) for i in range(3)] {m('comb', (0.9, 0.15, 0.15), 0.5)}",
+            f"wattle = sphere(0.025, segs=8, rings=6, at=(0, -0.25, 0.37)) {m('comb', (0.9, 0.15, 0.15), 0.5)}",
+            f"beak = cone(0.03, 0.0, 0.07) | rot(90, 0, 0) | move(0, -0.25, 0.42) {m('beak', (0.98, 0.7, 0.15), 0.5)}",
+            f"eyes = [sphere(0.014, segs=6, rings=4, at=(x, -0.235, 0.45)) for x in [-0.04, 0.04]] {m('eye', (0.05, 0.05, 0.06), 0.2)}",
+            f"legs = [cyl(0.015, 0.12, segs=6, at=(x, 0, 0.06)) for x in [-0.05, 0.05]] {m('beak', (0.98, 0.7, 0.15), 0.5)}"]
+
+
+def bird(body, wing, neck):
+    return [f"body = sphere(0.1, segs=14, rings=8, at=(0, 0.02, 0.13)) | scale(0.85, 1.4, 0.8) {m('bird_body', body, 0.8)}",
+            f"wings = [sphere(0.06, segs=10, rings=6) | scale(0.35, 1.6, 0.6) | move(x, 0.05, 0.15) for x in [-0.075, 0.075]] {m('bird_wing', wing, 0.8)}",
+            f"tail = box(0.08, 0.12, 0.02) | rot(20, 0, 0) | move(0, 0.2, 0.14) {m('bird_wing', wing, 0.8)}",
+            f"head = sphere(0.06, segs=12, rings=8, at=(0, -0.11, 0.24)) {m('bird_head', neck, 0.6)}",
+            f"beak = cone(0.018, 0.0, 0.05) | rot(90, 0, 0) | move(0, -0.18, 0.235) {m('bird_beak', (0.95, 0.75, 0.2), 0.5)}",
+            f"eyes = [sphere(0.012, segs=6, rings=4, at=(x, -0.15, 0.26)) for x in [-0.03, 0.03]] {m('eye', (0.05, 0.05, 0.06), 0.2)}",
+            f"legs = [cyl(0.01, 0.07, segs=6, at=(x, 0.02, 0.035)) for x in [-0.03, 0.03]] {m('bird_leg', (0.85, 0.4, 0.35), 0.6)}"]
+
+
+@model
+def pigeon():
+    return bird((0.55, 0.57, 0.62), (0.45, 0.47, 0.52), (0.35, 0.45, 0.42))
+
+
+@model
+def gull():
+    return bird((0.97, 0.97, 0.97), (0.62, 0.66, 0.72), (0.98, 0.98, 0.98))
+
+
+@model
+def guide_arrow():
+    return [f"shaft = box(0.32, 0.12, 0.55, at=(0, 0, 0.75)) | bevel(vertical, 0.05) {m('arrow', (1.0, 0.82, 0.18), 0.35, 0.0, ((1.0, 0.7, 0.1), 0.6))}",
+            f"tip = extrude2d([(-0.42, 0.5), (0.42, 0.5), (0, 0.0)], -0.07, 0.07) | rot(90, 0, 0) {m('arrow', (1.0, 0.82, 0.18), 0.35, 0.0, ((1.0, 0.7, 0.1), 0.6))}",
+            f"rim = extrude2d([(-0.5, 0.56), (0.5, 0.56), (0, -0.07)], -0.05, 0.05) | rot(90, 0, 0) | move(0, 0.04, 0) {m('arrow_rim', (0.85, 0.35, 0.05), 0.5)}"]
+
+
+# ------------------------------------------------------------------ zone buildings
+@model
+def chicken_coop():
+    return [f"coop = box(1.8, 1.4, 1.1, z0=0.3) {m('coop_wood', (0.85, 0.62, 0.38), 0.85)}",
+            f"legs = [box(0.12, 0.12, 0.3, z0=0, at=(x, w, 0)) for (x, w) in [(-0.8, -0.6), (0.8, -0.6), (-0.8, 0.6), (0.8, 0.6)]] {m('wood_d', WOOD_D, 0.85)}",
+            f"roof = [box(1.2, 1.7, 0.1) | rot(0, -35, 0) | move(-0.48, 0, 1.75), box(1.2, 1.7, 0.1) | rot(0, 35, 0) | move(0.48, 0, 1.75)] {m('coop_roof', (0.82, 0.26, 0.2), 0.6)}",
+            f"gable = extrude2d([(-0.9, 1.4), (0.9, 1.4), (0, 2.05)], -0.7, 0.7) | rot(90, 0, 0) {m('coop_wood', (0.85, 0.62, 0.38), 0.85)}",
+            f"door = box(0.45, 0.06, 0.55, at=(0.3, -0.72, 0.65)) {m('coop_dark', (0.2, 0.13, 0.08), 0.9)}",
+            f"window = box(0.35, 0.06, 0.3, at=(-0.45, -0.72, 0.95)) {m('coop_dark', (0.2, 0.13, 0.08), 0.9)}",
+            f"trim = box(1.84, 1.44, 0.08, z0=1.36) {m('trim_white', (0.97, 0.95, 0.9), 0.7)}"]
+
+
+@model
+def well():
+    return [f"ring = cyl(0.7, 0.75, segs=20, z0=0) | cut(cyl(0.55, 1.0, segs=20, z0=0.1)) {m('well_stone', (0.66, 0.64, 0.6), 0.9)}",
+            f"water = cyl(0.56, 0.05, segs=20, z0=0.55) {m('water', (0.25, 0.55, 0.75), 0.1, 0.2)}",
+            f"posts = [box(0.1, 0.1, 1.5, z0=0.6, at=(x, 0, 0)) for x in [-0.6, 0.6]] {m('wood_d', WOOD_D, 0.85)}",
+            f"roof = [box(0.85, 1.3, 0.08) | rot(0, -35, 0) | move(-0.35, 0, 2.25), box(0.85, 1.3, 0.08) | rot(0, 35, 0) | move(0.35, 0, 2.25)] {m('coop_roof', (0.82, 0.26, 0.2), 0.6)}",
+            f"axle = cyl(0.05, 1.3, segs=8, axis=x, at=(0, 0, 1.75)) {m('wood_d', WOOD_D, 0.85)}",
+            f"bucket = cyl(0.13, 0.2, segs=12, z0=1.2) {m('bucket', (0.5, 0.52, 0.56), 0.4, 0.7)}"]
+
+
+@model
+def market_tent():
+    return [f"table = box(2.2, 1.0, 0.08, z0=0.82) {m('wood', WOOD, 0.8)}",
+            f"legs = [box(0.08, 0.08, 0.82, z0=0, at=(x, w, 0)) for (x, w) in [(-1.0, -0.4), (1.0, -0.4), (-1.0, 0.4), (1.0, 0.4)]] {m('wood_d', WOOD_D, 0.85)}",
+            f"poles = [cyl(0.04, 2.4, segs=8, z0=0, at=(x, w, 0)) for (x, w) in [(-1.15, -0.6), (1.15, -0.6), (-1.15, 0.6), (1.15, 0.6)]] {m('iron', (0.15, 0.15, 0.16), 0.4, 0.7)}",
+            f"canopy_a = [box(0.46, 1.5, 0.05) | rot(18, 0, 0) | move(-0.92 + i * 0.92, 0, 2.45) for i in range(3)] {m('tent_blue', (0.2, 0.45, 0.75), 0.6)}",
+            f"canopy_b = [box(0.46, 1.5, 0.05) | rot(18, 0, 0) | move(-0.46 + i * 0.92, 0, 2.45) for i in range(2)] {m('tent_white', (0.97, 0.96, 0.92), 0.6)}",
+            f"produce = [sphere(0.1, segs=10, rings=6, at=(-0.9 + (i % 8) * 0.25, -0.25 + (i // 8) * 0.25, 0.95)) for i in range(24)] {m('apple', (0.85, 0.2, 0.18), 0.4)}",
+            f"produce2 = [sphere(0.09, segs=10, rings=6, at=(-0.78 + (i % 7) * 0.25, 0.32, 0.95)) for i in range(7)] {m('lemon', (0.98, 0.85, 0.2), 0.4)}"]
+
+
+@model
+def fountain():
+    return [f"basin = cyl(1.6, 0.5, segs=32, z0=0) | cut(cyl(1.4, 0.6, segs=32, z0=0.15)) {m('stone_light', (0.85, 0.82, 0.76), 0.7)}",
+            f"water = cyl(1.42, 0.05, segs=32, z0=0.38) {m('water', (0.3, 0.6, 0.8), 0.05, 0.3)}",
+            f"pillar = cyl(0.22, 1.2, segs=16, z0=0.3) {m('stone_light', (0.85, 0.82, 0.76), 0.7)}",
+            f"bowl = cone(0.25, 0.7, 0.3, z0=1.4, segs=24) | cut(cone(0.2, 0.62, 0.3, z0=1.48, segs=24)) {m('stone_light', (0.85, 0.82, 0.76), 0.7)}",
+            f"bowl_water = cyl(0.6, 0.04, segs=24, z0=1.62) {m('water', (0.3, 0.6, 0.8), 0.05, 0.3)}",
+            f"spout = cone(0.12, 0.02, 0.55, z0=1.6, segs=12) {m('spray', (0.75, 0.9, 1.0), 0.05, 0.0, ((0.6, 0.85, 1.0), 0.4))}"]
+
+
+@model
+def food_truck():
+    return [f"body = box(3.6, 1.8, 2.0, z0=0.45) | bevel(all, 0.18, segs=3) {m('truck_teal', (0.25, 0.7, 0.72), 0.4, 0.1)}",
+            f"cab = box(1.0, 1.8, 1.3, at=(-2.2, 0, 1.1)) | bevel(all, 0.18, segs=3) {m('truck_teal', (0.25, 0.7, 0.72), 0.4, 0.1)}",
+            f"hatch = box(2.0, 0.08, 0.8, at=(0.2, -0.93, 1.6)) {m('window_warm', (0.6, 0.75, 0.85), 0.1, 0.3, ((1.0, 0.85, 0.55), 0.8))}",
+            f"awning = box(2.3, 0.7, 0.06) | rot(-20, 0, 0) | move(0.2, -1.25, 2.15) {m('awning_yellow', (1.0, 0.8, 0.2), 0.5)}",
+            f"counter = box(2.1, 0.3, 0.08, at=(0.2, -1.05, 1.2)) {m('chrome', (0.85, 0.87, 0.9), 0.15, 0.95)}",
+            f"burger = [cyl(0.4, 0.12, segs=20, axis=y, at=(0.2, 0, 2.75 + z)) for z in [0.0]] + [sphere(0.42, segs=18, rings=10) | scale(1, 0.3, 0.6) | move(0.2, 0, 2.95)] {m('bun', (0.9, 0.6, 0.28), 0.6)}",
+            f"patty = cyl(0.43, 0.1, segs=20, axis=y, at=(0.2, 0, 2.85)) {m('patty', (0.4, 0.22, 0.12), 0.8)}",
+            f"wheels = [cyl(0.4, 0.3, segs=20, axis=y, at=(x, w, 0.4)) for (x, w) in [(-2.1, -0.85), (1.1, -0.85), (-2.1, 0.85), (1.1, 0.85)]] {m('tyre', (0.12, 0.12, 0.13), 0.9)}",
+            f"windshield = box(0.08, 1.5, 0.55, at=(-2.72, 0, 1.4)) {m('glass', (0.55, 0.75, 0.85), 0.1, 0.3)}"]
+
+
+@model
+def billboard():
+    return [f"posts = [box(0.2, 0.2, 3.0, z0=0, at=(x, 0, 0)) for x in [-1.6, 1.6]] {m('iron', (0.15, 0.15, 0.16), 0.4, 0.7)}",
+            f"board = box(4.4, 0.2, 2.0, at=(0, 0, 3.6)) {m('board_white', (0.97, 0.95, 0.9), 0.6)}",
+            f"frame = box(4.6, 0.24, 2.2, at=(0, 0.04, 3.6)) {m('diner_red', (0.85, 0.18, 0.18), 0.35, 0.1)}",
+            f"burger = cyl(0.55, 0.3, segs=24, axis=y, at=(-0.9, -0.15, 3.6)) {m('bun', (0.9, 0.6, 0.28), 0.6)}",
+            f"patty = cyl(0.6, 0.12, segs=24, axis=y, at=(-0.9, -0.2, 3.55)) {m('patty', (0.4, 0.22, 0.12), 0.8)}",
+            f"stripes = [box(1.6, 0.06, 0.18, at=(0.95, -0.12, 3.1 + i * 0.4)) for i in range(3)] {m('ketchup', (0.85, 0.1, 0.1), 0.3)}",
+            f"lights = [sphere(0.08, segs=8, rings=6, at=(-1.8 + i * 0.6, -0.25, 4.75)) for i in range(7)] {m('lamp_glow', (1.0, 0.9, 0.6), 0.3, 0.0, ((1.0, 0.85, 0.5), 2.5))}"]
+
+
+@model
+def gas_pump():
+    return [f"base = box(1.6, 0.9, 0.2, z0=0) {m('concrete', (0.7, 0.7, 0.68), 0.9)}",
+            f"pumps = [box(0.5, 0.4, 1.5, z0=0.2, at=(x, 0, 0)) | bevel(vertical, 0.08) for x in [-0.45, 0.45]] {m('pump_red', (0.88, 0.2, 0.18), 0.4)}",
+            f"screens = [box(0.3, 0.05, 0.25, at=(x, -0.21, 1.4)) for x in [-0.45, 0.45]] {m('window_warm', (0.6, 0.75, 0.85), 0.1, 0.3, ((1.0, 0.85, 0.55), 0.8))}",
+            f"caps = [sphere(0.18, segs=12, rings=8, at=(x, 0, 1.8)) for x in [-0.45, 0.45]] {m('diner_white', (0.96, 0.96, 0.96), 0.4)}"]
+
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

@@ -2,7 +2,9 @@
 
 Native Android / iOS version of Farm Rush, built in **Godot 4.8** (Compatibility renderer, portrait).
 
-Every level is a business (Veggie Farm, Deli Market, Burger Diner, then round again, harder). Serve the target number of customers before the clock runs out: walk with a floating joystick, stack goods on your back, fill the stall, grab the cash and spend it on pads. Production, the shop, customers and helpers level up again and again; a few one-off upgrades unlock as a tree.
+Every level is a business (Veggie Farm, Deli Market, Burger Diner, then round again, harder). Serve the target number of customers before the clock runs out: walk with a floating joystick, stack goods on your back, fill the stall, grab the cash and spend it on pads. The map grows during a level: you start in a small yard with one kind of goods and buy three more areas (west, north, east), each with its own goods or bonus, buildings and animals. Fences move, the camera pulls back, and new pads pop up one after another as you buy things. A bouncing arrow walks newcomers through the first loop and then points at the cheapest pad you can pay for. Production, the shop, customers and helpers level up again and again.
+
+- **Web build for testing on an iPhone:** https://cardajir.github.io/herna/farm-rush/ (Godot web export, refreshed by hand into the `main` branch).
 
 ## Get it on a phone
 
@@ -16,6 +18,8 @@ godot --path mobile                         # open in the editor
 godot --headless --path mobile --import     # fresh checkout
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/playtest.gd -- 1 /tmp/shots   # touch playtest + screenshots
 godot --headless --fixed-fps 20 --path mobile --script res://tests/balance.gd -- 3                         # balance bot for level 3
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/shots.gd -- 2 /tmp/shots      # quick look with every area open
+godot --headless --path mobile --export-release Web build/web/index.html                                     # web build
 ```
 
 Every model is made with [Sculta](https://github.com/wrong-nebula/sculta) from two generators: `assets/sculta/gen_people.py`
