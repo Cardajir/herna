@@ -3,7 +3,7 @@
 ## Goal of every level: serve GOAL customers before the clock runs out.
 extends Node3D
 
-const FONT := preload("res://assets/fonts/LilitaOne.woff2")
+const FONT := preload("res://assets/fonts/LilitaOne.ttf")
 const W := "res://assets/models/world/"
 const YX := 7.2
 const YZ0 := -8.8
