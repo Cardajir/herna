@@ -1,0 +1,1467 @@
+## Farm Rush (mobile). Walk with a floating joystick, goods stack on your back at the fields or
+## machines, customers buy at the counter, grab the cash and spend it on pads.
+## Goal of every level: serve GOAL customers before the clock runs out.
+extends Node3D
+
+const HUE_SHADER := preload("res://scripts/hue.gdshader")
+const FARMER := preload("res://assets/kaykit/characters/Rogue_Hooded.glb")
+const FONT := preload("res://assets/fonts/LilitaOne.woff2")
+const HIDE := ["Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Throwable"]
+const SC := "res://assets/sculta/"
+const YX := 7.2
+const YZ0 := -8.8
+const YZ1 := 4.0
+const TABLE := Vector2(2.2, 4.0)
+const TABLE2 := Vector2(5.05, 4.0)
+const DROP := Vector2(2.2, 2.3)
+const DROP2 := Vector2(5.05, 2.3)
+const MONEY := Vector2(-0.6, 2.6)
+const CAM_OFF := Vector3(5.16, 13.92, 11.28)
+const FWD := Vector2(-0.416, -0.909) # camera forward on the ground (x, z)
+const SAVE_PATH := "user://farm_save.json"
+const PROG_PATH := "user://progress.json"
+const MAX_ITEMS := 160
+const BILL_MAX := 120
+const CUST_HUES := [215.0, 0.0, 285.0, 195.0]
+
+# ---------------------------------------------------------------- level
+var lvl := 1
+var theme: Dictionary
+var cycle := 0
+var cost_mul := 1.0
+var pay_mul := 1.0
+var TIME := 300.0
+var GOAL := 90
+var kinds: Array = []
+var tiles: Array = []
+var reps: Array = []
+var R := {}
+var bought := {}
+var cash := 0.0
+var earned := 0.0
+var served := 0
+var t_left := 0.0
+var state := "loading"
+var finished := false
+
+# ---------------------------------------------------------------- world
+var cam: Camera3D
+var cam_t := Vector3(0, 0, -1)
+var sun: DirectionalLight3D
+var player: Dictionary
+var helpers: Array = []
+var cashier = null
+var customers: Array = []
+var items: Array = []
+var table_stack: Array = []
+var prods: Array = []
+var bills_fly: Array = []
+var pile_amount := 0
+var table2_node: Node3D = null
+var shop_node: Node3D = null
+var ads_nodes: Array = []
+var decor_crates: Array = []
+var hue_mats := {}
+var item_mm: Array = [] # per kind: Array of MultiMeshInstance3D (one per mesh part)
+var bill_mm: Array = []
+var time := 0.0
+var spawn_t := 1.0
+var pick_t := 0.0
+var drop_t := 0.0
+var pay_t := 0.0
+var collect_t := 0.0
+var save_t := 3.0
+var pad_on = null
+var pad_dwell := 0.0
+var trauma := 0.0
+var shake_t := 0.0
+var last_buzz := 0
+var STEP := 0.32
+
+# ---------------------------------------------------------------- ui
+var ui: CanvasLayer
+var cash_lbl: Label
+var clock_lbl: Label
+var clock_panel: PanelContainer
+var goal_lbl: Label
+var goal_bar: ProgressBar
+var hint_lbl: Label
+var joy_base: Panel
+var joy_knob: Panel
+var max_lbl: Label
+var full_lbl: Label
+var card: PanelContainer
+var joy_id := -1
+var joy_origin := Vector2.ZERO
+var joy := Vector2.ZERO
+
+func _ready() -> void:
+	randomize()
+	var prog := _load_json(PROG_PATH)
+	lvl = int(prog.get("lvl", 1))
+	theme = FarmData.THEMES[(lvl - 1) % FarmData.THEMES.size()]
+	cycle = (lvl - 1) / FarmData.THEMES.size()
+	cost_mul = pow(1.45, lvl - 1)
+	pay_mul = 1.0 + (lvl - 1) * 0.45
+	TIME = FarmData.time_for(lvl)
+	GOAL = FarmData.goal_for(lvl)
+	_setup_economy()
+	_restore()
+	_build_env()
+	_build_ground()
+	_build_world()
+	_build_ui()
+	player = _make_char(-1.0)
+	player.x = 0.0
+	player.z = -0.5
+	for id in bought.keys():
+		_apply_unlock(id, false)
+	for i in R.hire.lv:
+		_add_helper(i)
+	_rep_visual("shop")
+	_rep_visual("ads")
+	state = "ready"
+	_update_goal()
+	_show_card("ready")
+
+# ================================================================ economy
+func _setup_economy() -> void:
+	var pr: Array = theme.products
+	for i in pr.size():
+		var k: Dictionary = pr[i].duplicate(true)
+		k.price = int(round(k.price * pay_mul))
+		k.px = theme.prod[i].x
+		k.pz = theme.prod[i].y
+		k.x = theme.pile[i].x
+		k.z = theme.pile[i].y
+		kinds.append(k)
+	for d in FarmData.tree_defs(theme):
+		var t: Dictionary = d.duplicate(true)
+		t.cost = int(round(d.cost * cost_mul))
+		t.slot = -1
+		t.rep = false
+		if d.has("prod"):
+			var k: Dictionary = kinds[d.prod]
+			t.label = k.label
+			t.x = k.x
+			t.z = k.z
+			t.kind = "prod"
+		else:
+			t.kind = "tree"
+			t.x = 0.0
+			t.z = 0.0
+		tiles.append(t)
+	var rp: Dictionary = theme.rep
+	reps = [
+		{"id": "hire", "rep": true, "name": "Helper", "max": 6, "base": 60.0, "x": rp.hire.x, "z": rp.hire.y, "kind": "hire"},
+		{"id": "shop", "rep": true, "name": "Shop", "max": 10, "base": 50.0, "x": rp.shop.x, "z": rp.shop.y, "kind": "shop"},
+		{"id": "ads", "rep": true, "name": "Customers", "max": 10, "base": 45.0, "x": rp.ads.x, "z": rp.ads.y, "kind": "shop"},
+	]
+	for ki in kinds.size():
+		var k: Dictionary = kinds[ki]
+		reps.append({"id": "p%d" % ki, "ki": ki, "rep": true, "name": k.label, "max": 10, "base": 30.0 + ki * 25.0, "x": k.x + theme.side * 1.95, "z": k.z, "kind": "prod"})
+	for r in reps:
+		r.lv = 0
+		R[r.id] = r
+
+func has(id: String) -> bool:
+	return bought.has(id)
+
+func lv(id: String) -> int:
+	return R[id].lv
+
+func rep_cost(r: Dictionary) -> int:
+	return int(round(r.base * cost_mul * pow(1.65, r.lv)))
+
+func rep_label(r: Dictionary) -> String:
+	if r.id == "hire":
+		return "Hire helper"
+	return "%s Lv %d" % [r.name, r.lv + (2 if r.has("ki") else 1)]
+
+func cap() -> int:
+	return 10 if has("bag") else 5
+
+func run_speed() -> float:
+	return 5.6 if has("boots") else 4.3
+
+func price_of(ki: int) -> int:
+	return int(round(kinds[ki].price * (1.0 + 0.25 * lv("shop"))))
+
+func lanes() -> int:
+	return 2 if has("stall") else 1
+
+func table_cap() -> int:
+	return 48 if has("stall") else 24
+
+func prod_on(ki: int) -> bool:
+	return ki == 0 or has(kinds[ki].id)
+
+func grow_time(ki: int) -> float:
+	return kinds[ki].grow * pow(0.8, lv("p%d" % ki))
+
+func pile_cap(ki: int) -> int:
+	return 10 + lv("p%d" % ki) * 2
+
+# ================================================================ save
+func _load_json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	var d = JSON.parse_string(f.get_as_text())
+	return d if d is Dictionary else {}
+
+func _save_json(path: String, d) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(d))
+
+func _restore() -> void:
+	var s := _load_json(SAVE_PATH)
+	var ok: bool = s.get("lvl", -1) == lvl and s.get("theme", "") == theme.id
+	t_left = TIME
+	for t in tiles:
+		t.left = t.cost
+	for r in reps:
+		r.cost = rep_cost(r)
+		r.left = r.cost
+	if not ok:
+		return
+	cash = float(s.get("cash", 0))
+	earned = float(s.get("earned", 0))
+	served = int(s.get("served", 0))
+	if float(s.get("t_left", 0)) > 5.0:
+		t_left = float(s.t_left)
+	for id in s.get("bought", []):
+		bought[id] = true
+	var partial: Dictionary = s.get("partial", {})
+	for t in tiles:
+		if partial.has(t.id):
+			t.left = float(partial[t.id])
+	var rl: Dictionary = s.get("rep", {})
+	var rleft: Dictionary = s.get("rep_left", {})
+	for r in reps:
+		r.lv = int(rl.get(r.id, 0))
+		r.cost = rep_cost(r)
+		r.left = float(rleft.get(r.id, r.cost)) if float(rleft.get(r.id, 0)) > 0 else float(r.cost)
+
+func _persist() -> void:
+	if finished or state == "end":
+		return
+	var partial := {}
+	for t in tiles:
+		if not has(t.id) and t.left < t.cost:
+			partial[t.id] = t.left
+	var rl := {}
+	var rleft := {}
+	for r in reps:
+		rl[r.id] = r.lv
+		rleft[r.id] = r.left if r.left < r.cost else 0
+	_save_json(SAVE_PATH, {"lvl": lvl, "theme": theme.id, "cash": cash, "earned": earned, "served": served, "t_left": t_left,
+		"bought": bought.keys(), "partial": partial, "rep": rl, "rep_left": rleft})
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_persist()
+
+# ================================================================ scene helpers
+func _inst(path: String, pos: Vector3, s := 1.0, ry_deg := 0.0) -> Node3D:
+	var n: Node3D = (load(path) as PackedScene).instantiate()
+	n.position = pos
+	n.scale = Vector3.ONE * s
+	n.rotation_degrees.y = ry_deg
+	add_child(n)
+	for m in n.find_children("*", "GeometryInstance3D", true, false):
+		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return n
+
+## Mesh parts of a model as [mesh, transform relative to the model root].
+func _mesh_parts(path: String) -> Array:
+	var n: Node3D = (load(path) as PackedScene).instantiate()
+	var out := []
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var t := Transform3D.IDENTITY
+		var p: Node = m
+		while p != n and p != null:
+			t = (p as Node3D).transform * t
+			p = p.get_parent()
+		out.append([(m as MeshInstance3D).mesh, t])
+	n.free()
+	return out
+
+func _parts_aabb(parts: Array) -> AABB:
+	var a := AABB()
+	var first := true
+	for p in parts:
+		var b: AABB = p[1] * (p[0] as Mesh).get_aabb()
+		if first:
+			a = b
+			first = false
+		else:
+			a = a.merge(b)
+	return a
+
+func _mm_for(parts: Array, count: int) -> Array:
+	var out := []
+	for p in parts:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = p[0]
+		mm.instance_count = count
+		mm.visible_instance_count = 0
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.set_meta("local", p[1])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(mi)
+		out.append(mi)
+	return out
+
+func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	return m
+
+func _noise_tex(c0: Color, c1: Color, freq := 0.05, size := 256) -> NoiseTexture2D:
+	var nt := NoiseTexture2D.new()
+	nt.width = size
+	nt.height = size
+	nt.seamless = true
+	var fn := FastNoiseLite.new()
+	fn.frequency = freq
+	nt.noise = fn
+	var g := Gradient.new()
+	g.set_color(0, c0)
+	g.set_color(1, c1)
+	nt.color_ramp = g
+	return nt
+
+func _checker_tex(a: Color, b: Color, n := 4, grout := 0) -> ImageTexture:
+	var s := 256
+	var img := Image.create(s, s, false, Image.FORMAT_RGB8)
+	var cell := s / n
+	for y in s:
+		for x in s:
+			var c := a if ((x / cell) + (y / cell)) % 2 == 0 else b
+			if grout > 0 and (x % cell < grout or y % cell < grout):
+				c = c.darkened(0.12)
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
+
+# ================================================================ environment
+func _build_env() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#9fd77a")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#ffe9cc")
+	env.ambient_light_energy = 0.32
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.92
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.25
+	env.adjustment_contrast = 1.14
+	env.adjustment_brightness = 0.96
+	env.fog_enabled = false
+	env.fog_light_color = Color("#bfe6a0")
+	env.fog_density = 0.004
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52, 35, 0)
+	sun.light_color = Color("#fff1d6")
+	sun.light_energy = 1.05
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 40.0
+	add_child(sun)
+	cam = Camera3D.new()
+	cam.fov = 45.0
+	cam.current = true
+	add_child(cam)
+
+func _build_ground() -> void:
+	var grass := MeshInstance3D.new()
+	var gm := PlaneMesh.new()
+	gm.size = Vector2(140, 140)
+	grass.mesh = gm
+	var gmat := _mat(Color.WHITE)
+	gmat.albedo_texture = _noise_tex(Color("#5fa63f"), Color("#79bd52"), 0.04)
+	gmat.uv1_scale = Vector3(18, 18, 1)
+	grass.material_override = gmat
+	grass.position.y = -0.03
+	add_child(grass)
+	var yard := MeshInstance3D.new()
+	var ym := BoxMesh.new()
+	ym.size = Vector3(YX * 2, 0.06, YZ1 - YZ0)
+	yard.mesh = ym
+	var ymat := _mat(Color.WHITE, 0.95)
+	match theme.floor:
+		"dirt":
+			ymat.albedo_texture = _noise_tex(Color("#c99560"), Color("#dcae74"), 0.09)
+			ymat.uv1_scale = Vector3(5, 5, 1)
+		"tiles":
+			ymat.albedo_texture = _checker_tex(Color("#cfc2a8"), Color("#bcae93"), 4, 3)
+			ymat.uv1_scale = Vector3(5, 5, 1)
+			ymat.roughness = 0.55
+		_:
+			ymat.albedo_texture = _checker_tex(Color("#e8dcc4"), Color("#b8574a"), 8, 0)
+			ymat.uv1_scale = Vector3(3, 3, 1)
+			ymat.roughness = 0.5
+	yard.material_override = ymat
+	yard.position = Vector3(0, 0, (YZ0 + YZ1) / 2.0)
+	add_child(yard)
+	# fence made of Sculta segments, with a gap for the counters
+	var lines := [[Vector2(-YX, YZ0), Vector2(YX, YZ0)], [Vector2(-YX, YZ0), Vector2(-YX, YZ1)], [Vector2(YX, YZ0), Vector2(YX, YZ1)],
+		[Vector2(-YX, YZ1), Vector2(0.5, YZ1)], [Vector2(6.6, YZ1), Vector2(YX, YZ1)]]
+	for ln in lines:
+		var a: Vector2 = ln[0]
+		var b: Vector2 = ln[1]
+		var n := maxi(1, int(round(a.distance_to(b) / 1.4)))
+		var seg := a.distance_to(b) / n
+		var ang := -atan2(b.y - a.y, b.x - a.x)
+		for i in n:
+			var c := a.lerp(b, (i + 0.5) / n)
+			var f := _inst(SC + "fence.glb", Vector3(c.x, 0, c.y), 1.0, rad_to_deg(ang))
+			f.scale = Vector3(seg / 1.4, 1, 1)
+	# soil plots for the veggie farm
+	if theme.floor == "dirt":
+		var smat := _mat(Color.WHITE, 1.0)
+		smat.albedo_texture = _noise_tex(Color("#6b3f22"), Color("#8a5632"), 0.12, 128)
+		for k in kinds:
+			var p := MeshInstance3D.new()
+			var pm := BoxMesh.new()
+			pm.size = Vector3(3.6, 0.16, 3.6)
+			p.mesh = pm
+			p.material_override = smat
+			p.position = Vector3(k.px, 0.06, k.pz)
+			add_child(p)
+
+func _build_world() -> void:
+	# counters: the Sculta market stall, turned to face the yard
+	_inst(SC + "stall.glb", Vector3(TABLE.x, 0, TABLE.y), 0.95, 180.0)
+	decor_crates = [_inst(FarmData.R + "crate.gltf", Vector3(4.4, 0, 4.0), 0.42, 18), _inst(FarmData.R + "crate.gltf", Vector3(5.3, 0, 4.1), 0.42, -10),
+		_inst(FarmData.R + "crate.gltf", Vector3(4.85, 0.39, 4.0), 0.42, 5)]
+	var sign := _inst(SC + "sign.glb", Vector3(-3.6, 0, 5.4), 0.8, 0.0)
+	var title := Label3D.new()
+	title.text = theme.name.to_upper()
+	title.font = FONT
+	title.font_size = 96
+	title.outline_size = 18
+	title.modulate = Color("#d9483b")
+	title.outline_modulate = Color("#fff4dc")
+	title.pixel_size = 0.006
+	title.position = Vector3(0, 2.05, 0.12)
+	sign.add_child(title)
+	for d in theme.decor:
+		_inst(d[0], Vector3(d[1], 0, d[2]), d[3], d[4])
+	var trees := [[-12.0, -12.0, 3.6, "trees_A_medium"], [-4.0, -13.0, 4.0, "trees_B_large"], [5.0, -13.0, 3.6, "trees_A_medium"], [12.0, -9.0, 3.8, "trees_B_large"],
+		[-12.5, 8.0, 3.4, "trees_A_medium"], [12.0, 9.0, 3.6, "trees_A_medium"], [-9.0, 11.5, 3.0, "tree_single_A"], [11.0, 0.5, 2.6, "tree_single_A"]]
+	for t in trees:
+		_inst(FarmData.HX + t[3] + ".gltf", Vector3(t[0], 0, t[1]), t[2], randf() * 360.0)
+	# goods: one MultiMesh per mesh part, normalised to a common footprint
+	var heights := []
+	for k in kinds:
+		var parts := []
+		var y := 0.0
+		for path in k.item:
+			var pp := _mesh_parts(path)
+			var a := _parts_aabb(pp)
+			for p in pp:
+				parts.append([p[0], Transform3D(Basis(), Vector3(0, y, 0)) * p[1]])
+			if path.ends_with("plate.gltf"):
+				y += a.end.y - 0.02
+		var bb := _parts_aabb(parts)
+		var foot := maxf(bb.size.x, bb.size.z)
+		var s := 0.66 / foot
+		if bb.size.y * s > 0.42:
+			s = 0.42 / bb.size.y
+		var fix := Transform3D(Basis().scaled(Vector3.ONE * s), Vector3.ZERO) * Transform3D(Basis(), -Vector3(bb.get_center().x, bb.position.y, bb.get_center().z))
+		for p in parts:
+			p[1] = fix * p[1]
+		heights.append(bb.size.y * s)
+		item_mm.append(_mm_for(parts, MAX_ITEMS))
+	STEP = heights.max() + 0.02
+	bill_mm = _mm_for(_mesh_parts(SC + "bill.glb"), BILL_MAX + 60)
+	# producers
+	for ki in kinds.size():
+		var k: Dictionary = kinds[ki]
+		var p := {"grow": 0.0, "pile": [], "bump": 0.0, "ms": 1.0 if prod_on(ki) else 0.0}
+		if k.has("crop"):
+			var cp := _mesh_parts(k.crop)
+			var mis := _mm_for(cp, 36)
+			p.crops = mis
+			p.cells = []
+			for r in 6:
+				for c in 6:
+					p.cells.append({"x": k.px - 1.4 + c * 0.56 + randf_range(-0.05, 0.05), "z": k.pz - 1.4 + r * 0.56 + randf_range(-0.05, 0.05), "ry": randf() * TAU,
+						"s": 1.0 if prod_on(ki) else 0.0, "ph": randf() * 6.0})
+		else:
+			var m := _inst(k.machine, Vector3(k.px, 0, k.pz), 0.8, theme.ry)
+			m.visible = prod_on(ki)
+			if k.machine.ends_with("stove_single.gltf"):
+				var pot := _inst(FarmData.R + "pot_A_stew.gltf", Vector3.ZERO, 1.0)
+				remove_child(pot)
+				m.add_child(pot)
+				pot.position = Vector3(0, 1.21, 0)
+			p.machine = m
+		# production bar
+		var track := MeshInstance3D.new()
+		var tm := BoxMesh.new()
+		tm.size = Vector3(1.4, 0.06, 0.2)
+		track.mesh = tm
+		track.material_override = _mat(Color("#2a2440"))
+		track.position = Vector3(k.x, 0.07, k.z + 1.05)
+		add_child(track)
+		var fill := MeshInstance3D.new()
+		var fm := BoxMesh.new()
+		fm.size = Vector3(1.0, 0.08, 0.14)
+		fill.mesh = fm
+		var fmat := _mat(Color("#6be35a"), 0.6)
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fill.material_override = fmat
+		fill.position = Vector3(k.x - 0.65, 0.09, k.z + 1.05)
+		add_child(fill)
+		p.track = track
+		p.fill = fill
+		p.fmat = fmat
+		prods.append(p)
+	# pads
+	for t in tiles:
+		_make_pad(t)
+	for r in reps:
+		_make_pad(r)
+
+const PAD_COLORS := {"prod": Color("#5fbf4a"), "tree": Color("#8f6bd8"), "shop": Color("#f08a2a"), "hire": Color("#3d8bea")}
+
+func _make_pad(t: Dictionary) -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var base := _inst(SC + "pad.glb", Vector3.ZERO, 1.0)
+	remove_child(base)
+	root.add_child(base)
+	var col: Color = PAD_COLORS[t.kind]
+	var fill := MeshInstance3D.new()
+	var fm := BoxMesh.new()
+	fm.size = Vector3(1.84, 0.02, 1.84)
+	fill.mesh = fm
+	var fmat := _mat(col.lightened(0.15), 0.6)
+	fill.material_override = fmat
+	fill.position.y = 0.07
+	root.add_child(fill)
+	var band := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.84, 0.025, 0.5)
+	band.mesh = bm
+	band.material_override = _mat(col, 0.6)
+	band.position = Vector3(0, 0.072, -0.67)
+	root.add_child(band)
+	var title := _flat_label(30, Color.WHITE, col.darkened(0.45))
+	title.position = Vector3(0, 0.1, -0.68)
+	root.add_child(title)
+	var price := _flat_label(44, Color("#fffbe8"), Color("#1d6b2a"))
+	price.position = Vector3(0, 0.1, 0.3)
+	root.add_child(price)
+	t.node = root
+	t.fill = fill
+	t.title = title
+	t.price = price
+	root.visible = false
+	_draw_pad(t)
+
+func _flat_label(size: int, c: Color, outline: Color) -> Label3D:
+	var l := Label3D.new()
+	l.font = FONT
+	l.font_size = size * 4
+	l.outline_size = size
+	l.modulate = c
+	l.outline_modulate = outline
+	l.pixel_size = 0.0022
+	l.width = 760.0
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.rotation_degrees.x = -90
+	l.double_sided = false
+	return l
+
+func _draw_pad(t: Dictionary) -> void:
+	var f := clampf(1.0 - t.left / float(t.cost), 0.0, 1.0)
+	t.fill.scale = Vector3(1, 1, maxf(0.001, f))
+	t.fill.position.z = 0.92 - 0.92 * f
+	t.fill.visible = f > 0.0
+	t.title.text = rep_label(t) if t.rep else t.label
+	t.price.text = "$%d" % ceili(t.left)
+
+# ================================================================ characters
+func _hue_mat(src: Material, hue: float) -> ShaderMaterial:
+	var tex: Texture2D = (src as StandardMaterial3D).albedo_texture if src is StandardMaterial3D else null
+	var key := "%s_%d" % [str(tex.get_rid()) if tex else "none", int(hue)]
+	if hue_mats.has(key):
+		return hue_mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = HUE_SHADER
+	m.set_shader_parameter("albedo_tex", tex)
+	m.set_shader_parameter("hue", hue)
+	hue_mats[key] = m
+	return m
+
+func _make_char(hue: float, s := 1.0) -> Dictionary:
+	var root := Node3D.new()
+	add_child(root)
+	var model: Node3D = FARMER.instantiate()
+	model.scale = Vector3.ONE * 0.6 * s
+	root.add_child(model)
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.name in HIDE:
+			mi.visible = false
+			continue
+		if hue >= 0.0 and mi.mesh:
+			for i in mi.mesh.get_surface_count():
+				mi.set_surface_override_material(i, _hue_mat(mi.mesh.surface_get_material(i), hue))
+	var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+	for a in ["Unarmed_Idle", "Running_A", "Walking_A", "Cheer"]:
+		ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	ap.play("Unarmed_Idle")
+	ap.seek(randf() * 1.5, true)
+	return {"root": root, "ap": ap, "cur": "Unarmed_Idle", "x": 0.0, "z": 0.0, "yaw": 0.0, "stack": [], "lx": 0.0, "lz": 0.0, "vx": 0.0, "vz": 0.0, "tk": -1}
+
+func _set_anim(ch: Dictionary, name: String, speed := 1.0) -> void:
+	if ch.cur != name:
+		ch.ap.play(name, 0.15)
+		ch.cur = name
+	ch.ap.speed_scale = speed
+
+func _add_helper(i: int) -> void:
+	var hues := [theme.helper_hue, 55.0, 190.0, 95.0, 260.0, 330.0]
+	var h := _make_char(hues[i % hues.size()])
+	h.x = R.hire.x
+	h.z = R.hire.z
+	h.mode = "collect"
+	h.pt = 0.0
+	h.off = ((i % 3) - 1) * 0.8
+	helpers.append(h)
+
+func _move_char(ch: Dictionary, mx: float, mz: float, sp: float, dt: float) -> void:
+	var l := Vector2(mx, mz).length()
+	if l > 0.05:
+		ch.x = clampf(ch.x + mx * sp * dt, -YX + 0.5, YX - 0.5)
+		ch.z = clampf(ch.z + mz * sp * dt, YZ0 + 0.5, DROP.y + 0.25)
+		var target := atan2(mx, mz)
+		ch.yaw = lerp_angle(ch.yaw, target, minf(1.0, dt * 14.0))
+		_set_anim(ch, "Running_A", clampf(l * sp / 4.3, 0.6, 1.4))
+	else:
+		_set_anim(ch, "Unarmed_Idle")
+	ch.vx += (mx * sp - ch.vx) * minf(1.0, dt * 6.0)
+	ch.vz += (mz * sp - ch.vz) * minf(1.0, dt * 6.0)
+	ch.lx += (-ch.vx * 0.5 - ch.lx) * minf(1.0, dt * 5.0)
+	ch.lz += (-ch.vz * 0.5 - ch.lz) * minf(1.0, dt * 5.0)
+	ch.root.position = Vector3(ch.x, 0.03, ch.z)
+	ch.root.rotation.y = ch.yaw
+
+func _near(ch: Dictionary, x: float, z: float, r: float) -> bool:
+	return Vector2(ch.x - x, ch.z - z).length() < r
+
+# ================================================================ goods
+func _pile_slot(ki: int, i: int) -> Vector3:
+	var k: Dictionary = kinds[ki]
+	var c := i % 4
+	var l := i / 4
+	return Vector3(k.x - 0.38 + (c % 2) * 0.76, 0.03 + l * STEP, k.z + 0.38 - (c / 2) * 0.76)
+
+func _back_slot(ch: Dictionary, i: int) -> Vector3:
+	var f := i * i * 0.012
+	return Vector3(ch.x - sin(ch.yaw) * 0.46 + ch.lx * f, 0.62 + i * STEP, ch.z - cos(ch.yaw) * 0.46 + ch.lz * f)
+
+func _table_slot(i: int) -> Vector3:
+	var tb := TABLE if i < 24 else TABLE2
+	i %= 24
+	var c := i % 8
+	var l := i / 8
+	return Vector3(tb.x - 1.05 + (c % 4) * 0.7, 1.12 + l * STEP, tb.y - 0.35 + (c / 4) * 0.7)
+
+func _item_target(it: Dictionary) -> Vector3:
+	var w: Dictionary = it.where
+	match w.type:
+		"pile": return _pile_slot(w.ki, w.i)
+		"back": return _back_slot(w.ch, w.i)
+		"table": return _table_slot(w.i)
+		"cust": return Vector3(w.c.x, 1.45 + w.i * STEP, w.c.z)
+	return it.pos
+
+func _item_yaw(it: Dictionary) -> float:
+	match it.where.type:
+		"back": return it.where.ch.yaw
+		"cust": return it.where.c.yaw
+	return 0.0
+
+func _move_item(it: Dictionary, where: Dictionary) -> void:
+	it.from = it.pos
+	it.t = 0.0
+	it.where = where
+
+func _pick(ch: Dictionary, mx: int) -> bool:
+	for ki in kinds.size():
+		var p: Dictionary = prods[ki]
+		if not prod_on(ki) or p.pile.is_empty() or ch.stack.size() >= mx:
+			continue
+		if not _near(ch, kinds[ki].x, kinds[ki].z, 1.45):
+			continue
+		var it: Dictionary = p.pile.pop_back()
+		_move_item(it, {"type": "back", "ch": ch, "i": ch.stack.size()})
+		ch.stack.append(it)
+		return true
+	return false
+
+func _drop(ch: Dictionary) -> bool:
+	if ch.stack.is_empty() or table_stack.size() >= table_cap():
+		return false
+	if not (_near(ch, DROP.x, DROP.y, 1.5) or (has("stall") and _near(ch, DROP2.x, DROP2.y, 1.5))):
+		return false
+	var it: Dictionary = ch.stack.pop_back()
+	_move_item(it, {"type": "table", "i": table_stack.size()})
+	table_stack.append(it)
+	return true
+
+# ================================================================ pads
+func _visible_tiles() -> Array:
+	var used := {}
+	for t in tiles:
+		if t.slot >= 0 and not has(t.id):
+			used[t.slot] = true
+	var out := []
+	for t in tiles:
+		if has(t.id):
+			continue
+		var ok := true
+		for q in t.req:
+			if not has(q):
+				ok = false
+		if not ok:
+			continue
+		if t.kind == "tree" and t.slot < 0:
+			var f := -1
+			for i in theme.spots.size():
+				if not used.has(i):
+					f = i
+					break
+			if f < 0:
+				continue
+			t.slot = f
+			used[f] = true
+			t.x = theme.spots[f].x
+			t.z = theme.spots[f].y
+		out.append(t)
+	return out
+
+func _active_pads() -> Array:
+	var out := _visible_tiles()
+	for r in reps:
+		if r.lv < r.max and (not r.has("ki") or prod_on(r.ki)):
+			out.append(r)
+	return out
+
+func _unlock(t: Dictionary) -> void:
+	if t.rep:
+		t.lv += 1
+		if t.id == "hire":
+			_add_helper(t.lv - 1)
+		_rep_visual(t.id)
+		var msg := "HELPER #%d!" % t.lv if t.id == "hire" else ("PRICES +%d%%!" % (t.lv * 25) if t.id == "shop" else ("%s LV %d!" % [t.name.to_upper(), t.lv + 1] if t.has("ki") else "MORE CUSTOMERS!"))
+		_float_text(Vector3(t.x, 1.0, t.z), msg, Color("#ffd23f"), 40)
+		t.cost = rep_cost(t)
+		t.left = float(t.cost)
+		_draw_pad(t)
+		_feel(0.4, 25)
+		_persist()
+		return
+	bought[t.id] = true
+	t.node.visible = false
+	_float_text(Vector3(t.x, 1.0, t.z), t.label.to_upper() + "!", Color("#ffd23f"), 40)
+	_apply_unlock(t.id, true)
+	_feel(0.45, 30)
+	_update_goal()
+	_persist()
+
+func _rep_visual(id: String) -> void:
+	if id == "shop" and lv("shop") >= 1:
+		if shop_node == null:
+			shop_node = _inst(SC + "barn.glb", Vector3(3.6, 0, 9.6), 0.5, 180.0)
+		shop_node.scale = Vector3.ONE * (0.5 + mini(10, lv("shop")) * 0.035)
+	if id == "ads" and lv("ads") >= 1 and ads_nodes.is_empty():
+		ads_nodes = [_inst(SC + "props.glb", Vector3(9.3, 0, 6.2), 1.0, 30.0), _inst(SC + "silo.glb", Vector3(10.6, 0, 8.2), 0.6, 0.0)]
+
+func _apply_unlock(id: String, anim: bool) -> void:
+	for ki in kinds.size():
+		if kinds[ki].id == id:
+			var p: Dictionary = prods[ki]
+			if p.has("cells") and not anim:
+				for c in p.cells:
+					c.s = 1.0
+			if p.has("machine"):
+				p.machine.visible = true
+				p.ms = 0.0 if anim else 1.0
+	if id == "stall" and table2_node == null:
+		for d in decor_crates:
+			d.queue_free()
+		decor_crates.clear()
+		table2_node = _inst(SC + "stall.glb", Vector3(TABLE2.x, 0, TABLE2.y), 0.95, 180.0)
+	if id == "cashier" and cashier == null:
+		cashier = _make_char(50.0)
+		cashier.x = MONEY.x - 1.1
+		cashier.z = MONEY.y - 0.2
+		cashier.yaw = 0.6
+		cashier.root.position = Vector3(cashier.x, 0.03, cashier.z)
+		cashier.root.rotation.y = cashier.yaw
+
+# ================================================================ customers
+func _qpos(i: int) -> Vector2:
+	var L := lanes()
+	if i < L:
+		return Vector2(TABLE.x if i == 0 else TABLE2.x, 5.4)
+	var x := (TABLE.x if L == 1 else TABLE2.x) + (i - L + 1) * 0.85
+	return Vector2(x, 5.4) if x <= 8.6 else Vector2(8.6, 5.4 + (x - 8.6))
+
+func _spawn_customer() -> void:
+	var vip := randf() < lv("ads") * 0.06
+	var want := 1 + int(randf() * (1.6 + (1.0 if has("stall") else 0.0) + lv("ads") * 0.35 + mini(2, cycle))) + (2 if vip else 0)
+	var c := _make_char(45.0 if vip else CUST_HUES[randi() % CUST_HUES.size()], 1.12 if vip else 1.0)
+	c.vip = vip
+	c.want = want
+	c.got = 0
+	c.held = []
+	c.bought = 0
+	c.x = 9.0 + randf()
+	c.z = 9.0
+	c.yaw = PI
+	c.st = "queue"
+	c.wait = 0.0
+	c.moving = true
+	customers.append(c)
+
+func _walk_to(c: Dictionary, tx: float, tz: float, dt: float, sp := 3.4) -> bool:
+	var d := Vector2(tx - c.x, tz - c.z)
+	var l := d.length()
+	if l < 0.05:
+		c.moving = false
+		_set_anim(c, "Unarmed_Idle")
+		return true
+	var s := minf(l, sp * dt)
+	c.x += d.x / l * s
+	c.z += d.y / l * s
+	c.yaw = lerp_angle(c.yaw, atan2(d.x, d.y), minf(1.0, dt * 12.0))
+	c.moving = true
+	_set_anim(c, "Walking_A", 1.5)
+	return false
+
+# ================================================================ loop
+func _process(delta: float) -> void:
+	var dt := minf(delta, 0.05)
+	time += dt
+	_step(dt)
+	_draw(dt)
+	_camera(dt)
+
+func _step(dt: float) -> void:
+	if state != "play":
+		return
+	t_left -= dt
+	clock_lbl.text = "%d:%02d" % [int(maxf(0, t_left)) / 60, int(maxf(0, t_left)) % 60]
+	if t_left < 60.0:
+		clock_panel.modulate = Color(1, 0.75 + 0.25 * sin(time * 10.0), 0.75 + 0.25 * sin(time * 10.0))
+	if t_left <= 0.0 and not finished:
+		_time_up()
+		return
+	# produce
+	for ki in kinds.size():
+		var k: Dictionary = kinds[ki]
+		var p: Dictionary = prods[ki]
+		if not prod_on(ki):
+			continue
+		var full: bool = p.pile.size() >= pile_cap(ki)
+		p.fmat.albedo_color = Color("#ff5a6e") if full else Color("#6be35a")
+		if full:
+			p.fill.scale.x = 1.3
+			p.fill.position.x = k.x - 0.65 + 0.65
+			continue
+		p.grow += dt
+		var f := clampf(p.grow / grow_time(ki), 0.0, 1.0) * 1.3
+		p.fill.scale.x = maxf(0.001, f)
+		p.fill.position.x = k.x - 0.65 + f * 0.5
+		if p.grow >= grow_time(ki):
+			p.grow = 0.0
+			var from := Vector3(k.px + randf_range(-0.3, 0.3), 0.3 if k.has("crop") else 1.2, k.pz + (1.6 if k.has("crop") else 0.0))
+			var it := {"k": ki, "pos": from, "from": from, "t": 0.0, "s": 0.0, "where": {"type": "pile", "ki": ki, "i": p.pile.size()}}
+			p.pile.append(it)
+			items.append(it)
+			p.bump = 1.0
+	# player
+	var rg := Vector2(-FWD.y, FWD.x)
+	var mv := rg * joy.x - FWD * joy.y
+	var kv := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if kv.length() > 0.1:
+		mv = rg * kv.x - FWD * kv.y
+	_move_char(player, mv.x, mv.y, run_speed(), dt)
+	pick_t -= dt
+	if pick_t <= 0 and _pick(player, cap()):
+		pick_t = 0.09
+		_buzz(8)
+		Sfx.play("pop", 0.9 + player.stack.size() * 0.04)
+	drop_t -= dt
+	if drop_t <= 0 and _drop(player):
+		drop_t = 0.08
+		Sfx.play("drop", 0.9 + (table_stack.size() % 24) * 0.03)
+	# money
+	collect_t -= dt
+	if pile_amount > 0 and (_near(player, MONEY.x, MONEY.y, 1.5) or has("cashier")) and collect_t <= 0:
+		collect_t = 0.05
+		var take := mini(pile_amount, maxi(1, ceili(pile_amount / 8.0)))
+		pile_amount -= take
+		_fly_bill(Vector3(MONEY.x, 0.4, MONEY.y), "player", take)
+	# pads
+	pay_t -= dt
+	var on_pad = null
+	for t in _active_pads():
+		if _near(player, t.x, t.z, 0.95):
+			on_pad = t
+	# paying starts only after standing on a pad for a moment, so walking across pads is free
+	if on_pad != pad_on:
+		pad_on = on_pad
+		pad_dwell = 0.0
+	pad_dwell += dt
+	for t in _active_pads():
+		if t != pad_on or pad_dwell < 0.3 or Vector2(player.vx, player.vz).length() > 1.2 or cash < 1.0:
+			continue
+		var stp := minf(cash, minf(t.left, maxf(1.0, ceilf(t.cost * dt / 1.3))))
+		cash -= stp
+		t.left -= stp
+		_show_cash()
+		if pay_t <= 0:
+			pay_t = 0.06
+			_fly_bill(Vector3(player.x, 1.2, player.z), Vector3(t.x, 0.1, t.z), 0)
+			Sfx.play("pay", 0.8 + (1.0 - t.left / t.cost) * 0.6)
+		_draw_pad(t)
+		if t.left <= 0.0:
+			_unlock(t)
+	# helpers
+	for h in helpers:
+		_helper_ai(h, dt)
+	# customers
+	spawn_t -= dt
+	var queued := customers.filter(func(c): return c.st == "queue")
+	var qmax := mini(14, 5 + lv("ads") * 2)
+	if spawn_t <= 0 and queued.size() < qmax:
+		_spawn_customer()
+		spawn_t = (1.0 + randf() * 0.6) * pow(0.86, lv("ads"))
+	for i in queued.size():
+		var c: Dictionary = queued[i]
+		var q := _qpos(i)
+		if _walk_to(c, q.x, q.y, dt):
+			c.yaw = PI if (i < lanes() or q.y > 5.5) else -PI / 2.0
+	for li in lanes():
+		if li >= queued.size():
+			continue
+		var c: Dictionary = queued[li]
+		var q := _qpos(li)
+		if c.moving or Vector2(c.x - q.x, c.z - q.y).length() > 0.1:
+			continue
+		c.wait += dt
+		if not table_stack.is_empty() and c.wait > 0.12:
+			c.wait = 0.0
+			var it: Dictionary = table_stack.pop_back()
+			_move_item(it, {"type": "cust", "c": c, "i": c.held.size()})
+			c.held.append(it)
+			c.got += 1
+			var v := price_of(it.k)
+			c.bought += v
+			pile_amount += v
+			Sfx.play("coin", 0.9 + c.got * 0.1)
+		if c.got >= c.want or (c.got > 0 and c.wait > 2.5):
+			c.st = "leave"
+			c.leg = 0
+			served += 1
+			_float_text(Vector3(c.x, 2.4 + c.got * 0.3, c.z), ("VIP +$%d" if c.vip else "+$%d") % c.bought, Color("#ffd23f") if c.vip else Color("#7dff6a"), 34 + mini(14, c.got * 4))
+			_update_goal()
+			if served >= GOAL and not finished:
+				_level_done()
+	for i in range(customers.size() - 1, -1, -1):
+		var c: Dictionary = customers[i]
+		if c.st != "leave":
+			continue
+		if c.leg == 0 and _walk_to(c, -1.2, 5.6, dt, 3.2):
+			c.leg = 1
+		elif c.leg == 1 and _walk_to(c, -10.0, 9.0, dt, 3.2):
+			for h in c.held:
+				items.erase(h)
+			c.root.queue_free()
+			customers.remove_at(i)
+	# tweens
+	for it in items:
+		if it.t < 1.0:
+			it.t = minf(1.0, it.t + dt * 5.5)
+		if it.s < 1.0:
+			it.s = minf(1.0, it.s + dt * 4.0)
+	for i in range(bills_fly.size() - 1, -1, -1):
+		var b: Dictionary = bills_fly[i]
+		b.t += dt * 3.2
+		if b.t >= 1.0:
+			if b.value > 0:
+				_add_cash(b.value)
+			bills_fly.remove_at(i)
+	for ki in prods.size():
+		var p: Dictionary = prods[ki]
+		if not prod_on(ki):
+			continue
+		if p.has("cells"):
+			for c in p.cells:
+				c.s = minf(1.0, c.s + dt * 1.6)
+		if p.has("machine"):
+			p.ms = minf(1.0, p.ms + dt * 3.0)
+			p.bump = maxf(0.0, p.bump - dt * 5.0)
+			var s: float = 0.8 * (0.4 + 0.6 * p.ms) * (1.0 + p.bump * 0.06)
+			p.machine.scale = Vector3(s, s * (1.0 - p.bump * 0.05), s)
+	save_t -= dt
+	if save_t <= 0:
+		save_t = 3.0
+		_persist()
+
+func _helper_ai(h: Dictionary, dt: float) -> void:
+	if h.mode == "collect":
+		var ok := func(ki: int) -> bool: return ki >= 0 and prod_on(ki) and not prods[ki].pile.is_empty()
+		if not ok.call(h.tk):
+			h.tk = -1
+			var best := -1e9
+			for ki in kinds.size():
+				if not ok.call(ki):
+					continue
+				var sc: float = prods[ki].pile.size() * 10.0 - Vector2(kinds[ki].x - h.x, kinds[ki].z - h.z).length()
+				if sc > best:
+					best = sc
+					h.tk = ki
+		if h.stack.size() >= 4 or (h.tk < 0 and not h.stack.is_empty()):
+			h.mode = "deliver"
+			h.tk = -1
+		elif h.tk >= 0:
+			var k: Dictionary = kinds[h.tk]
+			var tx: float = k.x + (h.off * 0.5 if theme.id == "farm" else (0.75 if k.x < 0 else -0.75))
+			var tz: float = k.z + (0.75 if theme.id == "farm" else h.off * 0.4)
+			var d := Vector2(tx - h.x, tz - h.z)
+			var l := d.length()
+			_move_char(h, d.x / l if l > 0.2 else 0.0, d.y / l if l > 0.2 else 0.0, 3.4, dt)
+			h.pt -= dt
+			if h.pt <= 0 and _pick(h, 4):
+				h.pt = 0.15
+		else:
+			_move_char(h, 0, 0, 0, dt)
+	else:
+		var dp := DROP2 if (has("stall") and table_stack.size() >= 24) else DROP
+		var d := Vector2(dp.x + h.off * 0.6 - h.x, dp.y - 0.2 - h.z)
+		var l := d.length()
+		_move_char(h, d.x / l if l > 0.5 else 0.0, d.y / l if l > 0.5 else 0.0, 3.4, dt)
+		h.pt -= dt
+		if h.pt <= 0 and _drop(h):
+			h.pt = 0.12
+		if h.stack.is_empty() or (l < 0.6 and table_stack.size() >= table_cap()):
+			h.mode = "collect"
+
+# ================================================================ drawing
+func _draw(dt: float) -> void:
+	# crops sway
+	for ki in prods.size():
+		var p: Dictionary = prods[ki]
+		if not p.has("cells"):
+			continue
+		var on := prod_on(ki)
+		for mi in p.crops:
+			var mm: MultiMesh = mi.multimesh
+			var local: Transform3D = mi.get_meta("local")
+			mm.visible_instance_count = 36
+			for i in p.cells.size():
+				var c: Dictionary = p.cells[i]
+				var s: float = (c.s * (0.62 + sin(time * 2.0 + c.ph) * 0.02)) if on else 0.0
+				var b := Basis(Vector3.UP, c.ry).rotated(Vector3.FORWARD, sin(time * 1.5 + c.ph) * 0.06).scaled(Vector3.ONE * maxf(s, 0.0001))
+				mm.set_instance_transform(i, Transform3D(b, Vector3(c.x, 0.14, c.z)) * local)
+	# goods
+	var counts := []
+	counts.resize(kinds.size())
+	counts.fill(0)
+	for it in items:
+		var to := _item_target(it)
+		var e := 1.0 - pow(1.0 - it.t, 3.0) if it.t < 1.0 else 1.0
+		it.pos = it.from.lerp(to, e)
+		if it.t < 1.0:
+			it.pos.y += sin(it.t * PI) * 1.2
+		var n: int = counts[it.k]
+		if n >= MAX_ITEMS:
+			continue
+		counts[it.k] = n + 1
+		var sc: float = 0.3 + it.s * 0.7 if it.s < 1.0 else 1.0
+		var tr := Transform3D(Basis(Vector3.UP, _item_yaw(it)).scaled(Vector3.ONE * sc), it.pos)
+		for mi in item_mm[it.k]:
+			(mi.multimesh as MultiMesh).set_instance_transform(n, tr * (mi.get_meta("local") as Transform3D))
+	for ki in kinds.size():
+		for mi in item_mm[ki]:
+			(mi.multimesh as MultiMesh).visible_instance_count = counts[ki]
+	# bills: pile + flying
+	var b := 0
+	var pile_n := mini(40, ceili(pile_amount / 3.0))
+	var mats := []
+	for i in pile_n:
+		var l := i / 4
+		var c := i % 4
+		mats.append(Transform3D(Basis(Vector3.UP, fmod(c * 0.37, 0.3) - 0.15), Vector3(MONEY.x - 0.34 + (c % 2) * 0.68, 0.06 + l * 0.065, MONEY.y - 0.2 + (c / 2) * 0.4)))
+	for bl in bills_fly:
+		var to: Vector3 = Vector3(player.x, 1.2, player.z) if bl.to is String else bl.to
+		var p: Vector3 = bl.from.lerp(to, bl.t)
+		p.y += sin(bl.t * PI) * 1.3
+		mats.append(Transform3D(Basis.from_euler(Vector3(bl.r + bl.t * 6.0, bl.r, 0)).scaled(Vector3.ONE * 0.8), p))
+	for mi in bill_mm:
+		var mm: MultiMesh = mi.multimesh
+		var local: Transform3D = mi.get_meta("local")
+		b = mini(mats.size(), mm.instance_count)
+		for i in b:
+			mm.set_instance_transform(i, mats[i] * local)
+		mm.visible_instance_count = b
+	# characters
+	for c in customers:
+		c.root.position = Vector3(c.x, 0.03, c.z)
+		c.root.rotation.y = c.yaw
+	# pads
+	for t in tiles:
+		t.node.visible = false
+	for r in reps:
+		r.node.visible = false
+	if state == "play" or state == "ready":
+		for t in _active_pads():
+			t.node.visible = true
+			t.node.position = Vector3(t.x, 0.0, t.z)
+			var on := _near(player, t.x, t.z, 0.95)
+			var s := 1.06 + sin(time * 12.0) * 0.02 if on else 1.0 + sin(time * 3.0) * 0.015
+			t.node.scale = Vector3(s, 1, s)
+	# production bars visibility
+	for ki in prods.size():
+		prods[ki].track.visible = prod_on(ki)
+		prods[ki].fill.visible = prod_on(ki)
+	# MAX over the stack and STALL FULL over the counter
+	var full: bool = player.stack.size() >= cap()
+	max_lbl.visible = full and state == "play"
+	if full:
+		var top := _back_slot(player, player.stack.size())
+		max_lbl.position = cam.unproject_position(top + Vector3(0, 0.35, 0)) - max_lbl.size / 2.0
+	var tf := table_stack.size() >= table_cap() and state == "play"
+	full_lbl.visible = tf
+	if tf:
+		full_lbl.position = cam.unproject_position(Vector3(TABLE.x, 2.4 + 2.0 * STEP, TABLE.y)) - full_lbl.size / 2.0
+
+func _camera(dt: float) -> void:
+	if player.is_empty():
+		return
+	var target := Vector3(clampf(player.x, -3.0, 3.0), 0, clampf(player.z, -5.0, 1.6) + 0.3)
+	cam_t = cam_t.lerp(target, minf(1.0, dt * 4.0))
+	var off := Vector3.ZERO
+	var roll := 0.0
+	if trauma > 0.0:
+		trauma = maxf(0.0, trauma - 1.3 * dt)
+		shake_t += dt * 30.0
+		var s := trauma * trauma
+		off = Vector3(0.22 * s * sin(shake_t * 1.7), 0.15 * s * sin(shake_t * 2.3), 0)
+		roll = 0.008 * s * sin(shake_t * 1.1)
+	cam.position = cam_t + CAM_OFF + off
+	cam.look_at(cam_t, Vector3.UP)
+	cam.rotation.z += roll
+
+# ================================================================ feel
+func _buzz(ms: int) -> void:
+	var now := Time.get_ticks_msec()
+	if now - last_buzz < 45:
+		return
+	last_buzz = now
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
+
+func _feel(t: float, ms: int) -> void:
+	trauma = minf(1.0, trauma + t)
+	_buzz(ms)
+
+func _add_cash(v: int) -> void:
+	cash += v
+	earned += v
+	_show_cash()
+	_buzz(6)
+	Sfx.play("cash", 1.0 + randf() * 0.2)
+	var tw := create_tween()
+	cash_lbl.pivot_offset = cash_lbl.size / 2.0
+	tw.tween_property(cash_lbl, "scale", Vector2(1.18, 1.18), 0.07)
+	tw.tween_property(cash_lbl, "scale", Vector2.ONE, 0.12)
+
+func _fly_bill(from: Vector3, to, value: int) -> void:
+	if bills_fly.size() >= BILL_MAX:
+		if value > 0:
+			_add_cash(value)
+		return
+	bills_fly.append({"from": from, "to": to, "t": 0.0, "value": value, "r": randf() * TAU})
+
+# ================================================================ ui
+func _style(bg: Color, radius := 28, border := Color.WHITE, bw := 5) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.set_corner_radius_all(radius)
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.shadow_color = Color(0, 0, 0, 0.25)
+	s.shadow_size = 0
+	s.shadow_offset = Vector2(0, 6)
+	s.content_margin_left = 22
+	s.content_margin_right = 22
+	s.content_margin_top = 8
+	s.content_margin_bottom = 10
+	return s
+
+func _label(text: String, size: int, c := Color.WHITE, outline := Color("#1a1440"), ow := 10) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", FONT)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", c)
+	l.add_theme_color_override("font_outline_color", outline)
+	l.add_theme_constant_override("outline_size", ow)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+func _build_ui() -> void:
+	ui = CanvasLayer.new()
+	add_child(ui)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(root)
+	var safe := DisplayServer.get_display_safe_area()
+	var top_pad := 18.0 + (safe.position.y * 720.0 / maxf(1.0, DisplayServer.screen_get_size().x) if OS.has_feature("mobile") else 0.0)
+	# cash pill
+	var cash_p := PanelContainer.new()
+	cash_p.add_theme_stylebox_override("panel", _style(Color(0.1, 0.08, 0.25, 0.6), 40))
+	cash_p.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	cash_p.position = Vector2(-130, top_pad)
+	cash_p.custom_minimum_size = Vector2(260, 0)
+	cash_lbl = _label("$0", 52, Color("#b6ff8a"), Color("#1d6b2a"), 14)
+	cash_p.add_child(cash_lbl)
+	root.add_child(cash_p)
+	# clock
+	clock_panel = PanelContainer.new()
+	clock_panel.add_theme_stylebox_override("panel", _style(Color(0.1, 0.08, 0.25, 0.6), 30))
+	clock_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	clock_panel.position = Vector2(-170, top_pad + 6)
+	clock_panel.custom_minimum_size = Vector2(150, 0)
+	clock_lbl = _label("0:00", 40)
+	clock_panel.add_child(clock_lbl)
+	root.add_child(clock_panel)
+	# level pill
+	var lv_p := PanelContainer.new()
+	lv_p.add_theme_stylebox_override("panel", _style(Color(0.1, 0.08, 0.25, 0.6), 30))
+	lv_p.position = Vector2(20, top_pad + 6)
+	lv_p.add_child(_label("LV %d" % lvl, 40, Color("#ffd23f")))
+	root.add_child(lv_p)
+	# goal bar
+	var gb := VBoxContainer.new()
+	gb.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	gb.position = Vector2(-250, top_pad + 110)
+	gb.custom_minimum_size = Vector2(500, 0)
+	goal_lbl = _label("", 30)
+	gb.add_child(goal_lbl)
+	goal_bar = ProgressBar.new()
+	goal_bar.show_percentage = false
+	goal_bar.custom_minimum_size = Vector2(500, 26)
+	var bg := _style(Color(0.1, 0.08, 0.25, 0.55), 14, Color.WHITE, 4)
+	bg.content_margin_top = 0
+	bg.content_margin_bottom = 0
+	var fg := _style(Color("#ffc23a"), 14, Color.WHITE, 4)
+	goal_bar.add_theme_stylebox_override("background", bg)
+	goal_bar.add_theme_stylebox_override("fill", fg)
+	gb.add_child(goal_bar)
+	root.add_child(gb)
+	hint_lbl = _label("", 26)
+	hint_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hint_lbl.position = Vector2(-340, -90)
+	hint_lbl.custom_minimum_size = Vector2(680, 60)
+	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(hint_lbl)
+	# joystick
+	joy_base = Panel.new()
+	var jb := StyleBoxFlat.new()
+	jb.bg_color = Color(1, 1, 1, 0.18)
+	jb.set_corner_radius_all(120)
+	jb.border_color = Color(1, 1, 1, 0.75)
+	jb.set_border_width_all(6)
+	joy_base.add_theme_stylebox_override("panel", jb)
+	joy_base.size = Vector2(220, 220)
+	joy_base.visible = false
+	joy_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(joy_base)
+	joy_knob = Panel.new()
+	var jk := StyleBoxFlat.new()
+	jk.bg_color = Color.WHITE
+	jk.set_corner_radius_all(60)
+	jk.shadow_color = Color(0, 0, 0, 0.25)
+	jk.shadow_offset = Vector2(0, 6)
+	jk.shadow_size = 2
+	joy_knob.add_theme_stylebox_override("panel", jk)
+	joy_knob.size = Vector2(96, 96)
+	joy_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	joy_base.add_child(joy_knob)
+	max_lbl = _label("MAX", 40, Color.WHITE, Color("#b3122e"), 12)
+	max_lbl.visible = false
+	root.add_child(max_lbl)
+	full_lbl = _label("STALL FULL", 36, Color.WHITE, Color("#b3122e"), 12)
+	full_lbl.visible = false
+	root.add_child(full_lbl)
+	_show_cash()
+
+func _show_cash() -> void:
+	cash_lbl.text = "$%d" % int(cash)
+
+func _update_goal() -> void:
+	goal_lbl.text = "SERVE %d / %d CUSTOMERS" % [mini(served, GOAL), GOAL]
+	goal_bar.max_value = GOAL
+	goal_bar.value = mini(served, GOAL)
+	clock_lbl.text = "%d:%02d" % [int(t_left) / 60, int(t_left) % 60]
+
+func _float_text(world: Vector3, text: String, c: Color, size := 36) -> void:
+	var l := _label(text, size, c, Color("#1a1440"), 12)
+	ui.add_child(l)
+	l.reset_size()
+	l.position = cam.unproject_position(world) - l.size / 2.0
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(l, "position:y", l.position.y - 120, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.35)
+	tw.chain().tween_callback(l.queue_free)
+
+func _show_card(kind: String, msg := "") -> void:
+	if card:
+		card.queue_free()
+	card = PanelContainer.new()
+	var st := _style(Color("#fff8e6"), 44, Color.WHITE, 8)
+	st.content_margin_left = 40
+	st.content_margin_right = 40
+	st.content_margin_top = 34
+	st.content_margin_bottom = 40
+	st.shadow_size = 12
+	card.add_theme_stylebox_override("panel", st)
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.custom_minimum_size = Vector2(600, 0)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 18)
+	card.add_child(vb)
+	var title := ""
+	var sub := ""
+	var btn := ""
+	var col := Color("#ffc23a")
+	match kind:
+		"ready":
+			title = theme.name.to_upper()
+			sub = "Serve %d customers in %d:%02d.\nDrag anywhere to walk, stack goods on your back, fill the stall, grab the cash and spend it on the pads." % [GOAL, int(t_left) / 60, int(t_left) % 60]
+			btn = "PLAY" if served == 0 else "CONTINUE"
+		"win":
+			title = "LEVEL %d DONE!" % lvl
+			sub = msg
+			btn = "NEXT LEVEL"
+			col = Color("#5fd35a")
+		"lose":
+			title = "TIME'S UP!"
+			sub = msg
+			btn = "TRY AGAIN"
+			col = Color("#ff6b6b")
+	var tl := _label(title, 64, col, Color("#1a1440"), 16)
+	vb.add_child(tl)
+	var sl := _label(sub, 30, Color("#3b3360"), Color(0, 0, 0, 0), 0)
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sl.custom_minimum_size = Vector2(520, 0)
+	vb.add_child(sl)
+	var b := Button.new()
+	b.text = btn
+	b.add_theme_font_override("font", FONT)
+	b.add_theme_font_size_override("font_size", 48)
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_outline_color", Color("#1d6b2a"))
+	b.add_theme_constant_override("outline_size", 12)
+	for s in ["normal", "hover", "pressed", "focus"]:
+		var bs := _style(Color("#5fd35a") if s != "pressed" else Color("#4cb847"), 34, Color("#2e8a35"), 0)
+		bs.shadow_size = 0
+		bs.content_margin_top = 18
+		bs.content_margin_bottom = 22
+		b.add_theme_stylebox_override(s, bs)
+	b.custom_minimum_size = Vector2(0, 110)
+	b.pressed.connect(_on_card_button.bind(kind))
+	vb.add_child(b)
+	ui.add_child(card)
+	card.reset_size()
+	card.position = (get_viewport().get_visible_rect().size - card.size) / 2.0 + Vector2(0, 80)
+	card.scale = Vector2(0.85, 0.85)
+	card.pivot_offset = card.size / 2.0
+	var tw := create_tween()
+	tw.tween_property(card, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _on_card_button(kind: String) -> void:
+	Sfx.play("pop", 1.2)
+	match kind:
+		"ready":
+			card.queue_free()
+			card = null
+			state = "play"
+			hint_lbl.text = "Stand on a pad to buy. Helpers can be hired any time."
+			var tw := create_tween()
+			tw.tween_interval(6.0)
+			tw.tween_property(hint_lbl, "modulate:a", 0.0, 0.6)
+		_:
+			get_tree().reload_current_scene()
+
+func _level_done() -> void:
+	finished = true
+	state = "end"
+	_set_anim(player, "Cheer")
+	_feel(0.8, 60)
+	Sfx.play("win")
+	var used := TIME - t_left
+	var stars := 3 if t_left > TIME * 0.35 else (2 if t_left > TIME * 0.12 else 1)
+	_save_json(PROG_PATH, {"lvl": lvl + 1})
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	var next_name: String = FarmData.THEMES[lvl % FarmData.THEMES.size()].name
+	_show_card("win", "%s\nAll %d customers served in %d:%02d.\nNext up: %s." % ["★".repeat(stars) + "☆".repeat(3 - stars), GOAL, int(used) / 60, int(used) % 60, next_name])
+
+func _time_up() -> void:
+	state = "end"
+	_feel(0.7, 80)
+	Sfx.play("lose")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	_show_card("lose", "You served %d of %d customers.\nUpgrade production and hire helpers earlier to keep the queue moving." % [served, GOAL])
+
+# ================================================================ input: floating joystick
+func _unhandled_input(event: InputEvent) -> void:
+	if state != "play":
+		return
+	if event is InputEventScreenTouch:
+		var e := event as InputEventScreenTouch
+		if e.pressed and joy_id < 0:
+			joy_id = e.index
+			joy_origin = e.position
+			joy_base.position = e.position - joy_base.size / 2.0
+			joy_knob.position = (joy_base.size - joy_knob.size) / 2.0
+			joy_base.visible = true
+		elif not e.pressed and e.index == joy_id:
+			joy_id = -1
+			joy = Vector2.ZERO
+			joy_base.visible = false
+	elif event is InputEventScreenDrag:
+		var e := event as InputEventScreenDrag
+		if e.index != joy_id:
+			return
+		var d := e.position - joy_origin
+		var R_ := 90.0
+		if d.length() > R_:
+			d = d.normalized() * R_
+		joy = d / R_
+		joy_knob.position = (joy_base.size - joy_knob.size) / 2.0 + d
+
+# ================================================================ test hooks
+func debug_state() -> Dictionary:
+	return {"state": state, "cash": cash, "served": served, "stack": player.stack.size(), "table": table_stack.size(), "helpers": helpers.size(), "items": items.size(), "customers": customers.size(), "t_left": t_left}

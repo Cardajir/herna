@@ -1,0 +1,108 @@
+# Plays Farm Rush through real touch events and saves screenshots.
+# xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tests/playtest.gd -- [lvl] [outdir]
+extends SceneTree
+
+var main: Node
+var failed := 0
+var out_dir := "/tmp/fr"
+const FWD := Vector2(-0.416, -0.909)
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	var lvl := int(args[0]) if args.size() > 0 else 1
+	if args.size() > 1:
+		out_dir = args[1]
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	if FileAccess.file_exists("user://farm_save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://farm_save.json"))
+	var f := FileAccess.open("user://progress.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"lvl": lvl}))
+	f = null
+	root.size = Vector2i(390, 844)
+	await process_frame
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await frames(20)
+	await shot("0_start")
+	main._on_card_button("ready")
+	await frames(5)
+	# newcomer route: pile -> stall -> money -> first pad
+	var k0: Dictionary = main.kinds[0]
+	await walk_to(k0.x, k0.z + 0.8, 12.0)
+	await secs(4.0)
+	check(main.player.stack.size() > 0, "picked goods at the pile")
+	await shot("1_carry")
+	await walk_to(2.2, 2.3, 16.0)
+	await secs(2.0)
+	check(main.table_stack.size() > 0 or main.served > 0, "dropped goods on the counter")
+	await secs(5.0)
+	await shot("2_stall")
+	check(main.served > 0, "a customer was served")
+	await walk_to(-0.6, 2.4, 6.0)
+	await secs(2.5)
+	check(main.cash > 0, "collected cash")
+	await shot("3_cash")
+	# buy the first pad with real money plus a top-up, then a helper
+	main.cash += 2000
+	var t: Dictionary = main._visible_tiles()[0]
+	await walk_to(t.x, t.z, 8.0)
+	await secs(3.0)
+	check(main.has(t.id), "bought %s" % t.id)
+	await walk_to(main.R.hire.x, main.R.hire.z, 8.0)
+	await secs(3.0)
+	check(main.helpers.size() == 1, "hired a helper")
+	await walk_to(0, -0.5, 6.0)
+	await secs(8.0)
+	await shot("4_helper")
+	print("STATE ", main.debug_state())
+	print("Results: %d failed" % failed)
+	quit(1 if failed > 0 else 0)
+
+func check(ok: bool, label: String) -> void:
+	print(("PASS " if ok else "FAIL ") + label)
+	if not ok:
+		failed += 1
+
+func frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func secs(s: float) -> void:
+	await create_timer(s).timeout
+
+func shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	if img:
+		img.save_png("%s/%s.png" % [out_dir, name])
+
+func touch(pos: Vector2, pressed: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.position = pos
+	e.pressed = pressed
+	Input.parse_input_event(e)
+
+func drag(pos: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = 0
+	e.position = pos
+	Input.parse_input_event(e)
+
+## Steer with the on-screen joystick, re-aiming every few frames like a player would.
+func walk_to(x: float, z: float, timeout: float) -> void:
+	var o := Vector2(360, 1100)
+	touch(o, true)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < timeout * 1000:
+		var d := Vector2(x - main.player.x, z - main.player.z)
+		if d.length() < 0.25:
+			break
+		d = d.normalized()
+		var rg := Vector2(-FWD.y, FWD.x)
+		var j := Vector2(d.dot(rg), -d.dot(FWD))
+		drag(o + j * 80.0)
+		await frames(3)
+	touch(o, false)
+	await frames(2)
+	print("  walk_to (%.1f, %.1f) ended at (%.2f, %.2f)" % [x, z, main.player.x, main.player.z])

@@ -1,0 +1,1 @@
+pad = box(2.0, 2.0, 0.06, z0=0) | bevel(vertical, 0.35, segs=4) | mat("pad_cream", color=(1.0, 0.97, 0.88), roughness=0.6)

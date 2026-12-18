@@ -1,0 +1,2 @@
+bill = box(0.62, 0.32, 0.05, z0=0) | bevel(vertical, 0.03) | mat("bill_green", color=(0.36, 0.78, 0.33), roughness=0.6)
+mark = cyl(0.09, 0.012, segs=20, at=(0, 0, 0.056)) | mat("bill_dark", color=(0.18, 0.52, 0.22), roughness=0.6)
