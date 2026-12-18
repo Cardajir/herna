@@ -37,7 +37,7 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/herna\/assets\//, /\.(?:js|css|png|woff2?|webmanifest)$/],
+        navigateFallbackDenylist: [/^\/herna\/assets\//, /^\/herna\/farm-rush\//, /\.(?:js|css|png|woff2?|webmanifest)$/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
