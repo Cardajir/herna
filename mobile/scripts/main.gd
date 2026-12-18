@@ -3,11 +3,8 @@
 ## Goal of every level: serve GOAL customers before the clock runs out.
 extends Node3D
 
-const HUE_SHADER := preload("res://scripts/hue.gdshader")
-const FARMER := preload("res://assets/kaykit/characters/Rogue_Hooded.glb")
 const FONT := preload("res://assets/fonts/LilitaOne.woff2")
-const HIDE := ["Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Throwable"]
-const SC := "res://assets/sculta/"
+const W := "res://assets/models/world/"
 const YX := 7.2
 const YZ0 := -8.8
 const YZ1 := 4.0
@@ -22,7 +19,6 @@ const SAVE_PATH := "user://farm_save.json"
 const PROG_PATH := "user://progress.json"
 const MAX_ITEMS := 160
 const BILL_MAX := 120
-const CUST_HUES := [215.0, 0.0, 285.0, 195.0]
 
 # ---------------------------------------------------------------- level
 var lvl := 1
@@ -61,7 +57,8 @@ var table2_node: Node3D = null
 var shop_node: Node3D = null
 var ads_nodes: Array = []
 var decor_crates: Array = []
-var hue_mats := {}
+var chars: Array = []
+var shop_props: Array = []
 var item_mm: Array = [] # per kind: Array of MultiMeshInstance3D (one per mesh part)
 var bill_mm: Array = []
 var time := 0.0
@@ -111,7 +108,7 @@ func _ready() -> void:
 	_build_ground()
 	_build_world()
 	_build_ui()
-	player = _make_char(-1.0)
+	player = _make_char(theme.player)
 	player.x = 0.0
 	player.z = -0.5
 	for id in bought.keys():
@@ -351,17 +348,24 @@ func _checker_tex(a: Color, b: Color, n := 4, grout := 0) -> ImageTexture:
 # ================================================================ environment
 func _build_env() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#9fd77a")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.background_mode = Environment.BG_SKY
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = theme.sky.darkened(0.15)
+	sky_mat.sky_horizon_color = theme.sky.lightened(0.35)
+	sky_mat.ground_horizon_color = theme.sky.lightened(0.35)
+	sky_mat.ground_bottom_color = theme.grass[0]
+	env.sky = Sky.new()
+	env.sky.sky_material = sky_mat
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.35
 	env.ambient_light_color = Color("#ffe9cc")
-	env.ambient_light_energy = 0.32
+	env.ambient_light_energy = 0.4
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.92
+	env.tonemap_exposure = 0.82
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.25
 	env.adjustment_contrast = 1.14
-	env.adjustment_brightness = 0.96
+	env.adjustment_brightness = 0.93
 	env.fog_enabled = false
 	env.fog_light_color = Color("#bfe6a0")
 	env.fog_density = 0.004
@@ -371,7 +375,8 @@ func _build_env() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, 35, 0)
 	sun.light_color = Color("#fff1d6")
-	sun.light_energy = 1.05
+	sun.light_energy = 1.0
+	sun.shadow_blur = 1.5
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 40.0
 	add_child(sun)
@@ -381,53 +386,76 @@ func _build_env() -> void:
 	add_child(cam)
 
 func _build_ground() -> void:
-	var grass := MeshInstance3D.new()
+	var outside := MeshInstance3D.new()
 	var gm := PlaneMesh.new()
 	gm.size = Vector2(140, 140)
-	grass.mesh = gm
+	outside.mesh = gm
 	var gmat := _mat(Color.WHITE)
-	gmat.albedo_texture = _noise_tex(Color("#5fa63f"), Color("#79bd52"), 0.04)
-	gmat.uv1_scale = Vector3(18, 18, 1)
-	grass.material_override = gmat
-	grass.position.y = -0.03
-	add_child(grass)
+	match theme.outside:
+		"cobble":
+			gmat.albedo_texture = _checker_tex(theme.grass[0], theme.grass[1], 8, 3)
+			gmat.uv1_scale = Vector3(60, 60, 1)
+		_:
+			gmat.albedo_texture = _noise_tex(theme.grass[0], theme.grass[1], 0.04)
+			gmat.uv1_scale = Vector3(18, 18, 1)
+	outside.material_override = gmat
+	outside.position.y = -0.03
+	add_child(outside)
+	if theme.outside == "sand":
+		# a desert highway behind the queue
+		var road := MeshInstance3D.new()
+		var rm := BoxMesh.new()
+		rm.size = Vector3(140, 0.04, 4.6)
+		road.mesh = rm
+		road.material_override = _mat(Color("#3b3b40"), 0.9)
+		road.position = Vector3(0, -0.01, 11.5)
+		add_child(road)
+		for i in 30:
+			var d := MeshInstance3D.new()
+			var dm := BoxMesh.new()
+			dm.size = Vector3(1.6, 0.05, 0.16)
+			d.mesh = dm
+			d.material_override = _mat(Color("#f3c740"), 0.6)
+			d.position = Vector3(-45 + i * 3.2, 0.0, 11.5)
+			add_child(d)
 	var yard := MeshInstance3D.new()
 	var ym := BoxMesh.new()
 	ym.size = Vector3(YX * 2, 0.06, YZ1 - YZ0)
 	yard.mesh = ym
 	var ymat := _mat(Color.WHITE, 0.95)
-	match theme.floor:
+	match theme.yard:
 		"dirt":
 			ymat.albedo_texture = _noise_tex(Color("#c99560"), Color("#dcae74"), 0.09)
 			ymat.uv1_scale = Vector3(5, 5, 1)
 		"tiles":
-			ymat.albedo_texture = _checker_tex(Color("#cfc2a8"), Color("#bcae93"), 4, 3)
+			ymat.albedo_texture = _checker_tex(Color("#c98c66"), Color("#b77a55"), 4, 3)
 			ymat.uv1_scale = Vector3(5, 5, 1)
-			ymat.roughness = 0.55
-		_:
-			ymat.albedo_texture = _checker_tex(Color("#e8dcc4"), Color("#b8574a"), 8, 0)
-			ymat.uv1_scale = Vector3(3, 3, 1)
 			ymat.roughness = 0.5
+		_:
+			ymat.albedo_texture = _checker_tex(Color("#e6dccb"), Color("#3f6670"), 8, 0)
+			ymat.uv1_scale = Vector3(3, 3, 1)
+			ymat.roughness = 0.35
 	yard.material_override = ymat
 	yard.position = Vector3(0, 0, (YZ0 + YZ1) / 2.0)
 	add_child(yard)
-	# fence made of Sculta segments, with a gap for the counters
+	# themed fence segments, with a gap for the counters
 	var lines := [[Vector2(-YX, YZ0), Vector2(YX, YZ0)], [Vector2(-YX, YZ0), Vector2(-YX, YZ1)], [Vector2(YX, YZ0), Vector2(YX, YZ1)],
 		[Vector2(-YX, YZ1), Vector2(0.5, YZ1)], [Vector2(6.6, YZ1), Vector2(YX, YZ1)]]
+	var fl: float = theme.fence_len
 	for ln in lines:
 		var a: Vector2 = ln[0]
 		var b: Vector2 = ln[1]
-		var n := maxi(1, int(round(a.distance_to(b) / 1.4)))
+		var n := maxi(1, int(round(a.distance_to(b) / fl)))
 		var seg := a.distance_to(b) / n
 		var ang := -atan2(b.y - a.y, b.x - a.x)
 		for i in n:
 			var c := a.lerp(b, (i + 0.5) / n)
-			var f := _inst(SC + "fence.glb", Vector3(c.x, 0, c.y), 1.0, rad_to_deg(ang))
-			f.scale = Vector3(seg / 1.4, 1, 1)
-	# soil plots for the veggie farm
-	if theme.floor == "dirt":
+			var f := _inst(theme.fence, Vector3(c.x, 0, c.y), 1.0, rad_to_deg(ang))
+			f.scale = Vector3(seg / fl, 1, 1)
+	# soil beds for the veggie farm
+	if theme.yard == "dirt":
 		var smat := _mat(Color.WHITE, 1.0)
-		smat.albedo_texture = _noise_tex(Color("#6b3f22"), Color("#8a5632"), 0.12, 128)
+		smat.albedo_texture = _noise_tex(Color("#5e3820"), Color("#7a4a2c"), 0.12, 128)
 		for k in kinds:
 			var p := MeshInstance3D.new()
 			var pm := BoxMesh.new()
@@ -436,13 +464,23 @@ func _build_ground() -> void:
 			p.material_override = smat
 			p.position = Vector3(k.px, 0.06, k.pz)
 			add_child(p)
+			for r in 6:
+				var row := MeshInstance3D.new()
+				var rmesh := BoxMesh.new()
+				rmesh.size = Vector3(3.4, 0.1, 0.22)
+				row.mesh = rmesh
+				row.material_override = _mat(Color("#6b4026"), 1.0)
+				row.position = Vector3(k.px, 0.16, k.pz - 1.4 + r * 0.56)
+				add_child(row)
 
 func _build_world() -> void:
 	# counters: the Sculta market stall, turned to face the yard
-	_inst(SC + "stall.glb", Vector3(TABLE.x, 0, TABLE.y), 0.95, 180.0)
-	decor_crates = [_inst(FarmData.R + "crate.gltf", Vector3(4.4, 0, 4.0), 0.42, 18), _inst(FarmData.R + "crate.gltf", Vector3(5.3, 0, 4.1), 0.42, -10),
-		_inst(FarmData.R + "crate.gltf", Vector3(4.85, 0.39, 4.0), 0.42, 5)]
-	var sign := _inst(SC + "sign.glb", Vector3(-3.6, 0, 5.4), 0.8, 0.0)
+	_inst(theme.stall, Vector3(TABLE.x, 0, TABLE.y), 0.95, 180.0)
+	var first_item: String = kinds[0].item
+	decor_crates = [_inst(first_item, Vector3(4.4, 0, 4.0), 0.9, 18), _inst(first_item, Vector3(5.4, 0, 4.1), 0.9, -10),
+		_inst(first_item, Vector3(4.9, 0.32, 4.0), 0.9, 5)]
+	_inst(W + "money_tray.glb", Vector3(MONEY.x, 0.03, MONEY.y), 1.0, 0.0)
+	var sign := _inst(W + "sign_board.glb", Vector3(-3.6, 0, 5.4), 0.8, 0.0)
 	var title := Label3D.new()
 	title.text = theme.name.to_upper()
 	title.font = FONT
@@ -455,22 +493,12 @@ func _build_world() -> void:
 	sign.add_child(title)
 	for d in theme.decor:
 		_inst(d[0], Vector3(d[1], 0, d[2]), d[3], d[4])
-	var trees := [[-12.0, -12.0, 3.6, "trees_A_medium"], [-4.0, -13.0, 4.0, "trees_B_large"], [5.0, -13.0, 3.6, "trees_A_medium"], [12.0, -9.0, 3.8, "trees_B_large"],
-		[-12.5, 8.0, 3.4, "trees_A_medium"], [12.0, 9.0, 3.6, "trees_A_medium"], [-9.0, 11.5, 3.0, "tree_single_A"], [11.0, 0.5, 2.6, "tree_single_A"]]
-	for t in trees:
-		_inst(FarmData.HX + t[3] + ".gltf", Vector3(t[0], 0, t[1]), t[2], randf() * 360.0)
 	# goods: one MultiMesh per mesh part, normalised to a common footprint
 	var heights := []
 	for k in kinds:
 		var parts := []
-		var y := 0.0
-		for path in k.item:
-			var pp := _mesh_parts(path)
-			var a := _parts_aabb(pp)
-			for p in pp:
-				parts.append([p[0], Transform3D(Basis(), Vector3(0, y, 0)) * p[1]])
-			if path.ends_with("plate.gltf"):
-				y += a.end.y - 0.02
+		for p in _mesh_parts(k.item):
+			parts.append(p)
 		var bb := _parts_aabb(parts)
 		var foot := maxf(bb.size.x, bb.size.z)
 		var s := 0.66 / foot
@@ -482,7 +510,7 @@ func _build_world() -> void:
 		heights.append(bb.size.y * s)
 		item_mm.append(_mm_for(parts, MAX_ITEMS))
 	STEP = heights.max() + 0.02
-	bill_mm = _mm_for(_mesh_parts(SC + "bill.glb"), BILL_MAX + 60)
+	bill_mm = _mm_for(_mesh_parts(W + "bill.glb"), BILL_MAX + 60)
 	# producers
 	for ki in kinds.size():
 		var k: Dictionary = kinds[ki]
@@ -497,13 +525,8 @@ func _build_world() -> void:
 					p.cells.append({"x": k.px - 1.4 + c * 0.56 + randf_range(-0.05, 0.05), "z": k.pz - 1.4 + r * 0.56 + randf_range(-0.05, 0.05), "ry": randf() * TAU,
 						"s": 1.0 if prod_on(ki) else 0.0, "ph": randf() * 6.0})
 		else:
-			var m := _inst(k.machine, Vector3(k.px, 0, k.pz), 0.8, theme.ry)
+			var m := _inst(k.machine, Vector3(k.px, 0, k.pz), 0.9, theme.ry)
 			m.visible = prod_on(ki)
-			if k.machine.ends_with("stove_single.gltf"):
-				var pot := _inst(FarmData.R + "pot_A_stew.gltf", Vector3.ZERO, 1.0)
-				remove_child(pot)
-				m.add_child(pot)
-				pot.position = Vector3(0, 1.21, 0)
 			p.machine = m
 		# production bar
 		var track := MeshInstance3D.new()
@@ -537,7 +560,7 @@ const PAD_COLORS := {"prod": Color("#5fbf4a"), "tree": Color("#8f6bd8"), "shop":
 func _make_pad(t: Dictionary) -> void:
 	var root := Node3D.new()
 	add_child(root)
-	var base := _inst(SC + "pad.glb", Vector3.ZERO, 1.0)
+	var base := _inst(W + "pad.glb", Vector3.ZERO, 1.0)
 	remove_child(base)
 	root.add_child(base)
 	var col: Color = PAD_COLORS[t.kind]
@@ -592,48 +615,74 @@ func _draw_pad(t: Dictionary) -> void:
 	t.price.text = "$%d" % ceili(t.left)
 
 # ================================================================ characters
-func _hue_mat(src: Material, hue: float) -> ShaderMaterial:
-	var tex: Texture2D = (src as StandardMaterial3D).albedo_texture if src is StandardMaterial3D else null
-	var key := "%s_%d" % [str(tex.get_rid()) if tex else "none", int(hue)]
-	if hue_mats.has(key):
-		return hue_mats[key]
-	var m := ShaderMaterial.new()
-	m.shader = HUE_SHADER
-	m.set_shader_parameter("albedo_tex", tex)
-	m.set_shader_parameter("hue", hue)
-	hue_mats[key] = m
-	return m
-
-func _make_char(hue: float, s := 1.0) -> Dictionary:
+## Sculta people are jointed: leg_l, leg_r, arm_l, arm_r and head_group have their origin at
+## the hip, shoulder or neck, so swinging them about X gives a walk cycle without a skeleton.
+func _make_char(path: String, s := 1.0) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
-	var model: Node3D = FARMER.instantiate()
-	model.scale = Vector3.ONE * 0.6 * s
+	var model: Node3D = (load(path) as PackedScene).instantiate()
+	model.scale = Vector3.ONE * 0.82 * s
 	root.add_child(model)
-	for m in model.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		if mi.name in HIDE:
-			mi.visible = false
-			continue
-		if hue >= 0.0 and mi.mesh:
-			for i in mi.mesh.get_surface_count():
-				mi.set_surface_override_material(i, _hue_mat(mi.mesh.surface_get_material(i), hue))
-	var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
-	for a in ["Unarmed_Idle", "Running_A", "Walking_A", "Cheer"]:
-		ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-	ap.play("Unarmed_Idle")
-	ap.seek(randf() * 1.5, true)
-	return {"root": root, "ap": ap, "cur": "Unarmed_Idle", "x": 0.0, "z": 0.0, "yaw": 0.0, "stack": [], "lx": 0.0, "lz": 0.0, "vx": 0.0, "vz": 0.0, "tk": -1}
+	for m in model.find_children("*", "GeometryInstance3D", true, false):
+		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var ch := {"root": root, "model": model, "anim": "idle", "aspeed": 1.0, "ph": randf() * TAU, "t0": randf() * 10.0,
+		"x": 0.0, "z": 0.0, "yaw": 0.0, "stack": [], "lx": 0.0, "lz": 0.0, "vx": 0.0, "vz": 0.0, "tk": -1}
+	for n in ["leg_l", "leg_r", "arm_l", "arm_r", "head_group"]:
+		ch[n] = model.find_child(n, true, false)
+	chars.append(ch)
+	return ch
+
+func _free_char(ch: Dictionary) -> void:
+	chars.erase(ch)
+	ch.root.queue_free()
 
 func _set_anim(ch: Dictionary, name: String, speed := 1.0) -> void:
-	if ch.cur != name:
-		ch.ap.play(name, 0.15)
-		ch.cur = name
-	ch.ap.speed_scale = speed
+	ch.anim = name
+	ch.aspeed = speed
+
+func _animate(ch: Dictionary, dt: float) -> void:
+	var mode: String = ch.anim
+	var t: float = time + ch.t0
+	var sw := 0.0
+	var amp := 0.0
+	if mode == "run":
+		ch.ph += dt * 10.5 * ch.aspeed
+		amp = 0.8
+	elif mode == "walk":
+		ch.ph += dt * 7.0 * ch.aspeed
+		amp = 0.5
+	sw = sin(ch.ph)
+	var m: Node3D = ch.model
+	var carrying: bool = not ch.stack.is_empty() or (ch.has("held") and not ch.held.is_empty())
+	if mode == "cheer":
+		var j := absf(sin(t * 7.0))
+		m.position.y = j * 0.22
+		m.rotation.x = 0.0
+		for side in [["arm_l", 1.0], ["arm_r", -1.0]]:
+			var a: Node3D = ch[side[0]]
+			if a:
+				a.rotation = Vector3(0, 0, side[1] * (2.6 + sin(t * 14.0) * 0.25))
+		for leg in ["leg_l", "leg_r"]:
+			if ch[leg]:
+				ch[leg].rotation = Vector3.ZERO
+		return
+	m.position.y = absf(sw) * (0.07 if mode == "run" else 0.035) if amp > 0.0 else sin(t * 2.2) * 0.008
+	m.rotation.x = lerpf(m.rotation.x, 0.12 if mode == "run" else 0.0, minf(1.0, dt * 8.0))
+	if ch.leg_l:
+		ch.leg_l.rotation.x = sw * amp
+	if ch.leg_r:
+		ch.leg_r.rotation.x = -sw * amp
+	var arm_base := -0.55 if carrying else 0.0
+	var arm_amp := amp * (0.25 if carrying else 0.85)
+	if ch.arm_l:
+		ch.arm_l.rotation = Vector3(arm_base - sw * arm_amp + (0.0 if amp > 0 else sin(t * 2.2) * 0.03), 0, 0.12 if carrying else 0.0)
+	if ch.arm_r:
+		ch.arm_r.rotation = Vector3(arm_base + sw * arm_amp + (0.0 if amp > 0 else sin(t * 2.2 + 1.0) * 0.03), 0, -0.12 if carrying else 0.0)
+	if ch.head_group:
+		ch.head_group.rotation = Vector3(sin(t * 1.3) * 0.04, sin(t * 0.7) * 0.18 if amp == 0.0 else 0.0, 0)
 
 func _add_helper(i: int) -> void:
-	var hues := [theme.helper_hue, 55.0, 190.0, 95.0, 260.0, 330.0]
-	var h := _make_char(hues[i % hues.size()])
+	var h := _make_char(theme.helper)
 	h.x = R.hire.x
 	h.z = R.hire.z
 	h.mode = "collect"
@@ -648,9 +697,9 @@ func _move_char(ch: Dictionary, mx: float, mz: float, sp: float, dt: float) -> v
 		ch.z = clampf(ch.z + mz * sp * dt, YZ0 + 0.5, DROP.y + 0.25)
 		var target := atan2(mx, mz)
 		ch.yaw = lerp_angle(ch.yaw, target, minf(1.0, dt * 14.0))
-		_set_anim(ch, "Running_A", clampf(l * sp / 4.3, 0.6, 1.4))
+		_set_anim(ch, "run", clampf(l * sp / 4.3, 0.6, 1.4))
 	else:
-		_set_anim(ch, "Unarmed_Idle")
+		_set_anim(ch, "idle")
 	ch.vx += (mx * sp - ch.vx) * minf(1.0, dt * 6.0)
 	ch.vz += (mz * sp - ch.vz) * minf(1.0, dt * 6.0)
 	ch.lx += (-ch.vx * 0.5 - ch.lx) * minf(1.0, dt * 5.0)
@@ -784,11 +833,12 @@ func _unlock(t: Dictionary) -> void:
 
 func _rep_visual(id: String) -> void:
 	if id == "shop" and lv("shop") >= 1:
-		if shop_node == null:
-			shop_node = _inst(SC + "barn.glb", Vector3(3.6, 0, 9.6), 0.5, 180.0)
-		shop_node.scale = Vector3.ONE * (0.5 + mini(10, lv("shop")) * 0.035)
+		if shop_props.is_empty():
+			for d in theme.shop_props:
+				shop_props.append(_inst(d[0], Vector3(d[1], 0, d[2]), d[3], d[4]))
 	if id == "ads" and lv("ads") >= 1 and ads_nodes.is_empty():
-		ads_nodes = [_inst(SC + "props.glb", Vector3(9.3, 0, 6.2), 1.0, 30.0), _inst(SC + "silo.glb", Vector3(10.6, 0, 8.2), 0.6, 0.0)]
+		for d in theme.ads_props:
+			ads_nodes.append(_inst(d[0], Vector3(d[1], 0, d[2]), d[3], d[4]))
 
 func _apply_unlock(id: String, anim: bool) -> void:
 	for ki in kinds.size():
@@ -804,9 +854,9 @@ func _apply_unlock(id: String, anim: bool) -> void:
 		for d in decor_crates:
 			d.queue_free()
 		decor_crates.clear()
-		table2_node = _inst(SC + "stall.glb", Vector3(TABLE2.x, 0, TABLE2.y), 0.95, 180.0)
+		table2_node = _inst(theme.stall, Vector3(TABLE2.x, 0, TABLE2.y), 0.95, 180.0)
 	if id == "cashier" and cashier == null:
-		cashier = _make_char(50.0)
+		cashier = _make_char(theme.cashier)
 		cashier.x = MONEY.x - 1.1
 		cashier.z = MONEY.y - 0.2
 		cashier.yaw = 0.6
@@ -824,7 +874,7 @@ func _qpos(i: int) -> Vector2:
 func _spawn_customer() -> void:
 	var vip := randf() < lv("ads") * 0.06
 	var want := 1 + int(randf() * (1.6 + (1.0 if has("stall") else 0.0) + lv("ads") * 0.35 + mini(2, cycle))) + (2 if vip else 0)
-	var c := _make_char(45.0 if vip else CUST_HUES[randi() % CUST_HUES.size()], 1.12 if vip else 1.0)
+	var c := _make_char(theme.customers[randi() % theme.customers.size()], 1.12 if vip else 1.0)
 	c.vip = vip
 	c.want = want
 	c.got = 0
@@ -843,14 +893,14 @@ func _walk_to(c: Dictionary, tx: float, tz: float, dt: float, sp := 3.4) -> bool
 	var l := d.length()
 	if l < 0.05:
 		c.moving = false
-		_set_anim(c, "Unarmed_Idle")
+		_set_anim(c, "idle")
 		return true
 	var s := minf(l, sp * dt)
 	c.x += d.x / l * s
 	c.z += d.y / l * s
 	c.yaw = lerp_angle(c.yaw, atan2(d.x, d.y), minf(1.0, dt * 12.0))
 	c.moving = true
-	_set_anim(c, "Walking_A", 1.5)
+	_set_anim(c, "walk", 1.5)
 	return false
 
 # ================================================================ loop
@@ -992,7 +1042,7 @@ func _step(dt: float) -> void:
 		elif c.leg == 1 and _walk_to(c, -10.0, 9.0, dt, 3.2):
 			for h in c.held:
 				items.erase(h)
-			c.root.queue_free()
+			_free_char(c)
 			customers.remove_at(i)
 	# tweens
 	for it in items:
@@ -1077,9 +1127,9 @@ func _draw(dt: float) -> void:
 			mm.visible_instance_count = 36
 			for i in p.cells.size():
 				var c: Dictionary = p.cells[i]
-				var s: float = (c.s * (0.62 + sin(time * 2.0 + c.ph) * 0.02)) if on else 0.0
+				var s: float = (c.s * (1.0 + sin(time * 2.0 + c.ph) * 0.03)) if on else 0.0
 				var b := Basis(Vector3.UP, c.ry).rotated(Vector3.FORWARD, sin(time * 1.5 + c.ph) * 0.06).scaled(Vector3.ONE * maxf(s, 0.0001))
-				mm.set_instance_transform(i, Transform3D(b, Vector3(c.x, 0.14, c.z)) * local)
+				mm.set_instance_transform(i, Transform3D(b, Vector3(c.x, 0.2, c.z)) * local)
 	# goods
 	var counts := []
 	counts.resize(kinds.size())
@@ -1122,6 +1172,8 @@ func _draw(dt: float) -> void:
 			mm.set_instance_transform(i, mats[i] * local)
 		mm.visible_instance_count = b
 	# characters
+	for ch in chars:
+		_animate(ch, dt)
 	for c in customers:
 		c.root.position = Vector3(c.x, 0.03, c.z)
 		c.root.rotation.y = c.yaw
@@ -1418,7 +1470,7 @@ func _on_card_button(kind: String) -> void:
 func _level_done() -> void:
 	finished = true
 	state = "end"
-	_set_anim(player, "Cheer")
+	_set_anim(player, "cheer")
 	_feel(0.8, 60)
 	Sfx.play("win")
 	var used := TIME - t_left

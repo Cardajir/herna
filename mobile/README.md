@@ -18,7 +18,9 @@ xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/
 godot --headless --fixed-fps 20 --path mobile --script res://tests/balance.gd -- 3                         # balance bot for level 3
 ```
 
-Models in `assets/sculta` are made with [Sculta](https://github.com/wrong-nebula/sculta): edit the `.sculta` file and run
-`npx -y sculta-3d eval --scene --out barn.glb barn.sculta`.
+Every model is made with [Sculta](https://github.com/wrong-nebula/sculta) from two generators: `assets/sculta/gen_people.py`
+(27 jointed people, three themed casts) and `assets/sculta/gen_world.py` (goods, crops, machines, counters, fences and scenery).
+Run `python3 assets/sculta/gen_world.py assets/models/world` (set `ONLY=<name>` to rebuild one model, `RENDER=1` for previews).
+People have pivoted `leg_l`, `leg_r`, `arm_l`, `arm_r` and `head_group` nodes; `main.gd` animates them procedurally.
 
 `android/sideload.keystore` (password `android`) signs sideload builds so updates install over each other. Use your own secret key before publishing to Google Play.

@@ -1,2 +1,0 @@
-posts = [box(0.18, 0.18, 2.6, z0=0, at=(x, 0, 0)) for x in [-1.9, 1.9]] | mat("sign_post", color=(0.55, 0.34, 0.19), roughness=0.8)
-board = box(4.4, 0.16, 1.1, at=(0, 0, 2.05)) | bevel(vertical, 0.08) | mat("sign_board", color=(0.98, 0.9, 0.66), roughness=0.7)

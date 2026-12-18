@@ -1,3 +1,0 @@
-# One 1.4 m fence segment along +X, posts at both ends.
-posts = [box(0.16, 0.16, 0.95, z0=0, at=(x, 0, 0)) | bevel(vertical, 0.03) for x in [-0.7, 0.7]] | mat("fence_post", color=(0.62, 0.4, 0.23), roughness=0.8)
-rails = [box(1.5, 0.08, 0.13, at=(0, 0, z)) for z in [0.38, 0.72]] | mat("fence_rail", color=(0.74, 0.5, 0.3), roughness=0.8)

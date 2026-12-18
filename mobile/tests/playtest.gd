@@ -48,9 +48,10 @@ func _initialize() -> void:
 	await walk_to(t.x, t.z, 8.0)
 	await secs(3.0)
 	check(main.has(t.id), "bought %s" % t.id)
+	var h0: int = main.helpers.size()
 	await walk_to(main.R.hire.x, main.R.hire.z, 8.0)
 	await secs(3.0)
-	check(main.helpers.size() == 1, "hired a helper")
+	check(main.helpers.size() > h0, "hired a helper")
 	await walk_to(0, -0.5, 6.0)
 	await secs(8.0)
 	await shot("4_helper")
@@ -67,8 +68,11 @@ func frames(n: int) -> void:
 	for i in n:
 		await process_frame
 
+## Wait in game time (main clamps dt, so wall-clock waits are too short on slow renderers).
 func secs(s: float) -> void:
-	await create_timer(s).timeout
+	var end: float = main.time + s
+	while main.time < end:
+		await process_frame
 
 func shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -93,8 +97,10 @@ func drag(pos: Vector2) -> void:
 func walk_to(x: float, z: float, timeout: float) -> void:
 	var o := Vector2(360, 1100)
 	touch(o, true)
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < timeout * 1000:
+	# budget in game frames, so slow software rendering does not cut walks short
+	var n := 0
+	while n < int(timeout * 60.0 / 3.0):
+		n += 1
 		var d := Vector2(x - main.player.x, z - main.player.z)
 		if d.length() < 0.25:
 			break
