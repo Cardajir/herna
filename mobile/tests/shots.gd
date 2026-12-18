@@ -22,6 +22,21 @@ func _initialize() -> void:
 	for i in 40:
 		await process_frame
 	await _shot(main, out + "/a_start.png")
+	# hold a finger down and drag, to see the joystick
+	var t := InputEventScreenTouch.new()
+	t.index = 0
+	t.pressed = true
+	t.position = Vector2(360, 1150)
+	main._unhandled_input(t)
+	var d := InputEventScreenDrag.new()
+	d.index = 0
+	d.position = Vector2(400, 1100)
+	main._unhandled_input(d)
+	for i in 20:
+		await process_frame
+	await _shot(main, out + "/a2_joystick.png")
+	t.pressed = false
+	main._unhandled_input(t)
 	for id in ["zone_w", "zone_n", "zone_e"]:
 		main.bought[id] = true
 		main._open_zone(id, false)

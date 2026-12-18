@@ -10,7 +10,7 @@ const TABLE2 := Vector2(5.05, 4.0)
 const DROP := Vector2(2.2, 2.3)
 const DROP2 := Vector2(5.05, 2.3)
 const MONEY := Vector2(-0.6, 2.6)
-const CAM_OFF := Vector3(5.16, 13.92, 11.28)
+const CAM_OFF := Vector3(4.10, 16.0, 8.95)
 const FWD := Vector2(-0.416, -0.909) # camera forward on the ground (x, z)
 const SAVE_PATH := "user://farm_save.json"
 const PROG_PATH := "user://progress.json"
@@ -75,7 +75,7 @@ var STEP := 0.32
 var zone_open := {"core": true}
 var zone_nodes := {}
 var fence_nodes := {}
-var zoom := 0.92
+var zoom := 1.28
 var focus := Vector3.ZERO
 var focus_t := 0.0
 var arrow: Node3D
@@ -571,7 +571,7 @@ func _build_scatter() -> void:
 	for key in regions:
 		var r: Rect2 = regions[key]
 		var pts := []
-		var n := int(r.get_area() * (0.5 if key == "out" else 0.9))
+		var n := int(r.get_area() * (0.35 if key == "out" else 0.6))
 		for i in n:
 			var p := Vector2(rng.randf_range(r.position.x, r.end.x), rng.randf_range(r.position.y, r.end.y))
 			if key == "out":
@@ -727,7 +727,7 @@ func _pop_out(n: Node3D, delay: float) -> void:
 	tw.tween_callback(n.queue_free)
 
 func _zoom_goal() -> float:
-	return 0.92 + 0.11 * (zone_open.size() - 1)
+	return 1.28 + 0.07 * (zone_open.size() - 1)
 
 func _open_zone(id: String, anim: bool) -> void:
 	zone_open[id] = true
@@ -901,13 +901,14 @@ func _make_pad(t: Dictionary) -> void:
 	var bm := BoxMesh.new()
 	bm.size = Vector3(1.84, 0.025, 0.5)
 	band.mesh = bm
-	band.material_override = _mat(col, 0.6)
+	var bmat := _mat(col, 0.6)
+	band.material_override = bmat
 	band.position = Vector3(0, 0.072, -0.67)
 	root.add_child(band)
-	var title := _flat_label(30, Color.WHITE, col.darkened(0.45))
+	var title := _flat_label(34, Color.WHITE, col.darkened(0.45))
 	title.position = Vector3(0, 0.1, -0.68)
 	root.add_child(title)
-	var price := _flat_label(44, Color("#fffbe8"), Color("#1d6b2a"))
+	var price := _flat_label(52, Color("#fffbe8"), Color("#1d6b2a"))
 	price.position = Vector3(0, 0.1, 0.3)
 	root.add_child(price)
 	root.scale = Vector3.ONE * t.size
@@ -915,6 +916,9 @@ func _make_pad(t: Dictionary) -> void:
 	t.fill = fill
 	t.title = title
 	t.price = price
+	t.bmat = bmat
+	t.col = col
+	t.aff = true
 	root.visible = false
 	_draw_pad(t)
 
@@ -1521,11 +1525,18 @@ func _draw(dt: float) -> void:
 					Sfx.play("newpad")
 					_float_text(Vector3(t.x, 0.6, t.z), "NEW!", Color("#7dff6a"), 34)
 			t.pop = minf(1.0, t.get("pop", 1.0) + dt * 2.2)
+			var aff: bool = cash >= t.left or is_same(t, pad_on)
+			if aff != t.aff:
+				t.aff = aff
+				t.bmat.albedo_color = t.col if aff else t.col.lerp(Color("#6d6a78"), 0.7)
+				t.title.modulate = Color.WHITE if aff else Color(1, 1, 1, 0.6)
+				t.price.modulate = Color("#fffbe8") if aff else Color("#ff9b9b")
+				t.price.outline_modulate = Color("#1d6b2a") if aff else Color("#5a1d2a")
 			var pe := _ease_back(t.pop)
 			t.node.visible = true
 			t.node.position = Vector3(t.x, 0.0, t.z)
 			var on := _near(player, t.x, t.z, 0.95 * t.size)
-			var s: float = (1.06 + sin(time * 12.0) * 0.02 if on else 1.0 + sin(time * 3.0) * 0.015) * t.size * pe
+			var s: float = (1.06 + sin(time * 12.0) * 0.02 if on else (1.0 + sin(time * 3.0) * 0.025 if t.aff else 0.9)) * t.size * pe
 			t.node.scale = Vector3(s, maxf(pe, 0.01), s)
 	_draw_arrow()
 	_draw_critters(dt)
@@ -1556,7 +1567,7 @@ func _camera(dt: float) -> void:
 		lo = Vector2(minf(lo.x, r.position.x), minf(lo.y, r.position.y))
 		hi = Vector2(maxf(hi.x, r.end.x), maxf(hi.y, r.end.y))
 	var mx := 5.5 * zoom
-	var cx := clampf(player.x, lo.x + mx, hi.x - mx) if hi.x - lo.x > mx * 2.0 else (lo.x + hi.x) / 2.0
+	var cx := clampf(player.x, lo.x + mx, hi.x - mx) if hi.x - lo.x > mx * 2.0 else (lo.x + hi.x) / 2.0 + 0.7
 	var target := Vector3(cx, 0, clampf(player.z, lo.y + 3.0, 1.6) + 0.3)
 	if focus_t > 0.0:
 		focus_t -= dt
@@ -1866,24 +1877,24 @@ func _build_ui() -> void:
 	# joystick
 	joy_base = Panel.new()
 	var jb := StyleBoxFlat.new()
-	jb.bg_color = Color(1, 1, 1, 0.18)
-	jb.set_corner_radius_all(120)
-	jb.border_color = Color(1, 1, 1, 0.75)
-	jb.set_border_width_all(6)
+	jb.bg_color = Color(1, 1, 1, 0.0)
+	jb.set_corner_radius_all(80)
+	jb.border_color = Color(1, 1, 1, 0.32)
+	jb.set_border_width_all(4)
 	joy_base.add_theme_stylebox_override("panel", jb)
-	joy_base.size = Vector2(220, 220)
+	joy_base.size = Vector2(150, 150)
 	joy_base.visible = false
 	joy_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(joy_base)
 	joy_knob = Panel.new()
 	var jk := StyleBoxFlat.new()
-	jk.bg_color = Color.WHITE
-	jk.set_corner_radius_all(60)
+	jk.bg_color = Color(1, 1, 1, 0.5)
+	jk.set_corner_radius_all(40)
 	jk.shadow_color = Color(0, 0, 0, 0.25)
 	jk.shadow_offset = Vector2(0, 6)
-	jk.shadow_size = 2
+	jk.shadow_size = 0
 	joy_knob.add_theme_stylebox_override("panel", jk)
-	joy_knob.size = Vector2(96, 96)
+	joy_knob.size = Vector2(60, 60)
 	joy_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	joy_base.add_child(joy_knob)
 	max_lbl = _label("MAX", 40, Color.WHITE, Color("#b3122e"), 12)
@@ -2034,7 +2045,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if e.index != joy_id:
 			return
 		var d := e.position - joy_origin
-		var R_ := 90.0
+		var R_ := 70.0
 		if d.length() > R_:
 			d = d.normalized() * R_
 		joy = d / R_
