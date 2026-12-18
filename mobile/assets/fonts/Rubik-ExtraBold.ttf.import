@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://djstq00u38vdl"
-path="res://.godot/imported/LilitaOne.ttf-a433422ca76ebca38f6a25296c412c94.fontdata"
+uid="uid://fula630o4m1w"
+path="res://.godot/imported/Rubik-ExtraBold.ttf-af4e12247bc07eb8783a7016aa1c66e3.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/LilitaOne.ttf"
-dest_files=["res://.godot/imported/LilitaOne.ttf-a433422ca76ebca38f6a25296c412c94.fontdata"]
+source_file="res://assets/fonts/Rubik-ExtraBold.ttf"
+dest_files=["res://.godot/imported/Rubik-ExtraBold.ttf-af4e12247bc07eb8783a7016aa1c66e3.fontdata"]
 
 [params]
 

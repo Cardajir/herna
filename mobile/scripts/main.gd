@@ -3,7 +3,16 @@
 ## Goal of every level: serve GOAL customers before the clock runs out.
 extends Node3D
 
-const FONT := preload("res://assets/fonts/LilitaOne.ttf")
+const FONT := preload("res://assets/fonts/Rubik-ExtraBold.ttf")
+const FONT_REG := preload("res://assets/fonts/Rubik-SemiBold.ttf")
+# interface palette
+const INK := Color("#1c2230")
+const MUTED := Color("#6b7385")
+const SURFACE := Color(1, 1, 1, 0.94)
+const SURFACE_SOLID := Color("#ffffff")
+const GREEN := Color("#22b35e")
+const GOLD := Color("#f5b82e")
+const RED := Color("#ef5350")
 const W := "res://assets/models/world/"
 const TABLE := Vector2(2.2, 4.0)
 const TABLE2 := Vector2(5.05, 4.0)
@@ -92,8 +101,8 @@ var goal_bar: ProgressBar
 var hint_lbl: Label
 var joy_base: Panel
 var joy_knob: Panel
-var max_lbl: Label
-var full_lbl: Label
+var max_lbl: Control
+var full_lbl: Control
 var card: PanelContainer
 var joy_id := -1
 var joy_origin := Vector2.ZERO
@@ -512,11 +521,11 @@ func _build_ground() -> void:
 				zn.clutter.append(c)
 			var sign := _inst(W + "sign_board.glb", Vector3(r.get_center().x, 0, r.get_center().y + 1.0), 0.75, 0.0)
 			var lt := Label3D.new()
-			lt.text = "%s\nBUY TO EXPAND" % zn.name.to_upper()
+			lt.text = "%s\nBuy to expand" % zn.name
 			lt.font = FONT
 			lt.font_size = 64
 			lt.line_spacing = -8
-			lt.outline_size = 14
+			lt.outline_size = 0
 			lt.modulate = Color("#6b3d1f")
 			lt.outline_modulate = Color("#fff4dc")
 			lt.pixel_size = 0.0075
@@ -787,7 +796,7 @@ func _open_zone(id: String, anim: bool) -> void:
 	if anim:
 		focus = c3
 		focus_t = 2.4
-		_banner("NEW AREA!", zn.name)
+		_banner("New area unlocked", zn.name)
 		_confetti(c3 + Vector3(0, 1.0, 0), 120)
 		Sfx.play("zone")
 		_feel(0.6, 40)
@@ -803,10 +812,10 @@ func _build_world() -> void:
 	_inst(W + "money_tray.glb", Vector3(MONEY.x, 0.03, MONEY.y), 1.0, 0.0)
 	var sign := _inst(W + "sign_board.glb", Vector3(-3.6, 0, 5.4), 0.8, 0.0)
 	var title := Label3D.new()
-	title.text = theme.name.to_upper()
+	title.text = theme.name
 	title.font = FONT
 	title.font_size = 96
-	title.outline_size = 18
+	title.outline_size = 0
 	title.modulate = Color("#d9483b")
 	title.outline_modulate = Color("#fff4dc")
 	title.pixel_size = 0.006
@@ -905,7 +914,7 @@ func _make_pad(t: Dictionary) -> void:
 	band.material_override = bmat
 	band.position = Vector3(0, 0.072, -0.67)
 	root.add_child(band)
-	var title := _flat_label(34, Color.WHITE, col.darkened(0.45))
+	var title := _flat_label(34, col.darkened(0.72), col.darkened(0.45))
 	title.position = Vector3(0, 0.1, -0.68)
 	root.add_child(title)
 	var price := _flat_label(52, Color("#fffbe8"), Color("#1d6b2a"))
@@ -926,7 +935,7 @@ func _flat_label(size: int, c: Color, outline: Color) -> Label3D:
 	var l := Label3D.new()
 	l.font = FONT
 	l.font_size = size * 4
-	l.outline_size = size
+	l.outline_size = 0
 	l.modulate = c
 	l.outline_modulate = outline
 	l.pixel_size = 0.0022
@@ -1148,8 +1157,8 @@ func _unlock(t: Dictionary) -> void:
 		if t.id == "hire":
 			_add_helper(t.lv - 1)
 		_rep_visual(t.id)
-		var msg := "HELPER #%d!" % t.lv if t.id == "hire" else ("PRICES +%d%%!" % (t.lv * 25) if t.id == "shop" else ("%s LV %d!" % [t.name.to_upper(), t.lv + 1] if t.has("ki") else "MORE CUSTOMERS!"))
-		_float_text(Vector3(t.x, 1.0, t.z), msg, Color("#ffd23f"), 40)
+		var msg := "Helper %d hired" % t.lv if t.id == "hire" else ("Prices +%d%%" % (t.lv * 25) if t.id == "shop" else ("%s level %d" % [t.name, t.lv + 1] if t.has("ki") else "More customers"))
+		_float_text(Vector3(t.x, 1.0, t.z), msg, Color("#ffd23f"), 32)
 		Sfx.play("unlock", 1.0 + mini(t.lv, 8) * 0.03)
 		t.cost = rep_cost(t)
 		t.left = float(t.cost)
@@ -1162,7 +1171,7 @@ func _unlock(t: Dictionary) -> void:
 	if t.kind == "zone":
 		_open_zone(t.id, true)
 	else:
-		_float_text(Vector3(t.x, 1.0, t.z), t.label.to_upper() + "!", Color("#ffd23f"), 40)
+		_float_text(Vector3(t.x, 1.0, t.z), t.label, Color("#ffd23f"), 32)
 		_confetti(Vector3(t.x, 0.5, t.z), 40)
 		Sfx.play("unlock")
 		_apply_unlock(t.id, true)
@@ -1248,7 +1257,7 @@ func _step(dt: float) -> void:
 	t_left -= dt
 	clock_lbl.text = "%d:%02d" % [int(maxf(0, t_left)) / 60, int(maxf(0, t_left)) % 60]
 	if t_left < 60.0:
-		clock_panel.modulate = Color(1, 0.75 + 0.25 * sin(time * 10.0), 0.75 + 0.25 * sin(time * 10.0))
+		clock_lbl.add_theme_color_override("font_color", RED if fmod(time, 1.0) < 0.6 else INK)
 	if t_left <= 0.0 and not finished:
 		_time_up()
 		return
@@ -1362,7 +1371,7 @@ func _step(dt: float) -> void:
 			c.leg = 0
 			served += 1
 			Sfx.play("register", 1.0 + (0.12 if c.vip else 0.0))
-			_float_text(Vector3(c.x, 2.4 + c.got * 0.3, c.z), ("VIP +$%d" if c.vip else "+$%d") % c.bought, Color("#ffd23f") if c.vip else Color("#7dff6a"), 34 + mini(14, c.got * 4))
+			_float_text(Vector3(c.x, 2.4 + c.got * 0.3, c.z), ("VIP +$%d" if c.vip else "+$%d") % c.bought, Color("#ffd23f") if c.vip else Color("#8cff7a"), 28 + mini(10, c.got * 3))
 			_update_goal()
 			if served >= GOAL and not finished:
 				_level_done()
@@ -1523,13 +1532,13 @@ func _draw(dt: float) -> void:
 				t.pop = 0.0 if state == "play" else 1.0
 				if state == "play":
 					Sfx.play("newpad")
-					_float_text(Vector3(t.x, 0.6, t.z), "NEW!", Color("#7dff6a"), 34)
+					_float_text(Vector3(t.x, 0.6, t.z), "New", Color("#8cff7a"), 28)
 			t.pop = minf(1.0, t.get("pop", 1.0) + dt * 2.2)
 			var aff: bool = cash >= t.left or is_same(t, pad_on)
 			if aff != t.aff:
 				t.aff = aff
 				t.bmat.albedo_color = t.col if aff else t.col.lerp(Color("#6d6a78"), 0.7)
-				t.title.modulate = Color.WHITE if aff else Color(1, 1, 1, 0.6)
+				t.title.modulate = t.col.darkened(0.72) if aff else Color(t.col.darkened(0.72), 0.55)
 				t.price.modulate = Color("#fffbe8") if aff else Color("#ff9b9b")
 				t.price.outline_modulate = Color("#1d6b2a") if aff else Color("#5a1d2a")
 			var pe := _ease_back(t.pop)
@@ -1741,23 +1750,6 @@ func _confetti(at: Vector3, n: int) -> void:
 	p.emitting = true
 	get_tree().create_timer(3.0).timeout.connect(p.queue_free)
 
-func _banner(title: String, sub: String) -> void:
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	box.position = Vector2(-330, 300)
-	box.custom_minimum_size = Vector2(660, 0)
-	box.add_child(_label(title, 78, Color("#ffd23f"), Color("#1a1440"), 18))
-	box.add_child(_label(sub, 44, Color.WHITE, Color("#1a1440"), 12))
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(box)
-	box.pivot_offset = Vector2(330, 60)
-	box.scale = Vector2(0.3, 0.3)
-	var tw := create_tween()
-	tw.tween_property(box, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(1.5)
-	tw.tween_property(box, "modulate:a", 0.0, 0.4)
-	tw.tween_callback(box.queue_free)
-
 # ================================================================ feel
 func _buzz(ms: int) -> void:
 	var now := Time.get_ticks_msec()
@@ -1790,32 +1782,66 @@ func _fly_bill(from: Vector3, to, value: int) -> void:
 	bills_fly.append({"from": from, "to": to, "t": 0.0, "value": value, "r": randf() * TAU})
 
 # ================================================================ ui
-func _style(bg: Color, radius := 28, border := Color.WHITE, bw := 5) -> StyleBoxFlat:
+func _style(bg: Color, radius := 24, shadow := true) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.set_corner_radius_all(radius)
-	s.border_color = border
-	s.set_border_width_all(bw)
-	s.shadow_color = Color(0, 0, 0, 0.25)
-	s.shadow_size = 0
-	s.shadow_offset = Vector2(0, 6)
+	s.corner_detail = 10
+	s.anti_aliasing_size = 1.2
+	if shadow:
+		s.shadow_color = Color(0.05, 0.08, 0.12, 0.16)
+		s.shadow_size = 14
+		s.shadow_offset = Vector2(0, 5)
 	s.content_margin_left = 22
 	s.content_margin_right = 22
-	s.content_margin_top = 8
-	s.content_margin_bottom = 10
+	s.content_margin_top = 10
+	s.content_margin_bottom = 12
 	return s
 
-func _label(text: String, size: int, c := Color.WHITE, outline := Color("#1a1440"), ow := 10) -> Label:
+## Text on the HUD. Over the 3D world, pass shadow = true for a soft drop shadow instead of a thick outline.
+func _label(text: String, size: int, c := INK, bold := true, shadow := false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", FONT)
+	l.add_theme_font_override("font", FONT if bold else FONT_REG)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", c)
-	l.add_theme_color_override("font_outline_color", outline)
-	l.add_theme_constant_override("outline_size", ow)
+	if shadow:
+		l.add_theme_color_override("font_shadow_color", Color(0.04, 0.06, 0.1, 0.55))
+		l.add_theme_constant_override("shadow_offset_x", 0)
+		l.add_theme_constant_override("shadow_offset_y", 3)
+		l.add_theme_constant_override("shadow_outline_size", 6)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+func _chip(bg := SURFACE) -> PanelContainer:
+	var p := PanelContainer.new()
+	var st := _style(bg, 26)
+	st.content_margin_left = 20
+	st.content_margin_right = 20
+	st.content_margin_top = 8
+	st.content_margin_bottom = 10
+	p.add_theme_stylebox_override("panel", st)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+func _dot(c: Color, size: float, text := "") -> Control:
+	var p := Panel.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = c
+	st.set_corner_radius_all(int(size / 2.0))
+	st.corner_detail = 12
+	st.anti_aliasing_size = 1.2
+	p.add_theme_stylebox_override("panel", st)
+	p.custom_minimum_size = Vector2(size, size)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if text != "":
+		var l := _label(text, int(size * 0.62), Color.WHITE)
+		l.set_anchors_preset(Control.PRESET_FULL_RECT)
+		p.add_child(l)
+	return p
 
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
@@ -1825,62 +1851,90 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(root)
 	var safe := DisplayServer.get_display_safe_area()
-	var top_pad := 18.0 + (safe.position.y * 720.0 / maxf(1.0, DisplayServer.screen_get_size().x) if OS.has_feature("mobile") else 0.0)
-	# cash pill
-	var cash_p := PanelContainer.new()
-	cash_p.add_theme_stylebox_override("panel", _style(Color(0.1, 0.08, 0.25, 0.6), 40))
-	cash_p.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	cash_p.position = Vector2(-130, top_pad)
-	cash_p.custom_minimum_size = Vector2(260, 0)
-	cash_lbl = _label("$0", 52, Color("#b6ff8a"), Color("#1d6b2a"), 14)
-	cash_p.add_child(cash_lbl)
-	root.add_child(cash_p)
-	# clock
-	clock_panel = PanelContainer.new()
-	clock_panel.add_theme_stylebox_override("panel", _style(Color(0.1, 0.08, 0.25, 0.6), 30))
-	clock_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	clock_panel.position = Vector2(-170, top_pad + 6)
-	clock_panel.custom_minimum_size = Vector2(150, 0)
-	clock_lbl = _label("0:00", 40)
-	clock_panel.add_child(clock_lbl)
-	root.add_child(clock_panel)
-	# level pill
-	var lv_p := PanelContainer.new()
-	lv_p.add_theme_stylebox_override("panel", _style(Color(0.1, 0.08, 0.25, 0.6), 30))
-	lv_p.position = Vector2(20, top_pad + 6)
-	lv_p.add_child(_label("LV %d" % lvl, 40, Color("#ffd23f")))
-	root.add_child(lv_p)
-	# goal bar
+	var top_pad := 20.0 + (safe.position.y * 720.0 / maxf(1.0, DisplayServer.screen_get_size().x) if OS.has_feature("mobile") else 0.0)
+	# top row: level, cash, time
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	row.offset_left = 20
+	row.offset_right = -20
+	row.offset_top = top_pad
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(row)
+	var lv_p := _chip()
+	var lv_box := VBoxContainer.new()
+	lv_box.add_theme_constant_override("separation", -6)
+	lv_box.add_child(_label("Level", 18, MUTED, false))
+	lv_box.add_child(_label(str(lvl), 34, INK))
+	lv_p.add_child(lv_box)
+	lv_p.custom_minimum_size = Vector2(104, 0)
+	row.add_child(lv_p)
+	var cash_p := _chip()
+	cash_p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cash_row := HBoxContainer.new()
+	cash_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cash_row.add_theme_constant_override("separation", 12)
+	cash_row.add_child(_dot(GOLD, 40, "$"))
+	cash_lbl = _label("0", 44, INK)
+	cash_row.add_child(cash_lbl)
+	cash_p.add_child(cash_row)
+	row.add_child(cash_p)
+	clock_panel = _chip()
+	var clock_box := VBoxContainer.new()
+	clock_box.add_theme_constant_override("separation", -6)
+	clock_box.add_child(_label("Time", 18, MUTED, false))
+	clock_lbl = _label("0:00", 34, INK)
+	clock_box.add_child(clock_lbl)
+	clock_panel.add_child(clock_box)
+	clock_panel.custom_minimum_size = Vector2(120, 0)
+	row.add_child(clock_panel)
+	# goal: one slim card with a progress bar
+	var gp := _chip()
+	gp.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	gp.offset_left = -200
+	gp.offset_right = 200
+	gp.offset_top = top_pad + 104
+	var gst: StyleBoxFlat = gp.get_theme_stylebox("panel")
+	gst.content_margin_top = 10
+	gst.content_margin_bottom = 14
 	var gb := VBoxContainer.new()
-	gb.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	gb.position = Vector2(-250, top_pad + 110)
-	gb.custom_minimum_size = Vector2(500, 0)
-	goal_lbl = _label("", 30)
+	gb.add_theme_constant_override("separation", 8)
+	goal_lbl = _label("", 22, INK)
+	goal_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	gb.add_child(goal_lbl)
 	goal_bar = ProgressBar.new()
 	goal_bar.show_percentage = false
-	goal_bar.custom_minimum_size = Vector2(500, 26)
-	var bg := _style(Color(0.1, 0.08, 0.25, 0.55), 14, Color.WHITE, 4)
+	goal_bar.custom_minimum_size = Vector2(0, 12)
+	var bg := _style(Color("#e8ebf0"), 6, false)
 	bg.content_margin_top = 0
 	bg.content_margin_bottom = 0
-	var fg := _style(Color("#ffc23a"), 14, Color.WHITE, 4)
+	var fg := _style(GREEN, 6, false)
 	goal_bar.add_theme_stylebox_override("background", bg)
 	goal_bar.add_theme_stylebox_override("fill", fg)
+	goal_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gb.add_child(goal_bar)
-	root.add_child(gb)
-	hint_lbl = _label("", 26)
-	hint_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hint_lbl.position = Vector2(-340, -90)
-	hint_lbl.custom_minimum_size = Vector2(680, 60)
-	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root.add_child(hint_lbl)
-	# joystick
+	gp.add_child(gb)
+	root.add_child(gp)
+	# hint toast at the bottom
+	var hp := _chip(Color(INK, 0.86))
+	hp.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hp.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hp.offset_top = -150
+	hp.offset_bottom = -90
+	hint_lbl = _label("", 24, Color.WHITE, false)
+	hp.add_child(hint_lbl)
+	hp.modulate.a = 0.0
+	root.add_child(hp)
+	hint_lbl.set_meta("panel", hp)
+	# floating joystick: a thin ring and a see-through knob
 	joy_base = Panel.new()
 	var jb := StyleBoxFlat.new()
 	jb.bg_color = Color(1, 1, 1, 0.0)
 	jb.set_corner_radius_all(80)
-	jb.border_color = Color(1, 1, 1, 0.32)
+	jb.corner_detail = 16
+	jb.border_color = Color(1, 1, 1, 0.38)
 	jb.set_border_width_all(4)
+	jb.anti_aliasing_size = 1.2
 	joy_base.add_theme_stylebox_override("panel", jb)
 	joy_base.size = Vector2(150, 150)
 	joy_base.visible = false
@@ -1888,119 +1942,252 @@ func _build_ui() -> void:
 	root.add_child(joy_base)
 	joy_knob = Panel.new()
 	var jk := StyleBoxFlat.new()
-	jk.bg_color = Color(1, 1, 1, 0.5)
+	jk.bg_color = Color(1, 1, 1, 0.55)
 	jk.set_corner_radius_all(40)
-	jk.shadow_color = Color(0, 0, 0, 0.25)
-	jk.shadow_offset = Vector2(0, 6)
-	jk.shadow_size = 0
+	jk.corner_detail = 12
+	jk.anti_aliasing_size = 1.2
 	joy_knob.add_theme_stylebox_override("panel", jk)
 	joy_knob.size = Vector2(60, 60)
 	joy_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	joy_base.add_child(joy_knob)
-	max_lbl = _label("MAX", 40, Color.WHITE, Color("#b3122e"), 12)
-	max_lbl.visible = false
+	max_lbl = _tag("Full", RED)
 	root.add_child(max_lbl)
-	full_lbl = _label("STALL FULL", 36, Color.WHITE, Color("#b3122e"), 12)
-	full_lbl.visible = false
+	full_lbl = _tag("Counter full", RED)
 	root.add_child(full_lbl)
 	_show_cash()
 
+## A small coloured pill that floats over the world (Full, Counter full).
+func _tag(text: String, c: Color) -> Control:
+	var p := _chip(c)
+	var st: StyleBoxFlat = p.get_theme_stylebox("panel")
+	st.content_margin_top = 4
+	st.content_margin_bottom = 6
+	st.content_margin_left = 14
+	st.content_margin_right = 14
+	p.add_child(_label(text, 22, Color.WHITE))
+	p.visible = false
+	return p
+
+func _hint(text: String, hold := 5.0) -> void:
+	var hp: Control = hint_lbl.get_meta("panel")
+	hint_lbl.text = text
+	hp.reset_size()
+	hp.offset_left = -hp.size.x / 2.0
+	hp.offset_right = hp.size.x / 2.0
+	var tw := create_tween()
+	tw.tween_property(hp, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(hold)
+	tw.tween_property(hp, "modulate:a", 0.0, 0.4)
+
 func _show_cash() -> void:
-	cash_lbl.text = "$%d" % int(cash)
+	cash_lbl.text = _money(int(cash))
+
+func _money(v: int) -> String:
+	var s := str(v)
+	var out := ""
+	while s.length() > 3:
+		out = " " + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
 
 func _update_goal() -> void:
-	goal_lbl.text = "SERVE %d / %d CUSTOMERS" % [mini(served, GOAL), GOAL]
+	goal_lbl.text = "%d of %d customers served" % [mini(served, GOAL), GOAL]
 	goal_bar.max_value = GOAL
 	goal_bar.value = mini(served, GOAL)
 	clock_lbl.text = "%d:%02d" % [int(t_left) / 60, int(t_left) % 60]
 
-func _float_text(world: Vector3, text: String, c: Color, size := 36) -> void:
-	var l := _label(text, size, c, Color("#1a1440"), 12)
+func _float_text(world: Vector3, text: String, c: Color, size := 30) -> void:
+	var l := _label(text, size, c, true, true)
 	ui.add_child(l)
 	l.reset_size()
 	l.position = cam.unproject_position(world) - l.size / 2.0
 	var tw := create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(l, "position:y", l.position.y - 120, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.35)
+	tw.tween_property(l, "position:y", l.position.y - 90, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.45)
 	tw.chain().tween_callback(l.queue_free)
 
-func _show_card(kind: String, msg := "") -> void:
+## A toast under the goal card, e.g. when a new area opens.
+func _banner(title: String, sub: String) -> void:
+	var p := _chip()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	row.add_child(_dot(GREEN, 44, "+"))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", -4)
+	var t := _label(title, 20, MUTED, false)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(t)
+	var s := _label(sub, 32, INK)
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(s)
+	row.add_child(col)
+	p.add_child(row)
+	ui.add_child(p)
+	p.reset_size()
+	var vw := get_viewport().get_visible_rect().size.x
+	var y := 250.0
+	p.position = Vector2((vw - p.size.x) / 2.0, y - 30)
+	p.modulate.a = 0.0
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(p, "position:y", y, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "modulate:a", 1.0, 0.25)
+	tw.chain().tween_interval(2.0)
+	tw.chain().tween_property(p, "modulate:a", 0.0, 0.35)
+	tw.chain().tween_callback(p.queue_free)
+
+func _stat(name: String, value: String) -> Control:
+	var p := PanelContainer.new()
+	var st := _style(Color("#f1f3f6"), 20, false)
+	st.content_margin_top = 12
+	st.content_margin_bottom = 14
+	p.add_theme_stylebox_override("panel", st)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	var a := _label(name, 20, MUTED, false)
+	a.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.add_child(a)
+	var b := _label(value, 32, INK)
+	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.add_child(b)
+	p.add_child(v)
+	return p
+
+func _stars(n: int) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, 64)
+	c.draw.connect(func() -> void:
+		for i in 3:
+			var ctr := Vector2(c.size.x / 2.0 + (i - 1) * 76.0, 32.0 + (6.0 if i != 1 else 0.0))
+			var pts := PackedVector2Array()
+			for k in 10:
+				var r := 28.0 if k % 2 == 0 else 12.5
+				var a := -PI / 2.0 + k * PI / 5.0
+				pts.append(ctr + Vector2(cos(a), sin(a)) * r)
+			c.draw_colored_polygon(pts, GOLD if i < n else Color("#e3e6ec")))
+	return c
+
+## Bottom sheet for the start, win and lose screens.
+func _show_card(kind: String, info := {}) -> void:
 	if card:
 		card.queue_free()
 	card = PanelContainer.new()
-	var st := _style(Color("#fff8e6"), 44, Color.WHITE, 8)
-	st.content_margin_left = 40
-	st.content_margin_right = 40
-	st.content_margin_top = 34
-	st.content_margin_bottom = 40
-	st.shadow_size = 12
+	var st := _style(SURFACE_SOLID, 36)
+	st.content_margin_left = 32
+	st.content_margin_right = 32
+	st.content_margin_top = 30
+	st.content_margin_bottom = 34
+	st.shadow_size = 30
+	st.shadow_color = Color(0.05, 0.08, 0.12, 0.25)
 	card.add_theme_stylebox_override("panel", st)
-	card.set_anchors_preset(Control.PRESET_CENTER)
-	card.custom_minimum_size = Vector2(600, 0)
+	card.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	card.offset_left = 20
+	card.offset_right = -20
+	card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	card.offset_bottom = -28
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 18)
+	vb.add_theme_constant_override("separation", 14)
 	card.add_child(vb)
+	var cap := ""
 	var title := ""
-	var sub := ""
+	var body := ""
 	var btn := ""
-	var col := Color("#ffc23a")
+	var btn_col := GREEN
+	var stats := []
 	match kind:
 		"ready":
-			title = theme.name.to_upper()
-			sub = "Serve %d customers in %d:%02d.\nDrag anywhere to walk, stack goods on your back, fill the stall, grab the cash and spend it on the pads." % [GOAL, int(t_left) / 60, int(t_left) % 60]
-			btn = "PLAY" if served == 0 else "CONTINUE"
+			cap = "Level %d" % lvl
+			title = theme.name
+			body = "Drag anywhere to walk. Carry goods to the counter, pick up the cash and spend it to grow your business."
+			stats = [["Goal", "%d customers" % GOAL], ["Time", "%d:%02d" % [int(t_left) / 60, int(t_left) % 60]]]
+			btn = "Play" if served == 0 else "Continue"
 		"win":
-			title = "LEVEL %d DONE!" % lvl
-			sub = msg
-			btn = "NEXT LEVEL"
-			col = Color("#5fd35a")
+			cap = "Level %d complete" % lvl
+			title = "Well done!"
+			stats = [["Time used", info.get("used", "")], ["Next", info.get("next", "")]]
+			btn = "Next level"
 		"lose":
-			title = "TIME'S UP!"
-			sub = msg
-			btn = "TRY AGAIN"
-			col = Color("#ff6b6b")
-	var tl := _label(title, 64, col, Color("#1a1440"), 16)
+			cap = "Level %d" % lvl
+			title = "Time's up"
+			body = "Hire helpers and upgrade your goods earlier to keep the line moving."
+			stats = [["Served", "%d of %d" % [served, GOAL]], ["Goal", "%d customers" % GOAL]]
+			btn = "Try again"
+			btn_col = INK
+	var cl := _label(cap, 22, MUTED, false)
+	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	vb.add_child(cl)
+	var tl := _label(title, 52, INK)
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	vb.add_child(tl)
-	var sl := _label(sub, 30, Color("#3b3360"), Color(0, 0, 0, 0), 0)
-	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sl.custom_minimum_size = Vector2(520, 0)
-	vb.add_child(sl)
+	if kind == "win":
+		vb.add_child(_stars(int(info.get("stars", 1))))
+	if body != "":
+		var bl := _label(body, 24, MUTED, false)
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bl.custom_minimum_size = Vector2(600, 0)
+		vb.add_child(bl)
+	var sr := HBoxContainer.new()
+	sr.add_theme_constant_override("separation", 12)
+	for s in stats:
+		sr.add_child(_stat(s[0], s[1]))
+	vb.add_child(sr)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 4)
+	vb.add_child(gap)
 	var b := Button.new()
 	b.text = btn
 	b.add_theme_font_override("font", FONT)
-	b.add_theme_font_size_override("font_size", 48)
-	b.add_theme_color_override("font_color", Color.WHITE)
-	b.add_theme_color_override("font_outline_color", Color("#1d6b2a"))
-	b.add_theme_constant_override("outline_size", 12)
+	b.add_theme_font_size_override("font_size", 36)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(c, Color.WHITE)
 	for s in ["normal", "hover", "pressed", "focus"]:
-		var bs := _style(Color("#5fd35a") if s != "pressed" else Color("#4cb847"), 34, Color("#2e8a35"), 0)
-		bs.shadow_size = 0
-		bs.content_margin_top = 18
-		bs.content_margin_bottom = 22
+		var bs := _style(btn_col.darkened(0.12) if s == "pressed" else btn_col, 26, false)
+		bs.content_margin_top = 22
+		bs.content_margin_bottom = 24
 		b.add_theme_stylebox_override(s, bs)
-	b.custom_minimum_size = Vector2(0, 110)
+	b.custom_minimum_size = Vector2(0, 100)
 	b.pressed.connect(_on_card_button.bind(kind))
 	vb.add_child(b)
-	ui.add_child(card)
-	card.reset_size()
-	card.position = (get_viewport().get_visible_rect().size - card.size) / 2.0 + Vector2(0, 80)
-	card.scale = Vector2(0.85, 0.85)
-	card.pivot_offset = card.size / 2.0
+	# dim the game behind the sheet
+	var dim := ColorRect.new()
+	dim.color = Color(0.05, 0.07, 0.1, 0.28)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.add_child(card)
+	ui.add_child(dim)
+	card.set_meta("dim", dim)
+	b.grab_focus.call_deferred()
+	card.modulate.a = 0.0
+	var this_card := card
+	await get_tree().process_frame
+	if this_card != card:
+		return
+	var y0 := card.position.y
+	card.position.y = y0 + 60
 	var tw := create_tween()
-	tw.tween_property(card, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.set_parallel(true)
+	tw.tween_property(card, "position:y", y0, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "modulate:a", 1.0, 0.25)
+	if kind != "ready":
+		dim.modulate.a = 0.0
+		tw.tween_property(dim, "modulate:a", 1.0, 0.3)
+
+func _close_card() -> void:
+	if card:
+		var dim: Node = card.get_meta("dim")
+		dim.queue_free()
+		card = null
 
 func _on_card_button(kind: String) -> void:
 	Sfx.play("click")
 	match kind:
 		"ready":
-			card.queue_free()
-			card = null
+			_close_card()
 			state = "play"
-			hint_lbl.text = "Follow the arrow: grab goods, fill the stall, collect the cash."
-			var tw := create_tween()
-			tw.tween_interval(6.0)
-			tw.tween_property(hint_lbl, "modulate:a", 0.0, 0.6)
+			_hint("Follow the arrow to start", 5.0)
 		_:
 			get_tree().reload_current_scene()
 
@@ -2010,19 +2197,20 @@ func _level_done() -> void:
 	_set_anim(player, "cheer")
 	_feel(0.8, 60)
 	Sfx.play("win")
+	_confetti(Vector3(player.x, 1.5, player.z), 120)
 	var used := TIME - t_left
 	var stars := 3 if t_left > TIME * 0.35 else (2 if t_left > TIME * 0.12 else 1)
 	_save_json(PROG_PATH, {"lvl": lvl + 1})
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	var next_name: String = FarmData.THEMES[lvl % FarmData.THEMES.size()].name
-	_show_card("win", "%s\nAll %d customers served in %d:%02d.\nNext up: %s." % ["★".repeat(stars) + "☆".repeat(3 - stars), GOAL, int(used) / 60, int(used) % 60, next_name])
+	_show_card("win", {"stars": stars, "used": "%d:%02d" % [int(used) / 60, int(used) % 60], "next": next_name})
 
 func _time_up() -> void:
 	state = "end"
 	_feel(0.7, 80)
 	Sfx.play("lose")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
-	_show_card("lose", "You served %d of %d customers.\nUpgrade production and hire helpers earlier to keep the queue moving." % [served, GOAL])
+	_show_card("lose")
 
 # ================================================================ input: floating joystick
 func _unhandled_input(event: InputEvent) -> void:

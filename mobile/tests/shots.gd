@@ -16,7 +16,9 @@ func _initialize() -> void:
 	await process_frame
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
-	await process_frame
+	for i in 30:
+		await process_frame
+	await _shot(main, out + "/0_card.png")
 	main._on_card_button("ready")
 	main.hint_lbl.text = ""
 	for i in 40:
@@ -51,6 +53,16 @@ func _initialize() -> void:
 		for i in 30:
 			await process_frame
 		await _shot(main, out + "/" + p[2] + ".png")
+	main.cash = 1234
+	main._show_cash()
+	main._banner("New area unlocked", "Carrot field")
+	for i in 20:
+		await process_frame
+	await _shot(main, out + "/e_banner.png")
+	main._level_done()
+	for i in 40:
+		await process_frame
+	await _shot(main, out + "/f_win.png")
 	quit(0)
 
 func _shot(main: Node, path: String) -> void:
