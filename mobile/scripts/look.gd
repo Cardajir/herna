@@ -217,6 +217,69 @@ static func hdri(env: Environment, name: String, energy := 1.0, show := false, r
 	env.tonemap_exposure = 1.0
 	env.adjustment_saturation = 1.0
 
+## Round 3: photo-scanned models (Poly Haven, CC0, decimated for phones) that stand in for the blocky
+## Sculta scenery: Sculta file -> [real model, height in metres at scale 1, extra turn in degrees].
+const REAL_DIR := "res://assets/models/real/"
+const REAL := {
+	"tree_round.glb": ["jacaranda_tree", 4.4, 0.0], "tree_pine.glb": ["jacaranda_tree", 5.0, 140.0],
+	"planter_tree.glb": ["jacaranda_tree", 3.2, 60.0], "bush.glb": ["fern_02", 0.75, 0.0],
+	"rock.glb": ["boulder_01", 0.75, 0.0], "lamp.glb": ["street_lamp_01", 3.6, 0.0],
+	"bench.glb": ["painted_wooden_bench", 0.9, 0.0],
+}
+static var _real_h := {}
+
+## The photo-scanned stand-in for a Sculta model path, or null when there is none (or in toon mode).
+static func real_for(path: String) -> Node3D:
+	if not realistic or not REAL.has(path.get_file()):
+		return null
+	var spec: Array = REAL[path.get_file()]
+	return real(spec[0], spec[1], spec[2])
+
+## A photo-scanned model standing on the ground, scaled to the given height, wrapped in a plain node
+## so callers can move, turn and scale it like any other model.
+static func real(name: String, height: float, turn := 0.0) -> Node3D:
+	var g: Node3D = (load(REAL_DIR + name + ".glb") as PackedScene).instantiate()
+	var meshes := g.find_children("*", "MeshInstance3D", true, false)
+	if not _real_h.has(name):
+		var bb := AABB()
+		var first := true
+		for mi in meshes:
+			var t := Transform3D.IDENTITY
+			var n: Node = mi
+			while n != g and n != null:
+				t = (n as Node3D).transform * t
+				n = n.get_parent()
+			var b: AABB = t * (mi as MeshInstance3D).get_aabb()
+			bb = b if first else bb.merge(b)
+			first = false
+		_real_h[name] = [bb.size.y, bb.position.y]
+	for mi in meshes:
+		var m := mi as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(i) as BaseMaterial3D
+			if mat == null:
+				continue
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				# leaves: cut-out instead of blending, so they sort, cast shadows and stay cheap
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				mat.alpha_scissor_threshold = 0.4
+				mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+				mat.backlight_enabled = true
+				mat.backlight = Color(0.25, 0.3, 0.1)
+				mat.normal_enabled = false
+				# scanned leaves are dark; lift them to what foliage looks like in sunlight from far away
+				mat.albedo_color = Color(2.0, 2.1, 1.7)
+			elif name == "covered_car":
+				mat.albedo_color = Color(1.6, 1.6, 1.6)
+	var k: float = height / _real_h[name][0]
+	g.scale = Vector3.ONE * k
+	g.position.y = -_real_h[name][1] * k
+	g.rotation_degrees.y = turn
+	var wrap := Node3D.new()
+	wrap.add_child(g)
+	return wrap
+
 static func toon(c: Color, opts := {}) -> Material:
 	if realistic:
 		return pbr(c, opts)

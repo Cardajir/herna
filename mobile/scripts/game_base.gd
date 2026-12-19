@@ -64,8 +64,10 @@ func bump(l: Label) -> void:
 	tw.tween_property(l, "scale", Vector2.ONE, 0.12)
 
 func inst(path: String, pos := Vector3.ZERO, s := 1.0, ry := 0.0) -> Node3D:
-	var n: Node3D = (load(path) as PackedScene).instantiate()
-	Look.stylize(n)
+	var n: Node3D = Look.real_for(path)
+	if n == null:
+		n = (load(path) as PackedScene).instantiate()
+		Look.stylize(n)
 	n.position = pos
 	n.scale = Vector3.ONE * s
 	n.rotation_degrees.y = ry

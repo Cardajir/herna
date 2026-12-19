@@ -299,12 +299,16 @@ func _notification(what: int) -> void:
 
 # ================================================================ scene helpers
 func _inst(path: String, pos: Vector3, s := 1.0, ry_deg := 0.0) -> Node3D:
-	var n: Node3D = (load(path) as PackedScene).instantiate()
+	var n: Node3D = Look.real_for(path)
+	var swapped := n != null
+	if not swapped:
+		n = (load(path) as PackedScene).instantiate()
 	n.position = pos
 	n.scale = Vector3.ONE * s
 	n.rotation_degrees.y = ry_deg
 	add_child(n)
-	Look.stylize(n, {"band_lo": -0.25})
+	if not swapped:
+		Look.stylize(n, {"band_lo": -0.25})
 	for m in n.find_children("*", "GeometryInstance3D", true, false):
 		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return n

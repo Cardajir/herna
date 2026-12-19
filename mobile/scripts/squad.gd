@@ -283,8 +283,14 @@ func _build_city() -> void:
 			0:
 				inst(W + "lamp.glb", Vector3(side * 4.7, 0, pz), 1.1, 0.0)
 			1:
-				var c := inst(W + "car.glb", Vector3(side * 5.7, 0, pz), 0.62, rng.randf_range(-30, 30) + (0.0 if side > 0 else 180.0))
-				tint(c, [Color("#8a5a44"), Color("#5f6b78"), Color("#7a7350")][i % 3], "body")
+				if Look.realistic:
+					# abandoned cars under tarpaulins
+					var cc := Look.real("covered_car", 0.95, rng.randf_range(-12, 12) + (0.0 if side > 0 else 180.0))
+					cc.position = Vector3(side * 5.9, 0.12, pz)
+					add_child(cc)
+				else:
+					var c := inst(W + "car.glb", Vector3(side * 5.7, 0, pz), 0.62, rng.randf_range(-30, 30) + (0.0 if side > 0 else 180.0))
+					tint(c, [Color("#8a5a44"), Color("#5f6b78"), Color("#7a7350")][i % 3], "body")
 			2:
 				inst(W + "road_sign.glb", Vector3(side * 4.6, 0, pz), 0.9, 90.0 * side)
 			3:
@@ -411,25 +417,29 @@ func _barrel(x: float, z: float, hp: int) -> void:
 	var b := Node3D.new()
 	b.position = Vector3(x, 0, z)
 	add_child(b)
-	var body := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.42
-	cm.bottom_radius = 0.42
-	cm.height = 1.05
-	body.mesh = cm
-	body.position.y = 0.53
-	body.material_override = Look.toon(Color("#e5392f"), {"spec": 0.6, "rim": 0.3})
-	b.add_child(body)
-	for y in [0.2, 0.86]:
-		var ring := MeshInstance3D.new()
-		var rm := CylinderMesh.new()
-		rm.top_radius = 0.45
-		rm.bottom_radius = 0.45
-		rm.height = 0.08
-		ring.mesh = rm
-		ring.position.y = y
-		ring.material_override = Look.toon(Color("#2b2b33"), {"spec": 0.5})
-		b.add_child(ring)
+	if Look.realistic:
+		b.add_child(Look.real("Barrel_01", 1.1))
+		Look.contact_shadow(b, Vector2(1.3, 1.3), 0.5)
+	else:
+		var body := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.42
+		cm.bottom_radius = 0.42
+		cm.height = 1.05
+		body.mesh = cm
+		body.position.y = 0.53
+		body.material_override = Look.toon(Color("#e5392f"), {"spec": 0.6, "rim": 0.3})
+		b.add_child(body)
+		for y in [0.2, 0.86]:
+			var ring := MeshInstance3D.new()
+			var rm := CylinderMesh.new()
+			rm.top_radius = 0.45
+			rm.bottom_radius = 0.45
+			rm.height = 0.08
+			ring.mesh = rm
+			ring.position.y = y
+			ring.material_override = Look.toon(Color("#2b2b33"), {"spec": 0.5})
+			b.add_child(ring)
 	var mark := _label3d("!", 70, Color("#ffd23b"))
 	mark.outline_modulate = Color("#2b2b33")
 	mark.position = Vector3(x, 0.6, z + 0.43)
