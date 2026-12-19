@@ -18,12 +18,13 @@ var moves_lbl: Label
 
 func _ready() -> void:
 	lvl = int(load_json(SAVE).get("lvl", 1))
-	setup(Color("#7c2a55"), Vector3(0, 14, 4), Vector3(0, 0, 0.2), 46.0)
+	palette(Color("#ffb3d1"), Color("#6a2a7a"))
+	setup(Color("#3d1435"), Vector3(0, 14, 4), Vector3(0, 0, 0.2), 46.0)
 	var floor := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(80, 80)
 	floor.mesh = pm
-	floor.material_override = mat(Color("#561a3a"), 0.9)
+	floor.material_override = Look.floor_mat(Color("#d2578f"), Color("#3a0f30"), 13.0, Vector2(0, 0.5))
 	floor.position.y = -0.1
 	add_child(floor)
 	hud_chip("Level", str(lvl), 110)
@@ -56,6 +57,7 @@ func _deal() -> void:
 		var root := Node3D.new()
 		add_child(root)
 		var card: Node3D = load(W + "memory_card.glb").instantiate()
+		Look.stylize(card, {"rim": 0.15})
 		root.add_child(card)
 		var icon := _icon(pool[deck[i]])
 		icon.position.y = 0.06
@@ -71,6 +73,7 @@ func _deal() -> void:
 func _icon(name: String) -> Node3D:
 	var holder := Node3D.new()
 	var n: Node3D = load(W + name + ".glb").instantiate()
+	Look.stylize(n)
 	holder.add_child(n)
 	var box := AABB()
 	var first_box := true

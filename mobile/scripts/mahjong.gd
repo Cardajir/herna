@@ -33,12 +33,13 @@ var lvl_lbl: Label
 
 func _ready() -> void:
 	lvl = int(load_json(SAVE).get("lvl", 1))
-	setup(Color("#14644d"), Vector3(0, 12.5, 8.6), Vector3(0, 0, 2.9), 40.0)
+	palette(Color("#a8f0d0"), Color("#1f5a6a"))
+	setup(Color("#0b3326"), Vector3(0, 12.5, 8.6), Vector3(0, 0, 2.9), 40.0)
 	var floor := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(80, 80)
 	floor.mesh = pm
-	floor.material_override = mat(Color("#0d4a39"), 0.9)
+	floor.material_override = Look.floor_mat(Color("#2aa077"), Color("#0b3326"), 14.0, Vector2(0, 1.0))
 	add_child(floor)
 	lvl_lbl = hud_chip("Level", str(lvl), 110)
 	tool_row([tool_button("Undo", _undo), tool_button("Shuffle", _shuffle)])
@@ -164,14 +165,10 @@ func _diamond(img: Image, cx: int, cy: int, r: int, c: Color) -> void:
 		var half := r - absi(y)
 		img.fill_rect(Rect2i(cx - half, cy + y, half * 2 + 1, 1), c)
 
-func _face_mat(kind: int, dark: bool) -> StandardMaterial3D:
+func _face_mat(kind: int, dark: bool) -> Material:
 	var dict := dark_mats if dark else face_mats
 	if not dict.has(kind):
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = _face_tex(kind)
-		m.albedo_color = Color(0.62, 0.62, 0.66) if dark else Color.WHITE
-		m.roughness = 0.4
-		dict[kind] = m
+		dict[kind] = Look.toon(Color(0.6, 0.6, 0.66) if dark else Color(0.97, 0.96, 0.92), {"tex": _face_tex(kind), "spec": 0.4})
 	return dict[kind]
 
 func _refresh() -> void:

@@ -13,8 +13,8 @@ const SHAPES := [[[0, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0]], [[0, 0], [0, 1], 
 	[[0, 1], [1, 0], [1, 1], [1, 2]], [[0, 1], [0, 2], [1, 0], [1, 1]], [[0, 0], [0, 1], [1, 1], [1, 2]],
 	[[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]], [[0, 2], [1, 2], [2, 2], [2, 1], [2, 0]]]
 const PAL := [Color("#ff5a6e"), Color("#ffa024"), Color("#ffd23b"), Color("#3ecf6e"), Color("#2ec4e6"), Color("#4a7dff"), Color("#a66bff"), Color("#ff6fc8")]
-const SLOTS := [Vector3(-3.1, 0, 6.9), Vector3(0, 0, 6.9), Vector3(3.1, 0, 6.9)]
-const TRAY_SCALE := 0.7
+const SLOTS := [Vector3(-3.0, 0, 6.6), Vector3(0, 0, 6.6), Vector3(3.0, 0, 6.6)]
+const TRAY_SCALE := 0.62
 const LIFT := Vector3(0, 0.6, -2.4)
 
 var cube_scene: PackedScene
@@ -47,6 +47,7 @@ func _ready() -> void:
 	hand.resize(3)
 	_build_env()
 	var board: Node3D = load(W + "block_board.glb").instantiate()
+	Look.stylize(board, {"spec": 0.15})
 	add_child(board)
 	_build_ui()
 	_deal()
@@ -56,44 +57,32 @@ func _notification(what: int) -> void:
 		get_tree().change_scene_to_file(UI.HUB)
 
 func _build_env() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#3e52c9")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#c9d4ff")
-	env.ambient_light_energy = 0.32
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.95
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.15
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-62, 25, 0)
-	sun.light_energy = 1.25
-	sun.shadow_enabled = true
-	sun.shadow_blur = 1.5
-	sun.shadow_opacity = 0.6
-	add_child(sun)
+	Look.cache.clear()
+	Look.ambient = Color("#7f8fff")
+	Look.shade = Color("#3b3f9e")
+	Look.environment(self, Color("#2a3590"))
+	Look.light_rig(self, 1.05, Color("#fff4e8"), Vector3(-66, -28, 0))
+	Look.vignette(self, 0.55)
+	var floor := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(80, 80)
+	floor.mesh = pm
+	floor.material_override = Look.floor_mat(Color("#4b63e0"), Color("#222a7a"), 16.0, Vector2(0, 1.5))
+	floor.position.y = -0.45
+	add_child(floor)
 	cam = Camera3D.new()
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.fov = 42.0
-	cam_base = Vector3(0, 13.2, 7.9)
+	cam.fov = 33.0
+	cam_base = Vector3(0, 17.5, 5.4)
 	cam.position = cam_base
 	add_child(cam)
-	cam.look_at(Vector3(0, 0, 3.0), Vector3.UP)
+	cam.look_at(Vector3(0, 0, 2.5), Vector3.UP)
 	cam.current = true
 
-func _mat(c: Color, gem := false) -> StandardMaterial3D:
+func _mat(c: Color, gem := false) -> Material:
 	var key := c.to_html() + ("g" if gem else "")
 	if not mats.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c.lightened(0.35) if gem else c
-		m.roughness = 0.3 if gem else 0.38
-		if c.a < 1.0:
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mats[key] = m
+		mats[key] = Look.toon(c.lightened(0.28) if gem else c, {"spec": 0.7, "gloss": 45.0, "rim": 0.35, "band_lo": -0.3, "band_hi": 0.5})
 	return mats[key]
 
 func _block(c: Color) -> Node3D:
@@ -388,9 +377,11 @@ func _build_ui() -> void:
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(sp)
-	var s := UI.stat_chip("Score", "0", 150)
-	row.add_child(s[0])
-	score_lbl = s[1]
+	score_lbl = UI.label("0", 92, Color.WHITE, true, true)
+	score_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	score_lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	score_lbl.offset_top = UI.top_pad() + 70
+	ui.add_child(score_lbl)
 	var b := UI.stat_chip("Best", str(best), 130)
 	row.add_child(b[0])
 	best_lbl = b[1]

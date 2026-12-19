@@ -41,15 +41,20 @@ func _ready() -> void:
 	lvl = int(load_json(SAVE).get("lvl", 1))
 	rows = 6 + mini(lvl, 10)
 	end_z = 24.0 + rows * GAP + 10.0
+	palette(Color("#ffd9a8"), Color("#8a4f6e"))
 	setup(Color("#f0b878"), Vector3(0, 9, 9), Vector3(0, 0, -9), 52.0)
-	env.tonemap_exposure = 0.82
-	env.ambient_light_energy = 0.3
+	Look.sky(env, Color("#f39a5b"), Color("#ffe0b0"), Color("#e9b37a"))
+	env.fog_enabled = true
+	env.fog_light_color = Color("#ffd9a8")
+	env.fog_density = 0.015
+	env.fog_sky_affect = 0.0
+	sun.light_color = Color("#ffe2c2")
 	hud_chip("Level", str(lvl), 110)
 	var ground := MeshInstance3D.new()
 	var gm := PlaneMesh.new()
 	gm.size = Vector2(200, 500)
 	ground.mesh = gm
-	ground.material_override = mat(Color("#d7b07a"), 0.95)
+	ground.material_override = Look.floor_mat(Color("#e8bf86"), Color("#c99052"), 40.0, Vector2(0, -60))
 	ground.position = Vector3(0, -0.35, -200)
 	add_child(ground)
 	var z := 8.0
@@ -72,6 +77,7 @@ func _ready() -> void:
 	bm.visible_instance_count = 0
 	bullet_mm.multimesh = bm
 	var bmat := StandardMaterial3D.new()
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bmat.albedo_color = Color("#ffe066")
 	bmat.emission_enabled = true
 	bmat.emission = Color("#ffcc33")
@@ -110,6 +116,7 @@ func _mm(path: String) -> Array:
 			mmi.material_override = m.material_override
 		mmi.set_meta("local", m.transform)
 		add_child(mmi)
+		Look.stylize(mmi, {"rim": 0.3})
 		out.append(mmi)
 	scn.queue_free()
 	return out

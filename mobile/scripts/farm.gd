@@ -304,6 +304,7 @@ func _inst(path: String, pos: Vector3, s := 1.0, ry_deg := 0.0) -> Node3D:
 	n.scale = Vector3.ONE * s
 	n.rotation_degrees.y = ry_deg
 	add_child(n)
+	Look.stylize(n, {"band_lo": -0.25})
 	for m in n.find_children("*", "GeometryInstance3D", true, false):
 		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return n
@@ -384,6 +385,9 @@ func _checker_tex(a: Color, b: Color, n := 4, grout := 0) -> ImageTexture:
 
 # ================================================================ environment
 func _build_env() -> void:
+	Look.ambient = Color("#c9c2ff")
+	Look.shade = Color("#5a5fa8")
+	Look.cache.clear()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky_mat := ProceduralSkyMaterial.new()

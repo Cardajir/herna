@@ -35,25 +35,27 @@ var hint: Control
 func _ready() -> void:
 	lvl = int(load_json(SAVE).get("lvl", 1))
 	length = 120.0 + lvl * 20.0
+	palette(Color("#d6ecff"), Color("#5a6fc2"))
 	setup(Color("#6cb8e6"), Vector3(0, 7.5, 10), Vector3(0, 0, -8), 50.0)
-	env.tonemap_exposure = 0.78
-	env.ambient_light_energy = 0.3
-	sun.light_energy = 1.05
+	Look.sky(env, Color("#5aa8f0"), Color("#e3f4ff"), Color("#3c8fd0"))
+	env.fog_enabled = true
+	env.fog_light_color = Color("#9fd0f5")
+	env.fog_density = 0.006
+	env.fog_sky_affect = 0.0
+	sun.light_energy = 0.88
 	lvl_lbl = hud_chip("Level", str(lvl), 110)
 	var water := MeshInstance3D.new()
 	var wm := PlaneMesh.new()
 	wm.size = Vector2(200, 400)
 	water.mesh = wm
-	var wmat := StandardMaterial3D.new()
-	wmat.albedo_color = Color("#1677ad")
-	wmat.roughness = 0.15
-	wmat.metallic_specular = 0.8
-	water.material_override = wmat
+	water.material_override = Look.floor_mat(Color("#2fa3e6"), Color("#1a6fc0"), 60.0, Vector2(0, -60))
 	water.position = Vector3(0, -1.6, -150)
 	add_child(water)
 	var z := 8.0
 	while z > -length - 30.0:
-		inst(W + "track_tile.glb", Vector3(0, 0, z))
+		var tt := inst(W + "track_tile.glb", Vector3(0, 0, z))
+		tint(tt, Color("#a9b3d2"), "deck")
+		tint(tt, Color("#97a2c4"), "stripes")
 		z -= 10.0
 	_build_course()
 	blue_mm = _mm(W + "runner.glb", BLUE)

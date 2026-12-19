@@ -16,7 +16,8 @@ var left_lbl: Label
 func _ready() -> void:
 	lvl = int(load_json(SAVE).get("lvl", 1))
 	n = mini(5 + (lvl - 1) / 2, 8)
-	setup(Color("#56627c"), Vector3(0, 13, 6.5), Vector3(0, 0, 0.6), 46.0)
+	palette(Color("#c9f0b0"), Color("#2c5a6e"))
+	setup(Color("#3d7a3a"), Vector3(0, 13, 6.5), Vector3(0, 0, 0.6), 46.0)
 	hud_chip("Level", str(lvl), 110)
 	left_lbl = hud_chip("Cars", "0", 110)
 	_lot()
@@ -35,14 +36,25 @@ func _lot() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(80, 80)
 	g.mesh = pm
-	g.material_override = mat(Color("#4a5670"), 0.95)
+	g.material_override = Look.floor_mat(Color("#7ccf5a"), Color("#2f6e33"), 14.0, Vector2.ZERO)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = n * 7 + 3
+	var ring := n / 2.0 + 1.0
+	for i in 34:
+		var a := rng.randf() * TAU
+		var r := ring + rng.randf_range(0.4, 4.0)
+		var p := Vector3(cos(a) * r, 0, sin(a) * r * 1.25)
+		if absf(p.x) < ring and absf(p.z) < ring:
+			continue
+		var model: String = ["tree_round.glb", "bush.glb", "tree_pine.glb", "bush.glb", "flowers.glb", "rock.glb"][i % 6]
+		inst(W + model, p, rng.randf_range(0.35, 0.6), rng.randf() * 360.0)
 	g.position.y = -0.02
 	add_child(g)
 	var asphalt := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(n + 0.4, 0.06, n + 0.4)
 	asphalt.mesh = bm
-	asphalt.material_override = mat(Color("#2e333d"), 0.9)
+	asphalt.material_override = mat(Color("#3a3f4c"), 0.9)
 	add_child(asphalt)
 	var line := mat(Color("#e9edf3"), 0.6)
 	for i in n + 1:

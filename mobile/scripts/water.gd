@@ -16,28 +16,25 @@ var added := false
 var lvl_lbl: Label
 var undo_b: Button
 var add_b: Button
-var glass_mat: StandardMaterial3D
+var glass_mat: Material
 
 func _ready() -> void:
 	lvl = int(load_json(SAVE).get("lvl", 1))
-	setup(Color("#167f8c"), Vector3(0, 7.2, 13.5), Vector3(0, 1.6, 0), 48.0)
+	palette(Color("#7fc6d6"), Color("#2f5f8a"))
+	setup(Color("#18505f"), Vector3(0, 7.2, 13.5), Vector3(0, 1.6, 0), 48.0)
+	Look.sky(env, Color("#0f3346"), Color("#3f8f9c"), Color("#0f3346"))
 	lvl_lbl = hud_chip("Level", str(lvl), 120)
 	undo_b = tool_button("Undo", _undo)
 	add_b = tool_button("+ Tube", _add_tube)
 	tool_row([undo_b, add_b])
 	var floor := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(60, 60)
+	pm.size = Vector2(40, 16)
 	floor.mesh = pm
-	floor.material_override = mat(Color("#0a5660"), 0.9)
+	floor.material_override = Look.floor_mat(Color("#c98d58"), Color("#4a2c1a"), 11.0, Vector2(0, 0.5))
+	floor.position = Vector3(0, -0.02, 2.0)
 	add_child(floor)
-	glass_mat = StandardMaterial3D.new()
-	glass_mat.albedo_color = Color(0.9, 0.97, 1.0, 0.22)
-	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass_mat.roughness = 0.05
-	glass_mat.metallic_specular = 0.9
-	glass_mat.rim_enabled = true
-	glass_mat.rim = 0.6
+	glass_mat = Look.toon(Color(0.86, 0.95, 1.0, 0.1), {"alpha": true, "spec": 0.9, "gloss": 90.0, "rim": 0.7, "fresnel_alpha": 0.55})
 	_gen()
 
 func _gen() -> void:
@@ -82,11 +79,11 @@ func _layout() -> Array:
 func _build() -> void:
 	var pos := _layout()
 	var per := tubes.size() if tubes.size() <= 6 else int(ceil(tubes.size() / 2.0))
-	var dist := (per * 1.35 / 2.0 + 1.0) / tan(deg_to_rad(cam.fov / 2.0))
+	var dist := (per * 1.35 / 2.0 + 0.8) / tan(deg_to_rad(cam.fov / 2.0))
 	if tubes.size() > 6:
 		dist *= 1.08
 	cam_look = Vector3(0, 1.0, -0.4 if tubes.size() > 6 else 0.0)
-	cam_base = cam_look + Vector3(0, 0.55, 1).normalized() * dist
+	cam_base = cam_look + Vector3(0, 0.42, 1).normalized() * dist
 	cam.position = cam_base
 	cam.look_at(cam_look, Vector3.UP)
 	for i in tubes.size():
@@ -94,12 +91,14 @@ func _build() -> void:
 		root.position = pos[i]
 		add_child(root)
 		var rack: Node3D = load(W + "sort_rack.glb").instantiate()
+		Look.stylize(rack)
 		rack.scale = Vector3(0.52, 1, 0.6)
 		root.add_child(rack)
 		var holder := Node3D.new()
 		holder.position.y = 0.14
 		root.add_child(holder)
 		var t: Node3D = load(W + "sort_tube.glb").instantiate()
+		Look.stylize(t)
 		for mi in t.find_children("*", "MeshInstance3D", true, false):
 			if mi.name == "glass":
 				(mi as MeshInstance3D).material_override = glass_mat
@@ -131,7 +130,10 @@ func _paint(i: int) -> void:
 		m.visible = j < t.size()
 		m.scale = Vector3.ONE
 		if j < t.size():
-			m.material_override = mat(COLS[t[j]], 0.25)
+			m.material_override = _liquid(COLS[t[j]])
+
+func _liquid(c: Color) -> Material:
+	return Look.toon(c, {"spec": 0.8, "gloss": 40.0, "rim": 0.35, "rim_color": c.lightened(0.6), "band_lo": -0.4, "band_hi": 0.4})
 
 func _full(t: Array) -> bool:
 	return t.size() == CAP and t.all(func(c): return c == t[0])
@@ -238,7 +240,7 @@ func _pour(a: int, b: int) -> void:
 		tl.tween_property(from, "scale:y", 0.01, 0.12).set_delay(0.12 * (n - 1 - j))
 		var to: MeshInstance3D = dst.liquid[B.size() - n + j]
 		to.visible = true
-		to.material_override = mat(COLS[c], 0.25)
+		to.material_override = _liquid(COLS[c])
 		to.scale = Vector3(1, 0.01, 1)
 		tl.tween_property(to, "scale:y", 1.0, 0.12).set_delay(0.12 * j)
 	await tl.finished

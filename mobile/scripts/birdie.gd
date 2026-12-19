@@ -16,6 +16,7 @@ var state := "ready"
 var pipes := []        # {"x", "gap", "top": Node3D, "bot": Node3D, "scored"}
 var grounds := []
 var clouds := []
+var hills := []
 var speed := 4.2
 var score := 0
 var best := 0
@@ -26,7 +27,23 @@ var hint: Control
 
 func _ready() -> void:
 	best = int(load_json(SAVE).get("best", 0))
+	palette(Color("#cfe9ff"), Color("#4f6fb5"))
 	setup(Color("#5fb6ec"), Vector3(0, 7.5, 17), Vector3(0, 7.5, 0), 30.0)
+	Look.sky(env, Color("#3f8fe0"), Color("#bfe6ff"), Color("#bfe6ff"))
+	sun.rotation_degrees = Vector3(-40, -35, 0)
+	# distant hills in two layers for depth
+	for layer in 2:
+		for i in 9:
+			var h := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 4.0 + layer * 1.5 + (i % 3)
+			sm.height = sm.radius * 2.0
+			h.mesh = sm
+			h.material_override = mat(Color("#8fd16a") if layer == 0 else Color("#b5e3a0"), 0.9)
+			h.position = Vector3(-24 + i * 6.0 + layer * 3.0, -sm.radius * 0.55, -9.0 - layer * 6.0)
+			h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(h)
+			hills.append(h)
 	score_lbl = hud_chip("Score", "0", 130)
 	hud_chip("Best", str(best), 120)
 	for i in 8:
@@ -39,14 +56,14 @@ func _ready() -> void:
 		var bm := BoxMesh.new()
 		bm.size = Vector3(2.0, 1.6, 6.0)
 		g.mesh = bm
-		g.material_override = mat(Color("#7a5232") if i % 2 else Color("#83593a"), 0.9)
+		g.material_override = mat(Color("#b87a45") if i % 2 else Color("#c4874f"), 0.9)
 		g.position = Vector3(-12 + i * 2.0, -0.8, 0)
 		add_child(g)
 		var grass := MeshInstance3D.new()
 		var gm := BoxMesh.new()
 		gm.size = Vector3(2.0, 0.35, 6.0)
 		grass.mesh = gm
-		grass.material_override = mat(Color("#3f9a36") if i % 2 else Color("#47a53c"), 0.8)
+		grass.material_override = mat(Color("#5ec84a") if i % 2 else Color("#6ed456"), 0.8)
 		grass.position = Vector3(0, 0.95, 0)
 		g.add_child(grass)
 		grounds.append(g)
@@ -127,6 +144,10 @@ func _scroll(dt: float) -> void:
 		g.position.x -= dx
 		if g.position.x < -14.0:
 			g.position.x += 28.0
+	for hl in hills:
+		hl.position.x -= dx * (0.25 if hl.position.z > -12.0 else 0.12)
+		if hl.position.x < -28.0:
+			hl.position.x += 54.0
 	for c in clouds:
 		c.position.x -= dx * 0.15
 		if c.position.x < -14.0:

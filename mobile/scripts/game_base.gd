@@ -21,26 +21,10 @@ func _notification(what: int) -> void:
 
 func setup(bg: Color, cam_pos: Vector3, look: Vector3, fov := 45.0, keep_width := true) -> void:
 	get_tree().quit_on_go_back = false
-	env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = bg
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = bg.lightened(0.6)
-	env.ambient_light_energy = 0.4
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.95
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.15
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, 30, 0)
-	sun.light_energy = 1.2
-	sun.shadow_enabled = true
-	sun.shadow_blur = 1.5
-	sun.shadow_opacity = 0.55
-	add_child(sun)
+	Look.cache.clear()
+	env = Look.environment(self, bg)
+	sun = Look.light_rig(self)
+	Look.vignette(self)
 	cam = Camera3D.new()
 	if keep_width:
 		cam.keep_aspect = Camera3D.KEEP_WIDTH
@@ -81,23 +65,26 @@ func bump(l: Label) -> void:
 
 func inst(path: String, pos := Vector3.ZERO, s := 1.0, ry := 0.0) -> Node3D:
 	var n: Node3D = (load(path) as PackedScene).instantiate()
+	Look.stylize(n)
 	n.position = pos
 	n.scale = Vector3.ONE * s
 	n.rotation_degrees.y = ry
 	add_child(n)
 	return n
 
-func mat(c: Color, rough := 0.4, metal := 0.0) -> StandardMaterial3D:
-	var key := "%s|%.2f|%.2f" % [c.to_html(), rough, metal]
-	if not mats.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = rough
-		m.metallic = metal
-		if c.a < 1.0:
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mats[key] = m
-	return mats[key]
+func mat(c: Color, rough := 0.4, metal := 0.0) -> Material:
+	var o := {}
+	if rough < 0.3 or metal > 0.5:
+		o["spec"] = 0.55
+	elif rough > 0.8:
+		o["spec"] = 0.05
+	return Look.toon(c, o)
+
+## Sets the palette for this scene: ambient light colour and the tint shadows take.
+func palette(ambient: Color, shade: Color) -> void:
+	Look.ambient = ambient
+	Look.shade = shade
+	Look.cache.clear()
 
 func tint(n: Node, c: Color, only := "") -> void:
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
