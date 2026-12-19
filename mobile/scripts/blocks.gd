@@ -78,7 +78,7 @@ func _build_env() -> void:
 	var th: Dictionary = THEMES[theme]
 	Look.ambient = Color(th.amb)
 	Look.shade = Color(th.sh)
-	Look.environment(self, Color(th.bg))
+	Look.environment(self, Color(th.bg).darkened(0.4) if Look.realistic else Color(th.bg))
 	Look.light_rig(self, 1.05, Color("#fff4e8"), Vector3(-66, -28, 0))
 	Look.vignette(self, 0.55)
 	var floor := MeshInstance3D.new()

@@ -209,7 +209,13 @@ func _gen() -> void:
 		var node := inst(W + "car.glb", Vector3.ZERO, 0.5)
 		for mi in node.find_children("*", "MeshInstance3D", true, false):
 			if mi.name in ["body", "fins"]:
-				(mi as MeshInstance3D).material_override = mat(COLS[i % COLS.size()], 0.25, 0.3)
+				if Look.realistic:
+					(mi as MeshInstance3D).material_override = Look.pbr(COLS[i % COLS.size()], {"paint": true})
+				else:
+					(mi as MeshInstance3D).material_override = mat(COLS[i % COLS.size()], 0.25, 0.3)
+			elif mi.name == "glass" and Look.realistic:
+				(mi as MeshInstance3D).material_override = Look.pbr(Color("#26323d"), {"paint": true})
+		Look.contact_shadow(node, Vector2(4.4, 2.6), 0.6)
 		var arrow: Node3D = load(W + "roof_arrow.glb").instantiate()
 		arrow.position = Vector3(0.1, 1.7, 0)
 		arrow.scale = Vector3.ONE * 1.5

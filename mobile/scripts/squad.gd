@@ -426,6 +426,7 @@ func _horde(z: float, count: int, hp: float, rng: RandomNumberGenerator) -> void
 		var zx := rng.randf_range(-2.7, 2.7)
 		var zz := z + rng.randf_range(-3.0, 3.0)
 		var node := inst(W + "zombie.glb", Vector3(zx, 0, zz), rng.randf_range(0.95, 1.1), 0.0)
+		Look.contact_shadow(node, Vector2(1.1, 1.1), 0.5)
 		hordes.append({"node": node, "x": zx, "z": zz, "hp": hp, "ph": rng.randf() * TAU, "flash": 0.0,
 			"legs": [node.find_child("leg_l", true, false), node.find_child("leg_r", true, false)],
 			"arms": [node.find_child("arm_l", true, false), node.find_child("arm_r", true, false)]})

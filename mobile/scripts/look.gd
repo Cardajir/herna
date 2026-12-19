@@ -12,6 +12,7 @@ const SKY := preload("res://scripts/sky.gdshader")
 static var cache := {}
 static var realistic := true
 static var _grain: Texture2D
+static var _blob: Texture2D
 ## Ambient (also the shadow tint) used by materials made from now on; set by each scene.
 static var ambient := Color(0.55, 0.58, 0.8)
 static var shade := Color(0.42, 0.45, 0.72)
@@ -57,6 +58,13 @@ static func pbr(c: Color, opts := {}) -> StandardMaterial3D:
 		m.uv1_triplanar = true
 		m.uv1_world_triplanar = true
 		m.uv1_scale = Vector3.ONE * 0.9
+	if opts.get("paint", false):
+		# car paint: smooth clear coat that picks up the sky
+		m.roughness = 0.16
+		m.metallic = 0.35
+		m.metallic_specular = 0.8
+		m.albedo_texture = null
+		m.uv1_triplanar = false
 	if opts.has("emission"):
 		m.emission_enabled = true
 		m.emission = opts.emission
@@ -183,6 +191,35 @@ static func sky(env: Environment, top: Color, horizon: Color, bottom: Color) -> 
 	env.sky = Sky.new()
 	env.sky.sky_material = m
 
+## Soft contact shadow (fake ambient occlusion) under an object: a blurred dark quad on the ground,
+## the mobile-friendly way to make things sit on the floor instead of floating. Parent it to the object
+## so it follows it; size is in the object's local units.
+static func contact_shadow(parent: Node3D, size: Vector2, strength := 0.55, y := 0.02) -> MeshInstance3D:
+	if _blob == null:
+		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for py in 64:
+			for px in 64:
+				var d := Vector2((px - 31.5) / 31.5, (py - 31.5) / 31.5).length()
+				var a := clampf(1.0 - smoothstep(0.35, 1.0, d), 0.0, 1.0)
+				img.set_pixel(px, py, Color(0, 0, 0, a * a))
+		img.generate_mipmaps()
+		_blob = ImageTexture.create_from_image(img)
+	var q := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = size
+	q.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = _blob
+	m.albedo_color = Color(0.03, 0.03, 0.05, strength)
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	q.material_override = m
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.position.y = y
+	parent.add_child(q)
+	return q
+
 ## Soft dark corners between the 3D view and the HUD.
 static func vignette(parent: Node, strength := 0.45) -> void:
 	var vl := CanvasLayer.new()
@@ -224,6 +261,15 @@ static func environment(parent: Node, bg: Color) -> Environment:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = ambient
 		env.ambient_light_energy = 0.3
+		# a sky the player never sees, only for reflections on glossy paint, glass and liquid
+		var sm := ShaderMaterial.new()
+		sm.shader = SKY
+		sm.set_shader_parameter("top", Color("#4f6f98"))
+		sm.set_shader_parameter("horizon", Color("#9fb0c2"))
+		sm.set_shader_parameter("bottom", Color("#3a3f48"))
+		env.sky = Sky.new()
+		env.sky.sky_material = sm
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
 		env.tonemap_exposure = 0.9
 		env.tonemap_white = 4.0

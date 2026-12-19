@@ -114,6 +114,7 @@ func _build() -> void:
 		Look.stylize(rack)
 		rack.scale = Vector3(0.52, 1, 0.6)
 		root.add_child(rack)
+		Look.contact_shadow(root, Vector2(1.5, 1.5), 0.45, 0.01)
 		var holder := Node3D.new()
 		holder.position.y = 0.14
 		root.add_child(holder)
