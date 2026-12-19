@@ -100,7 +100,11 @@ func _build_env() -> void:
 func _mat(c: Color, gem := false) -> Material:
 	var key := c.to_html() + ("g" if gem else "")
 	if not mats.has(key):
-		mats[key] = Look.toon(c.lightened(0.28) if gem else c, {"spec": 0.7, "gloss": 45.0, "rim": 0.35, "band_lo": -0.3, "band_hi": 0.5})
+		if Look.realistic:
+			# lacquered wooden blocks: deep colour, glossy coat, wood grain from Look
+			mats[key] = Look.toon(c.lightened(0.12) if gem else c.darkened(0.08), {"spec": 0.7})
+		else:
+			mats[key] = Look.toon(c.lightened(0.28) if gem else c, {"spec": 0.7, "gloss": 45.0, "rim": 0.35, "band_lo": -0.3, "band_hi": 0.5})
 	return mats[key]
 
 func _block(c: Color) -> Node3D:

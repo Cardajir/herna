@@ -38,7 +38,7 @@ var pos := []
 var squad_mm := []
 var bullets := []
 var bullet_mm: MultiMeshInstance3D
-var bullet_mat: ShaderMaterial
+var bullet_mat: StandardMaterial3D
 var gates := []
 var walls := []
 var barrels := []
@@ -67,8 +67,8 @@ func _ready() -> void:
 	setup(Color("#2b3b4f"), Vector3(0, 9, 9), Vector3(0, 0, -9), 52.0)
 	Look.sky(env, Color("#24324a"), Color("#f2a66b"), Color("#3a4a5e"))
 	env.fog_enabled = true
-	env.fog_light_color = Color("#8fa6b8")
-	env.fog_density = 0.018
+	env.fog_light_color = Color("#c79a86") if Look.realistic else Color("#8fa6b8")
+	env.fog_density = 0.011 if Look.realistic else 0.018
 	env.fog_sky_affect = 0.0
 	sun.light_color = Color("#ffd9b3")
 	sun.light_energy = 0.95
@@ -103,8 +103,8 @@ func _apply_stats() -> void:
 	rate = 3.0 * pow(1.12, _up("rate")) * float(w.rate)
 	dmg = pow(1.2, _up("power")) * float(w.dmg)
 	if bullet_mat:
-		bullet_mat.set_shader_parameter("albedo", w.col)
-		bullet_mat.set_shader_parameter("emission", w.col)
+		bullet_mat.albedo_color = w.col
+		bullet_mat.emission = w.col
 
 func _persist() -> void:
 	save["lvl"] = lvl
@@ -276,7 +276,12 @@ func _build_bullets() -> void:
 	bm.instance_count = 360
 	bm.visible_instance_count = 0
 	bullet_mm.multimesh = bm
-	bullet_mat = Look.toon(Color("#ffe066"), {"emission": Color("#ffe066"), "emission_energy": 2.2, "rim": 0.0}).duplicate()
+	bullet_mat = StandardMaterial3D.new()
+	bullet_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bullet_mat.albedo_color = Color("#ffe066")
+	bullet_mat.emission_enabled = true
+	bullet_mat.emission = Color("#ffe066")
+	bullet_mat.emission_energy_multiplier = 2.2
 	bullet_mm.material_override = bullet_mat
 	bullet_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(bullet_mm)

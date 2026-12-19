@@ -1,4 +1,7 @@
-## The shared art direction: stylised toon materials, gradient skies, studio floors, light rig and vignette.
+## The shared art direction. Since 19. 12. 2026 the default is the realistic mode: physically based
+## materials with a baked-in grain (surface variation and soft cavity darkening, the Shadowgun trick of
+## putting detail into the texture instead of paying for it at runtime), AgX tonemapping, sky-coloured
+## ambient light and soft shadows. The older toon look stays available with `realistic = false`.
 class_name Look
 
 const TOON := preload("res://scripts/toon.gdshader")
@@ -7,11 +10,72 @@ const FLOOR := preload("res://scripts/floor.gdshader")
 const SKY := preload("res://scripts/sky.gdshader")
 
 static var cache := {}
+static var realistic := true
+static var _grain: Texture2D
 ## Ambient (also the shadow tint) used by materials made from now on; set by each scene.
 static var ambient := Color(0.55, 0.58, 0.8)
 static var shade := Color(0.42, 0.45, 0.72)
 
-static func toon(c: Color, opts := {}) -> ShaderMaterial:
+## A tileable grey texture (0.78 to 1.0) that gives plain surfaces believable variation.
+static func grain() -> Texture2D:
+	if _grain:
+		return _grain
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = 0.045
+	n.fractal_octaves = 4
+	n.seed = 7
+	var img := n.get_seamless_image(128, 128)
+	img.convert(Image.FORMAT_RGB8)
+	for y in img.get_height():
+		for x in img.get_width():
+			var v := img.get_pixel(x, y).r
+			v = 0.86 + 0.14 * smoothstep(0.15, 0.85, v)
+			img.set_pixel(x, y, Color(v, v, v))
+	img.generate_mipmaps()
+	_grain = ImageTexture.create_from_image(img)
+	return _grain
+
+## Physically based material for the realistic mode. opts: spec/gloss (shinier), metal, emission,
+## emission_energy, tex, alpha, fresnel_alpha (glass), grain (false to skip the surface variation).
+static func pbr(c: Color, opts := {}) -> StandardMaterial3D:
+	var key := "pbr|%s|%s" % [c.to_html(), str(opts)]
+	if cache.has(key):
+		return cache[key]
+	var m := StandardMaterial3D.new()
+	if c.r > 0.93 and c.g > 0.93 and c.b > 0.93:
+		c = Color(0.92, 0.92, 0.93, c.a)
+	m.albedo_color = c
+	var spec: float = opts.get("spec", 0.2)
+	m.roughness = 0.82 if spec < 0.2 else (0.55 if spec < 0.5 else 0.3)
+	m.metallic = 0.85 if opts.get("metal", false) else 0.0
+	m.metallic_specular = 0.5
+	if opts.has("tex"):
+		m.albedo_texture = opts.tex
+	elif opts.get("grain", true):
+		m.albedo_texture = grain()
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3.ONE * 0.9
+	if opts.has("emission"):
+		m.emission_enabled = true
+		m.emission = opts.emission
+		m.emission_energy_multiplier = opts.get("emission_energy", 1.0)
+	if c.a < 0.999 or opts.get("alpha", false):
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 0.08
+		m.metallic_specular = 0.9
+		m.rim_enabled = true
+		m.rim = 0.6
+		m.rim_tint = 0.2
+		m.albedo_texture = null
+		m.uv1_triplanar = false
+	cache[key] = m
+	return m
+
+static func toon(c: Color, opts := {}) -> Material:
+	if realistic:
+		return pbr(c, opts)
 	var key := "%s|%s|%s|%s" % [c.to_html(), str(opts), ambient.to_html(), shade.to_html()]
 	if cache.has(key):
 		return cache[key]
@@ -58,6 +122,22 @@ static func _convert(src: Material, opts: Dictionary) -> Material:
 	if not (src is StandardMaterial3D):
 		return src
 	var s := src as StandardMaterial3D
+	if realistic:
+		var key := "conv|%d" % s.get_instance_id()
+		if cache.has(key):
+			return cache[key]
+		var m := s.duplicate() as StandardMaterial3D
+		var a := m.albedo_color
+		if a.r > 0.93 and a.g > 0.93 and a.b > 0.93:
+			m.albedo_color = Color(0.92, 0.92, 0.93, a.a)
+		m.roughness = clampf(m.roughness, 0.25, 0.92)
+		if m.albedo_texture == null and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			m.albedo_texture = grain()
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3.ONE * 0.9
+		cache[key] = m
+		return m
 	var o := opts.duplicate()
 	var c := s.albedo_color
 	if s.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and c.a < 0.999:
@@ -87,6 +167,10 @@ static func floor_mat(center: Color, edge: Color, radius := 18.0, origin := Vect
 	m.set_shader_parameter("radius", radius)
 	m.set_shader_parameter("origin", origin)
 	m.set_shader_parameter("shadow_color", shade)
+	if realistic:
+		m.set_shader_parameter("realistic", true)
+		m.set_shader_parameter("tex", grain())
+		m.set_shader_parameter("tex_scale", 1.3)
 	return m
 
 static func sky(env: Environment, top: Color, horizon: Color, bottom: Color) -> void:
@@ -108,10 +192,11 @@ static func vignette(parent: Node, strength := 0.45) -> void:
 	vr.set_anchors_preset(Control.PRESET_FULL_RECT)
 	vr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vs := Shader.new()
-	vs.code = "shader_type canvas_item;\nuniform float s = 0.45;\nvoid fragment() {\n\tvec2 d = (UV - vec2(0.5)) * vec2(1.0, 0.8);\n\tCOLOR = vec4(0.05, 0.03, 0.14, smoothstep(0.22, 0.66, length(d)) * s);\n}\n"
+	var tint := "0.02, 0.02, 0.03" if realistic else "0.05, 0.03, 0.14"
+	vs.code = "shader_type canvas_item;\nuniform float s = 0.45;\nvoid fragment() {\n\tvec2 d = (UV - vec2(0.5)) * vec2(1.0, 0.8);\n\tCOLOR = vec4(" + tint + ", smoothstep(0.22, 0.66, length(d)) * s);\n}\n"
 	var vm := ShaderMaterial.new()
 	vm.shader = vs
-	vm.set_shader_parameter("s", strength)
+	vm.set_shader_parameter("s", strength * (0.6 if realistic else 1.0))
 	vr.material = vm
 	vl.add_child(vr)
 
@@ -120,9 +205,9 @@ static func light_rig(parent: Node, energy := 1.0, color := Color("#fff1dc"), ro
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = rot
 	sun.light_color = color
-	sun.light_energy = energy
+	sun.light_energy = energy * (1.0 if realistic else 1.0)
 	sun.shadow_enabled = true
-	sun.shadow_blur = 1.6
+	sun.shadow_blur = 2.4 if realistic else 1.6
 	sun.shadow_opacity = 1.0
 	sun.directional_shadow_max_distance = 60.0
 	parent.add_child(sun)
@@ -134,6 +219,14 @@ static func environment(parent: Node, bg: Color) -> Environment:
 	env.background_color = bg
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	if realistic:
+		# sky-tinted fill light plus a filmic curve: highlights roll off instead of clipping
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = ambient
+		env.ambient_light_energy = 0.3
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = 0.9
+		env.tonemap_white = 4.0
 	env.tonemap_exposure = 1.0
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.08
@@ -143,6 +236,11 @@ static func environment(parent: Node, bg: Color) -> Environment:
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 0.95
 	env.glow_strength = 0.9
+	if realistic:
+		env.adjustment_saturation = 1.0
+		env.adjustment_contrast = 1.1
+		env.glow_intensity = 0.25
+		env.glow_hdr_threshold = 1.1
 	var we := WorldEnvironment.new()
 	we.environment = env
 	parent.add_child(we)

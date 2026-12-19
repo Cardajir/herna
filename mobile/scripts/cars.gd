@@ -38,7 +38,7 @@ func _lot() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(80, 80)
 	g.mesh = pm
-	g.material_override = Look.floor_mat(Color("#7ccf5a"), Color("#2f6e33"), 14.0, Vector2.ZERO)
+	g.material_override = Look.floor_mat(Color("#6fae47"), Color("#2f5e2c"), 14.0, Vector2.ZERO)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = n * 7 + 3
 	ring = n / 2.0 + 1.05
