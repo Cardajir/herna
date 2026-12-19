@@ -4,13 +4,13 @@ extends Control
 const GAMES := [
 	{"id": "farm", "name": "Farm Rush", "tag": "Grow a business", "color": Color("#4f9e34"), "scene": "res://farm.tscn"},
 	{"id": "blocks", "name": "Block Puzzle", "tag": "Fill rows and columns", "color": Color("#4a63e8"), "scene": "res://blocks.tscn"},
-	{"id": "water", "name": "Water Sort", "tag": "Sort the colours", "color": Color("#1fa3b0"), "scene": ""},
-	{"id": "parking", "name": "Car Out", "tag": "Clear the parking lot", "color": Color("#5d6a85"), "scene": ""},
-	{"id": "mahjong", "name": "Mahjong", "tag": "Match the tiles", "color": Color("#21a77c"), "scene": ""},
+	{"id": "water", "name": "Water Sort", "tag": "Sort the colours", "color": Color("#1fa3b0"), "scene": "res://water.tscn"},
+	{"id": "parking", "name": "Car Out", "tag": "Clear the parking lot", "color": Color("#5d6a85"), "scene": "res://cars.tscn"},
+	{"id": "mahjong", "name": "Mahjong", "tag": "Match the tiles", "color": Color("#21a77c"), "scene": "res://mahjong.tscn"},
 	{"id": "crowd", "name": "Crowd Run", "tag": "Grow your crowd", "color": Color("#3c9ce8"), "scene": ""},
 	{"id": "zombie", "name": "Zombie Road", "tag": "Hold the road", "color": Color("#c0673a"), "scene": ""},
-	{"id": "birdie", "name": "Birdie", "tag": "Fly through the gaps", "color": Color("#2f8fe0"), "scene": ""},
-	{"id": "memory", "name": "Memory", "tag": "Find the pairs", "color": Color("#e0558f"), "scene": ""},
+	{"id": "birdie", "name": "Birdie", "tag": "Fly through the gaps", "color": Color("#2f8fe0"), "scene": "res://birdie.tscn"},
+	{"id": "memory", "name": "Memory", "tag": "Find the pairs", "color": Color("#e0558f"), "scene": "res://memory.tscn"},
 ]
 
 func _ready() -> void:
@@ -133,4 +133,19 @@ func _progress(id: String) -> String:
 				if d is Dictionary:
 					best = int(d.get("best", 0))
 			return "Best %d" % best if best > 0 else "New"
+		_:
+			var d := _json("user://%s.json" % id)
+			if d.has("lvl"):
+				return "Level %d" % int(d.lvl)
+			if d.has("best"):
+				return "Best %d" % int(d.best)
+			return "New"
 	return ""
+
+func _json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f:
+		var d = JSON.parse_string(f.get_as_text())
+		if d is Dictionary:
+			return d
+	return {}

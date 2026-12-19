@@ -1,0 +1,297 @@
+## Water Sort: tap a tube, then another, to pour the top colour. Sort every colour into its own tube.
+extends GameBase
+
+const SAVE := "user://water.json"
+const COLS := [Color("#ff3b5c"), Color("#2f7bff"), Color("#ffc21a"), Color("#1fd08f"), Color("#ff5fc8"), Color("#a259ff"), Color("#ff7a1a"), Color("#8a5a3a"), Color("#19c6e6"), Color("#b5e61d")]
+const LAYER := 0.43
+const CAP := 4
+
+var lvl := 1
+var tubes := []        # each: Array of colour indexes, bottom first
+var nodes := []        # each: {"root": Node3D, "liquid": [MeshInstance3D], "home": Vector3}
+var sel := -1
+var hist := []
+var busy := false
+var added := false
+var lvl_lbl: Label
+var undo_b: Button
+var add_b: Button
+var glass_mat: StandardMaterial3D
+
+func _ready() -> void:
+	lvl = int(load_json(SAVE).get("lvl", 1))
+	setup(Color("#167f8c"), Vector3(0, 7.2, 13.5), Vector3(0, 1.6, 0), 48.0)
+	lvl_lbl = hud_chip("Level", str(lvl), 120)
+	undo_b = tool_button("Undo", _undo)
+	add_b = tool_button("+ Tube", _add_tube)
+	tool_row([undo_b, add_b])
+	var floor := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(60, 60)
+	floor.mesh = pm
+	floor.material_override = mat(Color("#0a5660"), 0.9)
+	add_child(floor)
+	glass_mat = StandardMaterial3D.new()
+	glass_mat.albedo_color = Color(0.9, 0.97, 1.0, 0.22)
+	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_mat.roughness = 0.05
+	glass_mat.metallic_specular = 0.9
+	glass_mat.rim_enabled = true
+	glass_mat.rim = 0.6
+	_gen()
+
+func _gen() -> void:
+	for n in nodes:
+		n.root.queue_free()
+	nodes.clear()
+	var k := mini(3 + int(ceil(lvl / 2.0)), 10)
+	var pool := []
+	for i in k:
+		for j in CAP:
+			pool.append(i)
+	while true:
+		pool.shuffle()
+		tubes = []
+		for i in k:
+			tubes.append(pool.slice(i * CAP, i * CAP + CAP))
+		if not _won():
+			break
+	tubes.append([])
+	tubes.append([])
+	hist.clear()
+	sel = -1
+	busy = false
+	added = false
+	add_b.disabled = false
+	undo_b.disabled = true
+	lvl_lbl.text = str(lvl)
+	_build()
+
+func _layout() -> Array:
+	var n := tubes.size()
+	var rows := 1 if n <= 6 else 2
+	var per := int(ceil(n / float(rows)))
+	var out := []
+	for i in n:
+		var r := i / per
+		var c := i % per
+		var cnt := mini(per, n - r * per)
+		out.append(Vector3((c - (cnt - 1) / 2.0) * 1.35, 0, (r - (rows - 1) / 2.0) * 3.2 - (0.6 if rows == 2 else 0.0)))
+	return out
+
+func _build() -> void:
+	var pos := _layout()
+	var per := tubes.size() if tubes.size() <= 6 else int(ceil(tubes.size() / 2.0))
+	var dist := (per * 1.35 / 2.0 + 1.0) / tan(deg_to_rad(cam.fov / 2.0))
+	if tubes.size() > 6:
+		dist *= 1.08
+	cam_look = Vector3(0, 1.0, -0.4 if tubes.size() > 6 else 0.0)
+	cam_base = cam_look + Vector3(0, 0.55, 1).normalized() * dist
+	cam.position = cam_base
+	cam.look_at(cam_look, Vector3.UP)
+	for i in tubes.size():
+		var root := Node3D.new()
+		root.position = pos[i]
+		add_child(root)
+		var rack: Node3D = load(W + "sort_rack.glb").instantiate()
+		rack.scale = Vector3(0.52, 1, 0.6)
+		root.add_child(rack)
+		var holder := Node3D.new()
+		holder.position.y = 0.14
+		root.add_child(holder)
+		var t: Node3D = load(W + "sort_tube.glb").instantiate()
+		for mi in t.find_children("*", "MeshInstance3D", true, false):
+			if mi.name == "glass":
+				(mi as MeshInstance3D).material_override = glass_mat
+		holder.add_child(t)
+		var liquid := []
+		for j in CAP:
+			var m := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.34
+			cm.bottom_radius = 0.34
+			cm.height = LAYER
+			cm.radial_segments = 24
+			m.mesh = cm
+			m.position.y = 0.08 + LAYER * (j + 0.5)
+			holder.add_child(m)
+			liquid.append(m)
+		nodes.append({"root": root, "holder": holder, "liquid": liquid, "home": pos[i]})
+		_paint(i)
+		root.scale = Vector3.ONE * 0.01
+		var tw := create_tween()
+		tw.tween_interval(i * 0.04)
+		tw.tween_property(root, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _paint(i: int) -> void:
+	var t: Array = tubes[i]
+	var liq: Array = nodes[i].liquid
+	for j in CAP:
+		var m: MeshInstance3D = liq[j]
+		m.visible = j < t.size()
+		m.scale = Vector3.ONE
+		if j < t.size():
+			m.material_override = mat(COLS[t[j]], 0.25)
+
+func _full(t: Array) -> bool:
+	return t.size() == CAP and t.all(func(c): return c == t[0])
+
+func _won() -> bool:
+	return tubes.all(func(t): return t.is_empty() or _full(t))
+
+func _pick(screen: Vector2) -> int:
+	var best := -1
+	var bd := 110.0
+	for i in nodes.size():
+		var c: Vector3 = nodes[i].root.position + Vector3(0, 1.1, 0)
+		var p := cam.unproject_position(c)
+		var d := Vector2(absf(p.x - screen.x), absf(p.y - screen.y) * 0.5).length()
+		if d < bd:
+			bd = d
+			best = i
+	return best
+
+func _unhandled_input(event: InputEvent) -> void:
+	if busy or not (event is InputEventScreenTouch and event.pressed):
+		return
+	var i := _pick(event.position)
+	if i < 0:
+		return
+	if sel < 0:
+		if not tubes[i].is_empty() and not _full(tubes[i]):
+			_select(i)
+	elif sel == i:
+		_deselect()
+	else:
+		var a := sel
+		if _can_pour(a, i):
+			_pour(a, i)
+		else:
+			Sfx.play("pay", 0.7)
+			var h: Node3D = nodes[i].holder
+			var tw := create_tween()
+			tw.tween_property(h, "position:x", 0.12, 0.05)
+			tw.tween_property(h, "position:x", -0.12, 0.08)
+			tw.tween_property(h, "position:x", 0.0, 0.05)
+			_deselect()
+			if not tubes[i].is_empty() and not _full(tubes[i]):
+				_select(i)
+
+func _select(i: int) -> void:
+	sel = i
+	Sfx.play("pick", 1.1)
+	create_tween().tween_property(nodes[i].holder, "position:y", 0.75, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _deselect() -> void:
+	if sel >= 0:
+		create_tween().tween_property(nodes[sel].holder, "position:y", 0.14, 0.15)
+	sel = -1
+
+func _can_pour(a: int, b: int) -> bool:
+	var A: Array = tubes[a]
+	var B: Array = tubes[b]
+	if A.is_empty() or B.size() >= CAP:
+		return false
+	return B.is_empty() or B[-1] == A[-1]
+
+func _pour(a: int, b: int) -> void:
+	busy = true
+	sel = -1
+	hist.append(JSON.stringify(tubes))
+	undo_b.disabled = false
+	var A: Array = tubes[a]
+	var B: Array = tubes[b]
+	var c: int = A[-1]
+	var n := 0
+	while not A.is_empty() and A[-1] == c and B.size() < CAP:
+		B.append(A.pop_back())
+		n += 1
+	var src: Dictionary = nodes[a]
+	var dst: Dictionary = nodes[b]
+	var h: Node3D = src.holder
+	var dir := 1.0 if dst.home.x >= src.home.x else -1.0
+	var tip: Vector3 = dst.home - src.home + Vector3(-dir * 0.75, 2.35, 0)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(h, "position", tip, 0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(h, "rotation:z", -dir * deg_to_rad(72), 0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
+	# stream
+	var s := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.07
+	sm.bottom_radius = 0.07
+	sm.height = 1.0
+	s.mesh = sm
+	s.material_override = mat(COLS[c], 0.2)
+	var top_y := 2.4
+	var bot_y := 0.14 + 0.08 + LAYER * (B.size() - n)
+	s.position = dst.home + Vector3(0, (top_y + bot_y) / 2.0, 0)
+	s.scale = Vector3(1, top_y - bot_y, 1)
+	add_child(s)
+	Sfx.play("drop", 0.8)
+	# liquid leaves the source top-down and fills the target bottom-up
+	var tl := create_tween()
+	tl.set_parallel(true)
+	for j in n:
+		var from: MeshInstance3D = src.liquid[A.size() + j]
+		tl.tween_property(from, "scale:y", 0.01, 0.12).set_delay(0.12 * (n - 1 - j))
+		var to: MeshInstance3D = dst.liquid[B.size() - n + j]
+		to.visible = true
+		to.material_override = mat(COLS[c], 0.25)
+		to.scale = Vector3(1, 0.01, 1)
+		tl.tween_property(to, "scale:y", 1.0, 0.12).set_delay(0.12 * j)
+	await tl.finished
+	s.queue_free()
+	_paint(a)
+	_paint(b)
+	var back := create_tween()
+	back.set_parallel(true)
+	back.tween_property(h, "position", Vector3(0, 0.14, 0), 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	back.tween_property(h, "rotation:z", 0.0, 0.3)
+	if _full(B):
+		Sfx.play("unlock")
+		burst(dst.home + Vector3(0, 2.1, 0), COLS[c], 14, 6.0, 0.14)
+		float_text(dst.home + Vector3(0, 2.6, 0), "Sorted", Color.WHITE, 30)
+	await back.finished
+	busy = false
+	if _won():
+		busy = true
+		await get_tree().create_timer(0.35).timeout
+		Sfx.play("win")
+		confetti(Vector3(0, 1, 0))
+		var done := lvl
+		lvl += 1
+		save_json(SAVE, {"lvl": lvl})
+		sheet("Water Sort", "Level %d solved" % done, "Every colour is in its own tube.", [], "Next level", func() -> void: get_tree().reload_current_scene())
+
+func _undo() -> void:
+	if busy or hist.is_empty():
+		return
+	_deselect()
+	tubes = JSON.parse_string(hist.pop_back())
+	for t in tubes.size():
+		var arr := []
+		for v in tubes[t]:
+			arr.append(int(v))
+		tubes[t] = arr
+	for i in tubes.size():
+		_paint(i)
+	undo_b.disabled = hist.is_empty()
+
+func _add_tube() -> void:
+	if busy or added:
+		return
+	added = true
+	add_b.disabled = true
+	_deselect()
+	tubes.append([])
+	hist.clear()
+	undo_b.disabled = true
+	for n in nodes:
+		n.root.queue_free()
+	nodes.clear()
+	_build()
+
+func _process(dt: float) -> void:
+	_update_shake(dt)
