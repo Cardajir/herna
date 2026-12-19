@@ -32,13 +32,13 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,glb,woff,woff2,webmanifest}'],
-        globIgnores: ['farm-rush/**'],
+        globIgnores: ['farm-rush/**', 'app/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/herna\/assets\//, /^\/herna\/farm-rush\//, /\.(?:js|css|png|woff2?|webmanifest)$/],
+        navigateFallbackDenylist: [/^\/herna\/assets\//, /^\/herna\/farm-rush\//, /^\/herna\/app\//, /\.(?:js|css|png|woff2?|webmanifest)$/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
