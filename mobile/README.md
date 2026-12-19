@@ -6,6 +6,15 @@ Every level is a business (Veggie Farm, Deli Market, Burger Diner, then round ag
 
 - **Web build for testing on an iPhone:** https://cardajir.github.io/herna/farm-rush/ (Godot web export, refreshed by hand into the `main` branch).
 
+## Games
+
+The app opens on a menu (`hub.tscn`, `scripts/hub.gd`). Every game is its own scene:
+Farm Rush (`farm.tscn`), Block Puzzle (`blocks.tscn`), Water Sort (`water.tscn`), Car Out (`cars.tscn`),
+Mahjong (`mahjong.tscn`), Crowd Run (`crowd.tscn`), Zombie Road (`zombie.tscn`), Birdie (`birdie.tscn`)
+and Memory (`memory.tscn`). The smaller games extend `scripts/game_base.gd`; the shared look lives in
+`scripts/ui.gd`. `tests/games_test.gd` plays each game through touch events, `tests/thumbs.gd` renders
+the menu pictures.
+
 ## Get it on a phone
 
 - **Android:** every push to the `mobile` branch runs `.github/workflows/mobile-android.yml`, which builds `FarmRush.apk` and attaches it to the GitHub release **farm-rush-latest**. Open that release on the phone, download the APK and allow installing from the browser.

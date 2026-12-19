@@ -7,8 +7,8 @@ const GAMES := [
 	{"id": "water", "name": "Water Sort", "tag": "Sort the colours", "color": Color("#1fa3b0"), "scene": "res://water.tscn"},
 	{"id": "parking", "name": "Car Out", "tag": "Clear the parking lot", "color": Color("#5d6a85"), "scene": "res://cars.tscn"},
 	{"id": "mahjong", "name": "Mahjong", "tag": "Match the tiles", "color": Color("#21a77c"), "scene": "res://mahjong.tscn"},
-	{"id": "crowd", "name": "Crowd Run", "tag": "Grow your crowd", "color": Color("#3c9ce8"), "scene": ""},
-	{"id": "zombie", "name": "Zombie Road", "tag": "Hold the road", "color": Color("#c0673a"), "scene": ""},
+	{"id": "crowd", "name": "Crowd Run", "tag": "Grow your crowd", "color": Color("#3c9ce8"), "scene": "res://crowd.tscn"},
+	{"id": "zombie", "name": "Zombie Road", "tag": "Hold the road", "color": Color("#c0673a"), "scene": "res://zombie.tscn"},
 	{"id": "birdie", "name": "Birdie", "tag": "Fly through the gaps", "color": Color("#2f8fe0"), "scene": "res://birdie.tscn"},
 	{"id": "memory", "name": "Memory", "tag": "Find the pairs", "color": Color("#e0558f"), "scene": "res://memory.tscn"},
 ]

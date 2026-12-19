@@ -20,6 +20,10 @@ func _initialize() -> void:
 	for i in 20:
 		await process_frame
 	await _shot(out + "/hub.png")
+	var sc: ScrollContainer = hub.find_children("*", "ScrollContainer", true, false)[0]
+	sc.scroll_vertical = 2000
+	await frames(5)
+	await _shot(out + "/hub2.png")
 	hub.queue_free()
 	var g: Node = load("res://blocks.tscn").instantiate()
 	root.add_child(g)
@@ -80,6 +84,10 @@ func _initialize() -> void:
 	await _shot(out + "/blocks_over.png")
 	print("Results: %d failed" % fails)
 	quit(1 if fails else 0)
+
+func frames(n: int) -> void:
+	for i in n:
+		await process_frame
 
 func _shot(path: String) -> void:
 	await RenderingServer.frame_post_draw

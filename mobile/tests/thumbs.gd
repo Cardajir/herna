@@ -41,6 +41,22 @@ func _initialize() -> void:
 	for c in cells:
 		blocks.append([W + "block_cube.glb", Vector3(c[0] - 0.5, 0, c[1] - 1.0), 0.0, 1.0, cols[c[2]]])
 	await _shot("blocks", blocks, cam, Vector3(0, 0, 0), 9.5)
+	await _shot("water", [[W + "sort_tube.glb", Vector3(-0.55, 0, 0), 0.0, 1.0], [W + "sort_tube.glb", Vector3(0.55, 0, 0.1), 0.0, 1.0],
+		[W + "sort_rack.glb", Vector3(0, -0.05, 0), 0.0, 0.6]], cam, Vector3(0, 1.0, 0), 8.5)
+	await _shot("memory", [[W + "memory_card.glb", Vector3(-0.75, 0, 0), 15.0, 1.0], [W + "memory_card.glb", Vector3(0.75, 0.05, 0), -10.0, 1.0],
+		[W + "chicken.glb", Vector3(0.75, 0.1, 0), 20.0, 1.6], [W + "gull.glb", Vector3(-0.75, 0.06, 0.1), -20.0, 2.2]], cam, Vector3(0, 0.3, 0), 4.2)
+	await _shot("mahjong", [[W + "mahjong_tile.glb", Vector3(-0.55, 0, 0), 0.0, 1.0], [W + "mahjong_tile.glb", Vector3(0.55, 0, 0), 0.0, 1.0],
+		[W + "mahjong_tile.glb", Vector3(0, 0.72, 0.1), 8.0, 1.0], [W + "mahjong_tile.glb", Vector3(0, 0, 1.4), 0.0, 1.0]], cam, Vector3(0, 0.5, 0.4), 7.0)
+	await _shot("parking", [[W + "car.glb", Vector3(-0.6, 0, 0), 30.0, 0.55, Color("#ff5a6e")], [W + "car.glb", Vector3(0.8, 0, 0.4), -60.0, 0.55, Color("#ffd23b")]], cam, Vector3(0.1, 0.3, 0.2), 7.5)
+	await _shot("birdie", [[W + "birdie.glb", Vector3(0, 0.8, 0), 55.0, 1.6], [W + "cloud.glb", Vector3(-1.2, 0.0, -1.5), 0.0, 0.8]], cam, Vector3(0, 0.6, 0), 6.2)
+	var crowd := []
+	for i in 14:
+		var a := i * 2.4
+		var r := 0.28 * sqrt(float(i))
+		crowd.append([W + "runner.glb", Vector3(cos(a) * r, 0, sin(a) * r), 200.0, 1.0, Color("#2f8cff")])
+	await _shot("crowd", crowd, cam, Vector3(0, 0.4, 0), 4.6)
+	await _shot("zombie", [[W + "zombie.glb", Vector3(-0.5, 0, -0.4), 20.0, 1.3], [W + "soldier.glb", Vector3(0.45, 0, 0.5), 200.0, 1.3],
+		[W + "soldier.glb", Vector3(0.95, 0, 0.1), 210.0, 1.3]], cam, Vector3(0, 0.6, 0), 4.0)
 	quit()
 
 func _shot(name: String, items: Array, cam: Camera3D, look: Vector3, dist: float) -> void:

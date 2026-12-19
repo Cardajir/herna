@@ -16,7 +16,7 @@ func _initialize() -> void:
 	var only := args.slice(1)
 	DirAccess.make_dir_recursive_absolute(out)
 	root.size = Vector2i(390, 844)
-	for name in ["water", "memory", "mahjong", "cars", "birdie"]:
+	for name in ["water", "memory", "mahjong", "cars", "birdie", "crowd", "zombie"]:
 		if only.is_empty() or only.has(name):
 			print("== " + name)
 			await call("t_" + name)
@@ -219,5 +219,82 @@ func t_birdie() -> void:
 	await frames(90)
 	check(g.state == "dead", "hitting the ground or a pipe ends the run")
 	await shot("birdie_over")
+	g.queue_free()
+	await frames(2)
+
+func gate_value(n: int, op: Array) -> int:
+	match op[0]:
+		"add": return n + op[1]
+		"mul": return n * op[1]
+		"sub": return n - op[1]
+	return n / 2
+
+func t_crowd() -> void:
+	var g: Node = await open("res://crowd.tscn", "user://crowd.json")
+	await shot("crowd_start")
+	var t := InputEventScreenTouch.new()
+	t.pressed = true
+	t.position = Vector2(195, 600)
+	g._unhandled_input(t)
+	check(g.state == "run", "touching starts the run")
+	var max_n := 1
+	var k := 0
+	while g.state in ["run", "fight", "stairs"] and k < 4000:
+		k += 1
+		for gate in g.gates:
+			if not gate.done:
+				var a := gate_value(g.n, gate.ops[0])
+				var b := gate_value(g.n, gate.ops[1])
+				g.cx = move_toward(g.cx, -1.6 if a >= b else 1.6, 0.25)
+				break
+		max_n = maxi(max_n, g.n)
+		await frames(1)
+		if k == 150:
+			await shot("crowd_run")
+		if g.state == "fight" and not FileAccess.file_exists(out + "/crowd_fight.png"):
+			await shot("crowd_fight")
+		if g.state == "stairs" and not FileAccess.file_exists(out + "/crowd_stairs.png"):
+			await shot("crowd_stairs")
+	check(max_n > 1, "gates grow the crowd (peak %d)" % max_n)
+	check(g.state in ["won", "lost"], "the run ends (%s)" % g.state)
+	await frames(60)
+	await shot("crowd_end")
+	g.queue_free()
+	await frames(2)
+
+func t_zombie() -> void:
+	for f in ["zombie_run", "zombie_boss"]:
+		DirAccess.remove_absolute("%s/%s.png" % [out, f])
+	var g: Node = await open("res://zombie.tscn", "user://zombie.json")
+	await shot("zombie_start")
+	var t := InputEventScreenTouch.new()
+	t.pressed = true
+	t.position = Vector2(195, 600)
+	g._unhandled_input(t)
+	check(g.state == "run", "touching starts the march")
+	var peak := 0
+	var k := 0
+	var saw_boss := false
+	while g.state in ["run", "boss"] and k < 6000:
+		k += 1
+		var tx := 0.0
+		for gate in g.gates:
+			if not gate.done and gate.v > 0 and gate.z < g.cz:
+				tx = gate.x
+				break
+		g.cx = move_toward(g.cx, tx, 0.15)
+		peak = maxi(peak, g.n)
+		saw_boss = saw_boss or g.state == "boss"
+		await frames(1)
+		if k == 200:
+			await shot("zombie_run")
+		if g.state == "boss" and not FileAccess.file_exists(out + "/zombie_boss.png"):
+			await frames(20)
+			await shot("zombie_boss")
+	check(peak > 3, "good gates grow the squad (peak %d)" % peak)
+	check(saw_boss, "the march reaches the boss")
+	check(g.state in ["won", "lost"], "the level ends (%s)" % g.state)
+	await frames(60)
+	await shot("zombie_end")
 	g.queue_free()
 	await frames(2)

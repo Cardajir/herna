@@ -12,6 +12,8 @@ var cam_base := Vector3.ZERO
 var cam_look := Vector3.ZERO
 var trauma := 0.0
 var mats := {}
+var env: Environment
+var sun: DirectionalLight3D
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -19,7 +21,7 @@ func _notification(what: int) -> void:
 
 func setup(bg: Color, cam_pos: Vector3, look: Vector3, fov := 45.0, keep_width := true) -> void:
 	get_tree().quit_on_go_back = false
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = bg
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -32,7 +34,7 @@ func setup(bg: Color, cam_pos: Vector3, look: Vector3, fov := 45.0, keep_width :
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, 30, 0)
 	sun.light_energy = 1.2
 	sun.shadow_enabled = true

@@ -728,6 +728,77 @@ def pipe():
 def cloud():
     return [f"puffs = [sphere(r, segs=16, rings=10, at=(x, 0, z)) for (x, z, r) in [(-0.9, 0.3, 0.6), (0, 0.5, 0.85), (0.9, 0.35, 0.65), (0.4, 0.1, 0.5), (-0.4, 0.1, 0.5)]] {m('cloud_white', (1.0, 1.0, 1.0), 0.9)}"]
 
+# ------------------------------------------------------------------ Crowd Run
+@model
+def runner():
+    # one white material so the game can colour whole teams; faces -Y
+    return [f"body = cyl(0.17, 0.42, segs=14, z0=0.28) | bevel(all, 0.12, segs=3) {m('runner', (1.0, 1.0, 1.0), 0.3)}",
+            f"head = sphere(0.15, segs=14, rings=10, at=(0, 0, 0.86)) {m('runner', (1.0, 1.0, 1.0), 0.3)}",
+            f"legs = [cyl(0.065, 0.3, segs=8, z0=0.0, at=(x, 0, 0)) for x in [-0.08, 0.08]] {m('runner', (1.0, 1.0, 1.0), 0.3)}"]
+
+
+@model
+def track_tile():
+    return [f"deck = box(6.4, 10.0, 0.5, z0=-0.5) | bevel(vertical, 0.05) {m('deck', (0.82, 0.79, 0.75), 0.7)}",
+            f"stripes = [box(6.4, 0.12, 0.02, z0=0.0, at=(0, y, 0)) for y in [-4.95, 4.95]] {m('deck_line', (0.84, 0.8, 0.75), 0.6)}",
+            f"rails = [box(0.25, 10.0, 0.3, z0=0.0, at=(x, 0, 0)) for x in [-3.3, 3.3]] {m('rail_blue', (0.28, 0.55, 0.95), 0.35)}",
+            f"skirt = box(6.9, 10.0, 0.6, z0=-1.1) {m('skirt', (0.2, 0.42, 0.8), 0.5)}"]
+
+
+@model
+def gate_frame():
+    return [f"posts = [box(0.22, 0.22, 2.6, z0=0, at=(x, 0, 0)) | bevel(vertical, 0.06) for x in [-1.55, 1.55]] {m('gate_post', (0.96, 0.96, 0.98), 0.3)}",
+            f"top = box(3.32, 0.22, 0.22, z0=2.5) | bevel(all, 0.06) {m('gate_post', (0.96, 0.96, 0.98), 0.3)}"]
+
+
+@model
+def stair_step():
+    return [f"step = box(6.4, 1.2, 0.5, z0=0) | bevel(all, 0.08, segs=2) {m('step_white', (1.0, 1.0, 1.0), 0.4)}"]
+
+# ------------------------------------------------------------------ Zombie Road
+@model
+def soldier():
+    return [f"legs = [cyl(0.07, 0.32, segs=8, z0=0.0, at=(x, 0, 0)) for x in [-0.08, 0.08]] {m('uniform_dark', (0.25, 0.3, 0.2), 0.7)}",
+            f"body = cyl(0.18, 0.42, segs=14, z0=0.3) | bevel(all, 0.1, segs=3) {m('uniform', (0.38, 0.47, 0.28), 0.7)}",
+            f"vest = cyl(0.19, 0.22, segs=14, z0=0.45) {m('vest', (0.24, 0.29, 0.2), 0.6)}",
+            f"head = sphere(0.14, segs=14, rings=10, at=(0, 0, 0.86)) {m('skin', (0.96, 0.76, 0.6), 0.6)}",
+            f"helmet = sphere(0.165, segs=14, rings=10, at=(0, 0.01, 0.9)) | intersect(box(0.5, 0.5, 0.3, z0=0.9)) {m('helmet', (0.33, 0.42, 0.24), 0.5)}",
+            f"gun = box(0.08, 0.5, 0.09, at=(0.13, -0.28, 0.6)) {m('gun', (0.12, 0.12, 0.14), 0.4, 0.5)}",
+            f"arms = [box(0.08, 0.26, 0.08, at=(x, -0.14, 0.6)) for x in [-0.12, 0.16]] {m('uniform', (0.38, 0.47, 0.28), 0.7)}"]
+
+
+@model
+def zombie():
+    return [f"leg_l = cyl(0.08, 0.36, segs=8, z0=0.0, at=(-0.09, 0, 0)) {m('zpants', (0.3, 0.27, 0.45), 0.8)} | pivot((-0.09, 0, 0.36))",
+            f"leg_r = cyl(0.08, 0.36, segs=8, z0=0.0, at=(0.09, 0, 0)) {m('zpants', (0.3, 0.27, 0.45), 0.8)} | pivot((0.09, 0, 0.36))",
+            f"body = cyl(0.2, 0.45, segs=14, z0=0.34) | bevel(all, 0.1, segs=3) | rot(-12, 0, 0) {m('zshirt', (0.62, 0.55, 0.42), 0.8)}",
+            f"rips = [box(0.08, 0.02, 0.1, at=(x, -0.2, z)) for (x, z) in [(-0.08, 0.5), (0.06, 0.62), (0.1, 0.44)]] {m('zblood', (0.55, 0.12, 0.1), 0.6)}",
+            f"head = sphere(0.16, segs=14, rings=10, at=(0, -0.06, 0.95)) {m('zskin', (0.5, 0.72, 0.38), 0.6)}",
+            f"eyes = [sphere(0.035, segs=8, rings=6, at=(x, -0.2, 0.98)) for x in [-0.06, 0.06]] {m('zeye', (1.0, 0.25, 0.15), 0.3, 0.0, ((1.0, 0.2, 0.1), 2.0))}",
+            f"arm_l = box(0.09, 0.42, 0.09, at=(-0.2, -0.22, 0.72)) {m('zskin', (0.5, 0.72, 0.38), 0.6)} | pivot((-0.2, 0, 0.72))",
+            f"arm_r = box(0.09, 0.42, 0.09, at=(0.2, -0.22, 0.72)) {m('zskin', (0.5, 0.72, 0.38), 0.6)} | pivot((0.2, 0, 0.72))"]
+
+
+@model
+def tyre_wall():
+    return [f"tyres = [torus(0.42, 0.18, segs=20, rings=10, at=(x, 0, 0.18 + l * 0.36)) for (x, l) in [(-1.0, 0), (0, 0), (1.0, 0), (-0.5, 1), (0.5, 1), (0, 2)]] {m('tyre', (0.12, 0.12, 0.13), 0.9)}",
+            f"hubs = [cyl(0.24, 0.3, segs=14, z0=0.03 + l * 0.36, at=(x, 0, 0)) for (x, l) in [(-1.0, 0), (0, 0), (1.0, 0), (-0.5, 1), (0.5, 1), (0, 2)]] {m('hub', (0.85, 0.3, 0.15), 0.5)}"]
+
+
+@model
+def gun_crate():
+    return [f"crate = box(0.9, 0.9, 0.6, z0=0) | bevel(all, 0.06, segs=2) {m('crate_olive', (0.45, 0.52, 0.3), 0.7)}",
+            f"bands = [box(0.92, 0.1, 0.62, z0=-0.01, at=(0, y, 0)) for y in [-0.3, 0.3]] {m('crate_band', (0.3, 0.34, 0.2), 0.7)}",
+            f"rifle = box(0.9, 0.12, 0.14, at=(0, 0, 0.68)) | add(box(0.2, 0.1, 0.25, at=(-0.15, 0, 0.56))) {m('gun', (0.12, 0.12, 0.14), 0.4, 0.5)}"]
+
+
+@model
+def road_tile():
+    return [f"sand = box(16.0, 10.0, 0.3, z0=-0.32) {m('sand', (0.86, 0.72, 0.5), 0.95)}",
+            f"road = box(6.6, 10.0, 0.04, z0=-0.03) {m('asphalt', (0.25, 0.25, 0.28), 0.9)}",
+            f"edges = [box(0.12, 10.0, 0.02, z0=0.0, at=(x, 0, 0)) for x in [-3.1, 3.1]] {m('road_white', (0.95, 0.95, 0.92), 0.6)}",
+            f"dashes = [box(0.14, 1.6, 0.02, z0=0.0, at=(0, y, 0)) for y in [-2.5, 2.5]] {m('road_yellow', (0.98, 0.78, 0.15), 0.5)}"]
+
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
