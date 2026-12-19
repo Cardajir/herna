@@ -14,5 +14,5 @@ No third-party model packs are used. Sounds were trimmed, made mono and peak-nor
 
 `assets/textures/` and `assets/hdri/` come from [Poly Haven](https://polyhaven.com) and are CC0 (public domain). Textures are resized to 512 px (albedo, OpenGL normal, roughness); HDRIs to 512x256, the `_soft` ones blurred for out-of-focus backgrounds.
 
-Textures: asphalt_02, asphalt_04, brown_mud_03, brown_mud_dry, concrete_floor_02, concrete_pavement, floor_tiles_06, leafy_grass, oak_veneer_01, painted_plaster_wall, red_brick_03, rough_linen, sparse_grass, weathered_brown_planks, wood_table_001.
-HDRIs: belfast_sunset_puresky, brown_photostudio_02, kiara_interior, kloofendal_48d_partly_cloudy_puresky, kloofendal_overcast_puresky.
+Textures: asphalt_02, asphalt_04, brown_mud_03, brown_mud_dry, concrete_floor_02, concrete_pavement, floor_tiles_06, leafy_grass, oak_veneer_01, painted_plaster_wall, red_brick_03, rough_linen, weathered_brown_planks.
+HDRIs: belfast_sunset_puresky, brown_photostudio_02, kloofendal_48d_partly_cloudy_puresky.

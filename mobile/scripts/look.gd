@@ -92,8 +92,7 @@ const TEX_AVG := {
 	"floor_tiles_06": Color(0.475, 0.435, 0.420), "leafy_grass": Color(0.592, 0.514, 0.349),
 	"oak_veneer_01": Color(0.631, 0.494, 0.345), "painted_plaster_wall": Color(0.671, 0.639, 0.627),
 	"red_brick_03": Color(0.416, 0.329, 0.294), "rough_linen": Color(0.573, 0.671, 0.808),
-	"sparse_grass": Color(0.310, 0.239, 0.082), "weathered_brown_planks": Color(0.376, 0.294, 0.224),
-	"wood_table_001": Color(0.243, 0.098, 0.039),
+	"weathered_brown_planks": Color(0.376, 0.294, 0.224),
 }
 
 ## Which real surface a Sculta material name stands for: [texture set, metres per tile, colour mode].
@@ -145,16 +144,22 @@ static func surface(name: String, size_m := 2.0, opts := {}) -> StandardMaterial
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _tex(name, "albedo")
 	m.albedo_color = opts.get("tint", Color.WHITE)
+	# World projection samples every texture three times, so it only gets what shows: "lite" is the
+	# photo alone (3 samples), the default adds the normal map (6), "full" adds roughness too (9).
+	var planar: bool = opts.get("uv", false)
+	var lite: bool = opts.get("lite", false)
 	var nt := _tex(name, "normal")
-	if nt:
+	if nt and not lite:
 		m.normal_enabled = true
 		m.normal_texture = nt
 		m.normal_scale = opts.get("normal", 1.0)
 	var rt := _tex(name, "rough")
 	m.roughness = opts.get("rough", 1.0)
-	if rt:
+	if rt and (planar or opts.get("full", false)):
 		m.roughness_texture = rt
 		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	elif not opts.has("rough"):
+		m.roughness = 0.85
 	m.metallic = opts.get("metal", 0.0)
 	m.metallic_specular = 0.45
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -268,7 +273,7 @@ static func _convert(src: Material, opts: Dictionary) -> Material:
 		var sname := s.resource_name.to_lower()
 		if SURFACES.has(sname) and s.albedo_texture == null:
 			var sp: Array = SURFACES[sname]
-			var o := {"local": true}
+			var o := {"local": true, "lite": not sname.contains("brick")}
 			if sp[2] == "tint":
 				o["tint"] = tint_for(sp[0], s.albedo_color)
 			var sm := surface(sp[0], sp[1], o)

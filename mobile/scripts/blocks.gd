@@ -70,7 +70,7 @@ func _ready() -> void:
 				var which: int = parts[String(mi.name)]
 				var wood: String = ["weathered_brown_planks", "oak_veneer_01", "oak_veneer_01"][which]
 				var col: Color = [stain.darkened(0.35), stain.lightened(0.1), stain.darkened(0.5)][which]
-				(mi as MeshInstance3D).material_override = Look.surface(wood, 2.2, {"tint": Look.tint_for(wood, col, 1.0), "rough": 0.75 if which != 1 else 0.6})
+				(mi as MeshInstance3D).material_override = Look.ground(wood, 2.2, {"tint": Look.tint_for(wood, col, 1.0), "rough": 0.9 if which != 1 else 0.75, "macro": 0.15})
 			else:
 				(mi as MeshInstance3D).material_override = Look.toon(Color(THEMES[theme].b[parts[String(mi.name)]]), {"spec": 0.15})
 	add_child(board)
@@ -119,7 +119,7 @@ func _mat(c: Color, gem := false) -> Material:
 		if Look.realistic:
 			# lacquered wooden blocks: deep colour, glossy coat, wood grain from Look
 			var cc := c.lightened(0.15) if gem else c
-			mats[key] = Look.surface("oak_veneer_01", 1.6, {"tint": Look.tint_for("oak_veneer_01", cc.darkened(0.3), 1.0), "rough": 0.38, "local": true, "normal": 0.6})
+			mats[key] = Look.surface("oak_veneer_01", 1.6, {"tint": Look.tint_for("oak_veneer_01", cc.darkened(0.3), 1.0), "rough": 0.38, "local": true, "lite": true})
 		else:
 			mats[key] = Look.toon(c.lightened(0.28) if gem else c, {"spec": 0.7, "gloss": 45.0, "rim": 0.35, "band_lo": -0.3, "band_hi": 0.5})
 	return mats[key]

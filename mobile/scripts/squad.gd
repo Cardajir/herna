@@ -232,9 +232,15 @@ func _build_city() -> void:
 	add_child(ground)
 	var z := 8.0
 	while z > -end_z - 40.0:
-		inst(W + "road_tile.glb", Vector3(0, 0, z))
+		var rt := inst(W + "road_tile.glb", Vector3(0, 0, z))
+		if Look.realistic:
+			# flat pieces take the cheap projection from above
+			for mi in rt.find_children("road", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).material_override = Look.ground("asphalt_02", 3.0)
+			for mi in rt.find_children("sand", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).material_override = Look.ground("concrete_floor_02", 4.0, {"tint": Color(0.7, 0.7, 0.72)})
 		z -= 10.0
-	var walk: Material = Look.surface("concrete_pavement", 2.0) if Look.realistic else mat(Color("#9aa3b1"), 0.9)
+	var walk: Material = Look.ground("concrete_pavement", 2.0, {"macro": 0.3}) if Look.realistic else mat(Color("#9aa3b1"), 0.9)
 	var curb: Material = Look.surface("concrete_floor_02", 1.5, {"tint": Color(1.2, 1.2, 1.2)}) if Look.realistic else mat(Color("#c9ced6"), 0.9)
 	for side in [-1.0, 1.0]:
 		var sw := MeshInstance3D.new()
@@ -263,7 +269,7 @@ func _build_city() -> void:
 				# every other house is bare brick, the rest painted render in muted town colours
 				var wall: Material = Look.surface("red_brick_03", 1.3, {"tint": [Color(1.0, 1.0, 1.0), Color(1.25, 1.1, 0.95), Color(0.8, 0.78, 0.8)][k % 3]})
 				if k % 2 == 1:
-					wall = Look.surface("painted_plaster_wall", 2.2, {"tint": Look.tint_for("painted_plaster_wall", [Color("#c9b79a"), Color("#a9b3ba"), Color("#b99a86"), Color("#d6d0c2")][(k / 2) % 4], 0.9)})
+					wall = Look.surface("painted_plaster_wall", 2.2, {"tint": Look.tint_for("painted_plaster_wall", [Color("#c9b79a"), Color("#a9b3ba"), Color("#b99a86"), Color("#d6d0c2")][(k / 2) % 4], 0.9), "lite": true})
 				for mi in h.find_children("house", "MeshInstance3D", true, false):
 					(mi as MeshInstance3D).material_override = wall
 			else:
