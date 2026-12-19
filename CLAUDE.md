@@ -11,5 +11,6 @@ Game skills in `.claude/skills/` come from [awesome-gamedev-agent-skills](https:
 House rules:
 - Graphics come from real models (made with Sculta, `mobile/assets/sculta/`), not code-drawn shapes.
 - Every game must work on an iPhone in portrait, with touch only.
-- Materials go through `Look` (`mobile/scripts/look.gd`): toon shading with tinted shadows; avoid washed-out, over-bright scenes.
+- Materials go through `Look` (`mobile/scripts/look.gd`); avoid washed-out, over-bright scenes.
+- Since 19. 12. 2026 the owner wants the graphics as realistic as possible (believable materials, textures, lighting, shadows and proportions), moving away from the flat toon look. It must still run smoothly on an iPhone in the web build (Compatibility renderer).
 - Juice (shake, bursts, floating text) goes through `GameBase` helpers in `mobile/scripts/game_base.gd`.
