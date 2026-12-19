@@ -1,0 +1,104 @@
+name: Arcade web build (GitHub Pages)
+
+# Exports the Godot project in mobile/ with the "Web" preset and publishes it
+# to GitHub Pages at https://cardajir.github.io/herna/app/.
+# Runs on every push to the mobile branch, or by hand from the Actions tab.
+on:
+  push:
+    branches: [mobile]
+    paths: ["mobile/**", ".github/workflows/pages-web.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot and export templates
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -sSfL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          curl -sSfL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz
+          dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          mv templates/* "$dest/"
+          godot --headless --version
+
+      - name: Import and check scripts
+        run: |
+          set -euo pipefail
+          godot --headless --path . --import 2>&1 | tee import.log
+          if grep -E '^[[:space:]]*(SCRIPT ERROR:|Parse Error:)' import.log; then exit 1; fi
+
+      - name: Export Web
+        run: |
+          set -euo pipefail
+          mkdir -p build/web
+          godot --headless --path . --export-release "Web" build/web/index.html 2>&1 | tee export.log
+          test -s build/web/index.pck
+          test -s build/web/index.wasm
+
+      - name: Assemble the site
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/site"
+          mkdir -p "$site/app"
+          cp -r build/web/. "$site/app/"
+          # The old three.js hub is retired: the site root just forwards to the app.
+          cat > "$site/index.html" <<'HTML'
+          <!DOCTYPE html>
+          <html lang="en"><head><meta charset="utf-8">
+          <title>Arcade</title>
+          <meta http-equiv="refresh" content="0; url=app/">
+          <link rel="canonical" href="app/">
+          </head><body><a href="app/">Open Arcade</a></body></html>
+          HTML
+          # Phones that opened the old hub still have its service worker at /herna/.
+          # This replacement removes it and reloads the page, so nobody stays stuck on the old hub.
+          cat > "$site/sw.js" <<'JS'
+          self.addEventListener('install', () => self.skipWaiting());
+          self.addEventListener('activate', (event) => {
+            event.waitUntil((async () => {
+              for (const key of await caches.keys()) await caches.delete(key);
+              await self.registration.unregister();
+              for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url);
+            })());
+          });
+          JS
+          ls -la "$site" "$site/app"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}app/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

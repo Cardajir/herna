@@ -2,7 +2,7 @@
 
 Arcade is the games people saw in mobile ads and never got, made for real: no ads, works offline. The app is a Godot 4.8 project in `mobile/` on the `mobile` branch (see `mobile/README.md`): Farm Rush, Zombie Squad, Car Out, Water Sort and Block Puzzle. The vision and the list of games are in the claude.ai project doc `claude/arcade-vize.md`.
 
-Deploy: export the `Web` preset to `mobile/build/web`, copy it into the `main` branch under `client/public/app/` and `app/`, commit and push `main` (GitHub Pages serves https://cardajir.github.io/herna/app/). Pushing `mobile` builds the Android APK (release `arcade-latest`). The old three.js web hub in `client/` on `main` is retired and only hosts the app.
+Deploy: pushing `mobile` does both builds on its own. `.github/workflows/pages-web.yml` exports the `Web` preset and publishes it to GitHub Pages (https://cardajir.github.io/herna/app/; the site root just forwards to `app/`), and `.github/workflows/mobile-android.yml` builds the Android APK (release `arcade-latest`). Do not copy web builds into `main` by hand any more. The old three.js web hub in `client/` is retired.
 
 For any game-development task, load the `router` skill first and follow the skill it points to.
 
