@@ -16,7 +16,7 @@ func _initialize() -> void:
 	var only := args.slice(1)
 	DirAccess.make_dir_recursive_absolute(out)
 	root.size = Vector2i(390, 844)
-	for name in ["water", "memory", "mahjong", "cars", "birdie", "crowd", "zombie"]:
+	for name in ["water", "cars", "squad"]:
 		if only.is_empty() or only.has(name):
 			print("== " + name)
 			await call("t_" + name)
@@ -80,44 +80,6 @@ func t_water() -> void:
 func card_pos(g: Node, i: int) -> Vector2:
 	return g.cam.unproject_position(g.cards[i].pos)
 
-func t_memory() -> void:
-	var g: Node = await open("res://memory.tscn", "user://memory.json")
-	await frames(40)
-	await shot("memory_start")
-	var a := 0
-	var b := -1
-	var miss := -1
-	for i in range(1, g.cards.size()):
-		if g.cards[i].icon == g.cards[0].icon:
-			b = i
-		elif miss < 0:
-			miss = i
-	await tap(g, card_pos(g, 0))
-	await tap(g, card_pos(g, miss))
-	await frames(10)
-	await shot("memory_two")
-	await frames(120)
-	check(not g.cards[0].open and not g.cards[miss].open, "a wrong pair turns back over")
-	await tap(g, card_pos(g, a))
-	await tap(g, card_pos(g, b))
-	await frames(60)
-	check(g.cards[a].done and g.cards[b].done and g.moves == 2, "a matching pair stays open")
-	# open everything else pair by pair
-	for i in g.cards.size():
-		if g.cards[i].done:
-			continue
-		for j in range(i + 1, g.cards.size()):
-			if not g.cards[j].done and g.cards[j].icon == g.cards[i].icon:
-				await tap(g, card_pos(g, i))
-				await tap(g, card_pos(g, j))
-				await frames(45)
-				break
-	await frames(90)
-	check(g.lvl == 2, "clearing the board completes the level")
-	await shot("memory_win")
-	g.queue_free()
-	await frames(2)
-
 func tile_pos(g: Node, i: int) -> Vector2:
 	return g.cam.unproject_position(g._world(i) + Vector3(0, 0.7, 0))
 
@@ -128,35 +90,6 @@ func free_pair(g: Node) -> Array:
 			if a != b and g.face[a] == g.face[b]:
 				return [a, b]
 	return []
-
-func t_mahjong() -> void:
-	var g: Node = await open("res://mahjong.tscn", "user://mahjong.json")
-	await frames(80)
-	await shot("mahjong_start")
-	var p := free_pair(g)
-	check(p.size() == 2, "the deal has a free pair")
-	await tap(g, tile_pos(g, p[0]))
-	await frames(30)
-	check(g.held.size() == 1, "a free tile moves to the tray")
-	await shot("mahjong_tray")
-	await tap(g, tile_pos(g, p[1]))
-	await frames(60)
-	check(g.held.is_empty() and not g.alive.has(p[0]), "two equal tiles in the tray clear")
-	# leave a single free pair on the board and finish it
-	var q := free_pair(g)
-	for i in g.alive.duplicate():
-		if not q.has(i):
-			g.alive.erase(i)
-			g.tiles[i].hide()
-	g._refresh()
-	await tap(g, tile_pos(g, q[0]))
-	await frames(30)
-	await tap(g, tile_pos(g, q[1]))
-	await frames(120)
-	check(g.lvl == 2, "clearing every tile wins the level")
-	await shot("mahjong_win")
-	g.queue_free()
-	await frames(2)
 
 func car_free(g: Node, car: Dictionary) -> bool:
 	var o: Dictionary = g._occ(g.cars)
@@ -191,37 +124,6 @@ func t_cars() -> void:
 	g.queue_free()
 	await frames(2)
 
-func t_birdie() -> void:
-	var g: Node = await open("res://birdie.tscn", "user://birdie.json")
-	await shot("birdie_start")
-	await tap(g, Vector2(195, 500))
-	check(g.state == "play", "a tap starts the flight")
-	# autopilot: flap when below the next gap
-	var n := 0
-	while g.state == "play" and n < 1400 and g.score < 4:
-		n += 1
-		var target := 7.0
-		for p in g.pipes:
-			if p.x > g.BIRD_X - 0.9:
-				target = p.gap - 0.75
-				break
-		if g.y < target and g.vy < 2.0:
-			await tap(g, Vector2(195, 500))
-		else:
-			await frames(1)
-		if n == 200:
-			await shot("birdie_fly")
-	check(g.score >= 3, "flying through gaps scores (score %d)" % g.score)
-	var guard := 0
-	while g.state == "play" and guard < 600:
-		guard += 1
-		await frames(1)
-	await frames(90)
-	check(g.state == "dead", "hitting the ground or a pipe ends the run")
-	await shot("birdie_over")
-	g.queue_free()
-	await frames(2)
-
 func gate_value(n: int, op: Array) -> int:
 	match op[0]:
 		"add": return n + op[1]
@@ -229,44 +131,11 @@ func gate_value(n: int, op: Array) -> int:
 		"sub": return n - op[1]
 	return n / 2
 
-func t_crowd() -> void:
-	var g: Node = await open("res://crowd.tscn", "user://crowd.json")
-	await shot("crowd_start")
-	var t := InputEventScreenTouch.new()
-	t.pressed = true
-	t.position = Vector2(195, 600)
-	g._unhandled_input(t)
-	check(g.state == "run", "touching starts the run")
-	var max_n := 1
-	var k := 0
-	while g.state in ["run", "fight", "stairs"] and k < 4000:
-		k += 1
-		for gate in g.gates:
-			if not gate.done:
-				var a := gate_value(g.n, gate.ops[0])
-				var b := gate_value(g.n, gate.ops[1])
-				g.cx = move_toward(g.cx, -1.6 if a >= b else 1.6, 0.25)
-				break
-		max_n = maxi(max_n, g.n)
-		await frames(1)
-		if k == 150:
-			await shot("crowd_run")
-		if g.state == "fight" and not FileAccess.file_exists(out + "/crowd_fight.png"):
-			await shot("crowd_fight")
-		if g.state == "stairs" and not FileAccess.file_exists(out + "/crowd_stairs.png"):
-			await shot("crowd_stairs")
-	check(max_n > 1, "gates grow the crowd (peak %d)" % max_n)
-	check(g.state in ["won", "lost"], "the run ends (%s)" % g.state)
-	await frames(60)
-	await shot("crowd_end")
-	g.queue_free()
-	await frames(2)
-
-func t_zombie() -> void:
-	for f in ["zombie_run", "zombie_boss"]:
+func t_squad() -> void:
+	for f in ["squad_run", "squad_boss"]:
 		DirAccess.remove_absolute("%s/%s.png" % [out, f])
-	var g: Node = await open("res://zombie.tscn", "user://zombie.json")
-	await shot("zombie_start")
+	var g: Node = await open("res://squad.tscn", "user://squad.json")
+	await shot("squad_start")
 	var t := InputEventScreenTouch.new()
 	t.pressed = true
 	t.position = Vector2(195, 600)
@@ -278,23 +147,34 @@ func t_zombie() -> void:
 	while g.state in ["run", "boss"] and k < 6000:
 		k += 1
 		var tx := 0.0
-		for gate in g.gates:
-			if not gate.done and gate.v > 0 and gate.z < g.cz:
-				tx = gate.x
-				break
+		var best := -INF
+		for cand in [-2.0, -1.0, 0.0, 1.0, 2.0]:
+			var score := -absf(cand - g.cx) * 0.1
+			for gate in g.gates:
+				if not gate.done and gate.z < g.cz and gate.z > g.cz - 14.0 and absf(gate.x - cand) < 1.5:
+					score += gate.v
+			for w in g.walls:
+				if not w.done and w.z < g.cz and w.z > g.cz - 10.0 and absf(w.x - cand) < 2.0:
+					score -= 20.0
+			for br in g.barrels:
+				if not br.done and br.z < g.cz and br.z > g.cz - 6.0 and absf(br.x - cand) < 1.2:
+					score -= 5.0
+			if score > best:
+				best = score
+				tx = cand
 		g.cx = move_toward(g.cx, tx, 0.15)
 		peak = maxi(peak, g.n)
 		saw_boss = saw_boss or g.state == "boss"
 		await frames(1)
 		if k == 200:
-			await shot("zombie_run")
-		if g.state == "boss" and not FileAccess.file_exists(out + "/zombie_boss.png"):
+			await shot("squad_run")
+		if g.state == "boss" and not FileAccess.file_exists(out + "/squad_boss.png"):
 			await frames(20)
-			await shot("zombie_boss")
+			await shot("squad_boss")
 	check(peak > 3, "good gates grow the squad (peak %d)" % peak)
 	check(saw_boss, "the march reaches the boss")
 	check(g.state in ["won", "lost"], "the level ends (%s)" % g.state)
 	await frames(60)
-	await shot("zombie_end")
+	await shot("squad_end")
 	g.queue_free()
 	await frames(2)

@@ -1,12 +1,15 @@
 # Arcade (Herna)
 
-Ad-free mobile games hub (PWA, GitHub Pages). Source in `client/src`, 3D games in `client/src/games3d`, 2D games in `client/src/classic/engine.ts`, models in `client/public/models/kk` (KayKit CC0). Deploy with `npm run publish:pages`, then commit and push `main`.
+Arcade is the games people saw in mobile ads and never got, made for real: no ads, works offline. The app is a Godot 4.8 project in `mobile/` on the `mobile` branch (see `mobile/README.md`): Farm Rush, Zombie Squad, Car Out, Water Sort and Block Puzzle. The vision and the list of games are in the claude.ai project doc `claude/arcade-vize.md`.
+
+Deploy: export the `Web` preset to `mobile/build/web`, copy it into the `main` branch under `client/public/app/` and `app/`, commit and push `main` (GitHub Pages serves https://cardajir.github.io/herna/app/). Pushing `mobile` builds the Android APK (release `arcade-latest`). The old three.js web hub in `client/` on `main` is retired and only hosts the app.
 
 For any game-development task, load the `router` skill first and follow the skill it points to.
 
-Game skills in `.claude/skills/` come from [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (Apache 2.0, see `LICENSE-gamedev-skills` and `NOTICE-gamedev-skills`). Only the web, discipline, genre and workflow skills are installed; this project uses three.js and plain canvas, not a game engine.
+Game skills in `.claude/skills/` come from [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (Apache 2.0, see `LICENSE-gamedev-skills` and `NOTICE-gamedev-skills`).
 
 House rules:
-- Graphics come from real models where possible, not code-drawn shapes.
+- Graphics come from real models (made with Sculta, `mobile/assets/sculta/`), not code-drawn shapes.
 - Every game must work on an iPhone in portrait, with touch only.
-- Juice goes through `client/src/feel.ts` (`feel(tier)` plus `makeShaker`, `timeScale` for 3D cameras), which respects the reduce-motion settings.
+- Materials go through `Look` (`mobile/scripts/look.gd`): toon shading with tinted shadows; avoid washed-out, over-bright scenes.
+- Juice (shake, bursts, floating text) goes through `GameBase` helpers in `mobile/scripts/game_base.gd`.

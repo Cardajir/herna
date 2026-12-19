@@ -678,84 +678,17 @@ def sort_rack():
 
 # ------------------------------------------------------------------ Memory
 @model
-def memory_card():
-    return [f"face = box(1.3, 1.7, 0.06, z0=0.0) | bevel(vertical, 0.16, segs=4) {m('card_face', (1.0, 0.99, 0.96), 0.6)}",
-            f"back = box(1.3, 1.7, 0.06, z0=-0.06) | bevel(vertical, 0.16, segs=4) {m('card_back', (0.88, 0.33, 0.56), 0.45)}",
-            f"emblem = cyl(0.32, 0.02, segs=28, z0=-0.08) | cut(cyl(0.22, 0.05, segs=28, z0=-0.1)) {m('card_emblem', (1.0, 0.82, 0.9), 0.4)}",
-            f"border = box(1.1, 1.5, 0.02, z0=-0.075) | bevel(vertical, 0.1, segs=3) | cut(box(1.0, 1.4, 0.05, z0=-0.09) | bevel(vertical, 0.08, segs=3)) {m('card_emblem', (1.0, 0.82, 0.9), 0.4)}"]
-
-# ------------------------------------------------------------------ Mahjong
-@model
-def mahjong_tile():
-    return [f"body = box(1.0, 1.3, 0.5, z0=0.2) | bevel(all, 0.1, segs=3) {m('tile_ivory', (0.99, 0.97, 0.9), 0.35)}",
-            f"back = box(1.0, 1.3, 0.24, z0=0.0) | bevel(all, 0.1, segs=3) {m('tile_green', (0.13, 0.6, 0.45), 0.4)}"]
-
-
-@model
-def mahjong_tray():
-    return [f"tray = box(5.6, 1.9, 0.25, z0=0) | bevel(vertical, 0.4, segs=5) {m('tray_wood', (0.55, 0.36, 0.22), 0.6)}",
-            f"slots = [box(1.18, 1.5, 0.05, z0=0.23, at=(-2.07 + i * 1.38, 0, 0)) | bevel(vertical, 0.14, segs=3) for i in range(4)] {m('tray_slot', (0.38, 0.24, 0.14), 0.7)}"]
-
-@model
 def roof_arrow():
     # points to -X, the front of car.glb
     return [f"arrow = extrude2d([(-0.55, 0.0), (0.05, -0.45), (0.05, -0.18), (0.5, -0.18), (0.5, 0.18), (0.05, 0.18), (0.05, 0.45)], 0.0, 0.06) {m('arrow_ink', (0.11, 0.13, 0.19), 0.4)}"]
 
 # ------------------------------------------------------------------ Birdie
 @model
-def birdie():
-    # faces -Y like every Sculta model; wings are pivoted at the shoulder for flapping
-    return [f"body = sphere(0.5, segs=24, rings=16) | scale(1, 1.1, 0.95) {m('bird_yellow', (1.0, 0.8, 0.18), 0.45)}",
-            f"belly = sphere(0.36, segs=20, rings=12, at=(0, -0.22, -0.12)) | scale(1, 0.8, 0.9) {m('bird_belly', (1.0, 0.95, 0.75), 0.5)}",
-            f"eye_l = sphere(0.15, segs=14, rings=10, at=(-0.2, -0.38, 0.18)) {m('eye_white', (1.0, 1.0, 1.0), 0.3)}",
-            f"eye_r = sphere(0.15, segs=14, rings=10, at=(0.2, -0.38, 0.18)) {m('eye_white', (1.0, 1.0, 1.0), 0.3)}",
-            f"pupils = [sphere(0.07, segs=10, rings=8, at=(x, -0.5, 0.2)) for x in [-0.2, 0.2]] {m('pupil', (0.08, 0.08, 0.12), 0.2)}",
-            f"beak = cone(0.16, 0.0, 0.32, segs=16) | rot(90, 0, 0) | move(0, -0.5, -0.02) {m('beak_orange', (1.0, 0.5, 0.12), 0.4)}",
-            f"crest = [sphere(0.1, segs=10, rings=8, at=(0, -0.05 + i * 0.12, 0.52 - i * 0.04)) for i in range(3)] {m('bird_orange', (1.0, 0.45, 0.2), 0.45)}",
-            f"tail = cone(0.18, 0.02, 0.35, segs=12) | rot(-110, 0, 0) | move(0, 0.5, 0.05) {m('bird_orange', (1.0, 0.45, 0.2), 0.45)}",
-            f"wing_l = sphere(0.24, segs=14, rings=8) | scale(0.4, 1.2, 0.75) | move(-0.5, 0.05, 0.0) {m('bird_wing', (1.0, 0.68, 0.1), 0.45)} | pivot((-0.4, 0.05, 0.05))",
-            f"wing_r = sphere(0.24, segs=14, rings=8) | scale(0.4, 1.2, 0.75) | move(0.5, 0.05, 0.0) {m('bird_wing', (1.0, 0.68, 0.1), 0.45)} | pivot((0.4, 0.05, 0.05))"]
-
-
-@model
-def pipe():
-    return [f"tube = cyl(0.8, 10.0, segs=28, z0=0) {m('pipe_green', (0.3, 0.78, 0.3), 0.35)}",
-            f"stripe = cyl(0.81, 10.0, segs=28, z0=0) | intersect(box(0.25, 2.0, 10.2, z0=-0.1, at=(-0.45, 0, 0))) {m('pipe_light', (0.55, 0.92, 0.5), 0.3)}",
-            f"cap = cyl(0.98, 0.6, segs=28, z0=9.6) {m('pipe_dark', (0.22, 0.62, 0.24), 0.35)}"]
-
-
-@model
-def cloud():
-    return [f"puffs = [sphere(r, segs=16, rings=10, at=(x, 0, z)) for (x, z, r) in [(-0.9, 0.3, 0.6), (0, 0.5, 0.85), (0.9, 0.35, 0.65), (0.4, 0.1, 0.5), (-0.4, 0.1, 0.5)]] {m('cloud_white', (1.0, 1.0, 1.0), 0.9)}"]
-
-# ------------------------------------------------------------------ Crowd Run
-@model
-def runner():
-    # one white material so the game can colour whole teams; faces -Y
-    return [f"body = cyl(0.17, 0.42, segs=14, z0=0.28) | bevel(all, 0.12, segs=3) {m('runner', (1.0, 1.0, 1.0), 0.3)}",
-            f"head = sphere(0.15, segs=14, rings=10, at=(0, 0, 0.86)) {m('runner', (1.0, 1.0, 1.0), 0.3)}",
-            f"legs = [cyl(0.065, 0.3, segs=8, z0=0.0, at=(x, 0, 0)) for x in [-0.08, 0.08]] {m('runner', (1.0, 1.0, 1.0), 0.3)}"]
-
-
-@model
-def track_tile():
-    return [f"deck = box(6.4, 10.0, 0.5, z0=-0.5) | bevel(vertical, 0.05) {m('deck', (0.82, 0.79, 0.75), 0.7)}",
-            f"stripes = [box(6.4, 0.12, 0.02, z0=0.0, at=(0, y, 0)) for y in [-4.95, 4.95]] {m('deck_line', (0.84, 0.8, 0.75), 0.6)}",
-            f"rails = [box(0.25, 10.0, 0.3, z0=0.0, at=(x, 0, 0)) for x in [-3.3, 3.3]] {m('rail_blue', (0.28, 0.55, 0.95), 0.35)}",
-            f"skirt = box(6.9, 10.0, 0.6, z0=-1.1) {m('skirt', (0.2, 0.42, 0.8), 0.5)}"]
-
-
-@model
 def gate_frame():
     return [f"posts = [box(0.22, 0.22, 2.6, z0=0, at=(x, 0, 0)) | bevel(vertical, 0.06) for x in [-1.55, 1.55]] {m('gate_post', (0.96, 0.96, 0.98), 0.3)}",
             f"top = box(3.32, 0.22, 0.22, z0=2.5) | bevel(all, 0.06) {m('gate_post', (0.96, 0.96, 0.98), 0.3)}"]
 
 
-@model
-def stair_step():
-    return [f"step = box(6.4, 1.2, 0.5, z0=0) | bevel(all, 0.08, segs=2) {m('step_white', (1.0, 1.0, 1.0), 0.4)}"]
-
-# ------------------------------------------------------------------ Zombie Road
 @model
 def soldier():
     return [f"legs = [cyl(0.07, 0.32, segs=8, z0=0.0, at=(x, 0, 0)) for x in [-0.08, 0.08]] {m('uniform_dark', (0.25, 0.3, 0.2), 0.7)}",
