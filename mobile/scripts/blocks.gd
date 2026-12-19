@@ -18,11 +18,16 @@ const TRAY_SCALE := 0.62
 const LIFT := Vector3(0, 0.6, -2.4)
 ## Board themes, unlocked by best score: name, score needed, page colour, floor centre/edge, ambient, shade, board base/rim/cell.
 const THEMES := [
-	{"name": "Midnight", "need": 0, "bg": "#2a3590", "c": "#4b63e0", "e": "#222a7a", "amb": "#7f8fff", "sh": "#3b3f9e", "b": ["#21294f", "#3d4a8c", "#303a70"]},
-	{"name": "Sunset", "need": 800, "bg": "#7a2d55", "c": "#e86a6a", "e": "#4a1d4f", "amb": "#ffb0a0", "sh": "#6a2a6e", "b": ["#3d1838", "#8a3a62", "#5c2550"]},
-	{"name": "Mint", "need": 2000, "bg": "#0f5a57", "c": "#2fbf9a", "e": "#0b3b3f", "amb": "#a8f0d8", "sh": "#1f5a6a", "b": ["#0f3338", "#2a7a70", "#1a4c4f"]},
-	{"name": "Candy", "need": 4000, "bg": "#8a3a9e", "c": "#ff8ad0", "e": "#5a2a8a", "amb": "#ffc8f0", "sh": "#7a3a9e", "b": ["#3f1f5c", "#a04fb0", "#6a3488"]},
-	{"name": "Gold", "need": 7000, "bg": "#5c3d12", "c": "#f0b43c", "e": "#3a2208", "amb": "#ffe0a0", "sh": "#7a4a2a", "b": ["#33220c", "#a87a2a", "#5c4218"]},
+	{"name": "Midnight", "need": 0, "bg": "#2a3590", "c": "#4b63e0", "e": "#222a7a", "amb": "#7f8fff", "sh": "#3b3f9e", "b": ["#21294f", "#3d4a8c", "#303a70"],
+		"wood": ["#6a4a36", "#20140d", "#8a5c3e", "#a87452", "#4a3022"]},
+	{"name": "Sunset", "need": 800, "bg": "#7a2d55", "c": "#e86a6a", "e": "#4a1d4f", "amb": "#ffb0a0", "sh": "#6a2a6e", "b": ["#3d1838", "#8a3a62", "#5c2550"],
+		"wood": ["#7a3e2c", "#241009", "#b0603e", "#c87a56", "#4a2016"]},
+	{"name": "Mint", "need": 2000, "bg": "#0f5a57", "c": "#2fbf9a", "e": "#0b3b3f", "amb": "#a8f0d8", "sh": "#1f5a6a", "b": ["#0f3338", "#2a7a70", "#1a4c4f"],
+		"wood": ["#56665e", "#151c19", "#c9bfa4", "#ddd3b8", "#5e5844"]},
+	{"name": "Candy", "need": 4000, "bg": "#8a3a9e", "c": "#ff8ad0", "e": "#5a2a8a", "amb": "#ffc8f0", "sh": "#7a3a9e", "b": ["#3f1f5c", "#a04fb0", "#6a3488"],
+		"wood": ["#6e4a5e", "#1e1219", "#e0c0b8", "#eed4cc", "#7a5258"]},
+	{"name": "Gold", "need": 7000, "bg": "#5c3d12", "c": "#f0b43c", "e": "#3a2208", "amb": "#ffe0a0", "sh": "#7a4a2a", "b": ["#33220c", "#a87a2a", "#5c4218"],
+		"wood": ["#5a3c1e", "#1c1108", "#d49a4e", "#e6b266", "#5e3c1a"]},
 ]
 
 var cube_scene: PackedScene
@@ -64,15 +69,12 @@ func _ready() -> void:
 	var parts := {"base": 0, "rim": 1, "cells": 2}
 	for mi in board.find_children("*", "MeshInstance3D", true, false):
 		if parts.has(String(mi.name)):
+			var k: int = parts[String(mi.name)]
 			if Look.realistic:
-				# a real wooden board: oak frame, darker stained wells; the theme only shifts the stain
-				var stain: Color = Color("#8a6a4a").lerp(Color(THEMES[theme].b[1]), 0.22)
-				var which: int = parts[String(mi.name)]
-				var wood: String = ["weathered_brown_planks", "oak_veneer_01", "oak_veneer_01"][which]
-				var col: Color = [stain.darkened(0.35), stain.lightened(0.1), stain.darkened(0.5)][which]
-				(mi as MeshInstance3D).material_override = Look.ground(wood, 2.2, {"tint": Look.tint_for(wood, col, 1.0), "rough": 0.9 if which != 1 else 0.75, "macro": 0.15})
+				# a hardwood tray: oiled base and rim, darker worn hollows for the cells
+				(mi as MeshInstance3D).material_override = Look.wood(Color(THEMES[theme].wood[2 + k]), {"scale": 0.2, "rough": 0.7 if k == 2 else 0.5, "lacquer": 0.0 if k == 2 else 0.35})
 			else:
-				(mi as MeshInstance3D).material_override = Look.toon(Color(THEMES[theme].b[parts[String(mi.name)]]), {"spec": 0.15})
+				(mi as MeshInstance3D).material_override = Look.toon(Color(THEMES[theme].b[k]), {"spec": 0.15})
 	add_child(board)
 	_build_ui()
 	_deal()
@@ -86,20 +88,32 @@ func _build_env() -> void:
 	var th: Dictionary = THEMES[theme]
 	Look.ambient = Color(th.amb)
 	Look.shade = Color(th.sh)
-	var env := Look.environment(self, Color(th.bg).darkened(0.4) if Look.realistic else Color(th.bg))
-	var sun := Look.light_rig(self, 1.05, Color("#fff4e8"), Vector3(-66, -28, 0))
-	Look.vignette(self, 0.55)
 	if Look.realistic:
-		Look.hdri(env, "brown_photostudio_02_soft", 0.45)
-		sun.light_energy = 1.15
-		sun.shadow_blur = 2.6
+		# a wooden board game on a wooden table under a warm lamp; the theme only tints the fill light
+		Look.ambient = Color("#c9b49a").lerp(Color(th.amb), 0.25)
+		Look.environment(self, Color(th.wood[1]))
+		var sun := Look.light_rig(self, 1.15, Color("#ffe9cf"), Vector3(-62, -30, 0))
+		# the whole table fits in 30 m, so the shadow map spends its pixels on the pieces
+		sun.directional_shadow_max_distance = 30.0
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.shadow_blur = 3.0
+		# lamp light bounces off the pale table and walls, so shadows are deep brown, never black
+		sun.shadow_opacity = 0.62
+	else:
+		Look.environment(self, Color(th.bg))
+		Look.light_rig(self, 1.05, Color("#fff4e8"), Vector3(-66, -28, 0))
+	Look.vignette(self, 0.55)
 	var floor := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(80, 80)
 	floor.mesh = pm
 	if Look.realistic:
-		# the board sits on a felt mat in the theme's colour
-		floor.material_override = Look.ground("rough_linen", 0.9, {"tint": Look.tint_for("rough_linen", Color(th.bg).darkened(0.25), 0.75), "macro": 0.5, "normal": 1.4})
+		# tabletop planks, brightest under the lamp and falling off to the edges
+		var fm := Look.floor_mat(Color(th.wood[0]), Color(th.wood[1]), 21.0, Vector2(-1.0, 2.5))
+		fm.set_shader_parameter("tex", load("res://assets/textures/wood_planks.png"))
+		fm.set_shader_parameter("tex_scale", 0.085)
+		fm.set_shader_parameter("tex_mix", 0.8)
+		floor.material_override = fm
 	else:
 		floor.material_override = Look.floor_mat(Color(th.c), Color(th.e), 16.0, Vector2(0, 1.5))
 	floor.position.y = -0.45
@@ -117,9 +131,10 @@ func _mat(c: Color, gem := false) -> Material:
 	var key := c.to_html() + ("g" if gem else "")
 	if not mats.has(key):
 		if Look.realistic:
-			# lacquered wooden blocks: deep colour, glossy coat, wood grain from Look
-			var cc := c.lightened(0.15) if gem else c
-			mats[key] = Look.surface("oak_veneer_01", 1.6, {"tint": Look.tint_for("oak_veneer_01", cc.darkened(0.3), 1.0), "rough": 0.38, "local": true, "lite": true})
+			# stained, lacquered wooden blocks: the grain shows through the colour, the varnish
+			# catches the lamp; the inset on top is sanded a shade lighter
+			var stain := Color.from_hsv(c.h, minf(1.0, c.s * 1.05), c.v * 0.9, c.a)
+			mats[key] = Look.wood(stain.lightened(0.14) if gem else stain, {"scale": 0.45, "rough": 0.45, "lacquer": 0.8})
 		else:
 			mats[key] = Look.toon(c.lightened(0.28) if gem else c, {"spec": 0.7, "gloss": 45.0, "rim": 0.35, "band_lo": -0.3, "band_hi": 0.5})
 	return mats[key]

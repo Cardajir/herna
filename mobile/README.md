@@ -12,7 +12,7 @@ The app opens on a menu (`hub.tscn`, `scripts/hub.gd`) with one card per game; c
 - **Zombie Squad** (`squad.tscn`, `scripts/squad.gd`): the "Last War" ad game. Steer a squad up a city street, shoot gates to make them better, crack weapon crates (Pistol, Rifle, Shotgun, Minigun), blow up barrels in the horde, beat the boss. Coins buy upgrades between runs.
 - **Car Out** (`cars.tscn`): tap a car, it drives out, round the ring road and under the exit barrier. Bumps cost stars.
 - **Water Sort** (`water.tscn`): pour to sort colours; every third level hides the colours under the top one until you pour them free. Finished tubes get a cork.
-- **Block Puzzle** (`blocks.tscn`): drag pieces, clear rows and columns, combos and a perfect-clear bonus. A higher best score unlocks new boards (Midnight, Sunset, Mint, Candy, Gold).
+- **Block Puzzle** (`blocks.tscn`): stained, lacquered wooden blocks on a hardwood tray on a plank table (`Look.wood()`, textures from `assets/textures/gen_wood.py`). Drag pieces, clear rows and columns, combos and a perfect-clear bonus. A higher best score unlocks new boards (Midnight, Sunset, Mint, Candy, Gold).
 
 The smaller games extend `scripts/game_base.gd`. The shared look lives in `scripts/look.gd` (toon shading with tinted shadows, gradient floors and skies) and `scripts/ui.gd` (fonts, chips, sheets). `tests/games_test.gd` plays the games through touch events; `tests/menu_shots.gd` checks the menu and Block Puzzle.
 
