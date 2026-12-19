@@ -109,6 +109,7 @@ var joy_origin := Vector2.ZERO
 var joy := Vector2.ZERO
 
 func _ready() -> void:
+	get_tree().quit_on_go_back = false
 	randomize()
 	var prog := _load_json(PROG_PATH)
 	lvl = int(prog.get("lvl", 1))
@@ -292,6 +293,9 @@ func _persist() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_persist()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_persist()
+		get_tree().change_scene_to_file(UI.HUB)
 
 # ================================================================ scene helpers
 func _inst(path: String, pos: Vector3, s := 1.0, ry_deg := 0.0) -> Node3D:
@@ -1861,6 +1865,7 @@ func _build_ui() -> void:
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(row)
+	row.add_child(UI.back_button())
 	var lv_p := _chip()
 	var lv_box := VBoxContainer.new()
 	lv_box.add_theme_constant_override("separation", -6)

@@ -25,6 +25,6 @@ godot --headless --path mobile --export-release Web build/web/index.html        
 Every model is made with [Sculta](https://github.com/wrong-nebula/sculta) from two generators: `assets/sculta/gen_people.py`
 (27 jointed people, three themed casts) and `assets/sculta/gen_world.py` (goods, crops, machines, counters, fences and scenery).
 Run `python3 assets/sculta/gen_world.py assets/models/world` (set `ONLY=<name>` to rebuild one model, `RENDER=1` for previews).
-People have pivoted `leg_l`, `leg_r`, `arm_l`, `arm_r` and `head_group` nodes; `main.gd` animates them procedurally.
+People have pivoted `leg_l`, `leg_r`, `arm_l`, `arm_r` and `head_group` nodes; `farm.gd` animates them procedurally.
 
 `android/sideload.keystore` (password `android`) signs sideload builds so updates install over each other. Use your own secret key before publishing to Google Play.

@@ -20,7 +20,7 @@ func _initialize() -> void:
 	f = null
 	root.size = Vector2i(390, 844)
 	await process_frame
-	main = load("res://main.tscn").instantiate()
+	main = load("res://farm.tscn").instantiate()
 	root.add_child(main)
 	await frames(20)
 	await shot("0_start")

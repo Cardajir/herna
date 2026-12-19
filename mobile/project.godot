@@ -5,13 +5,13 @@ config_version=5
 
 [application]
 
-config/name="Farm Rush"
+config/name="Arcade"
 config/description="Pick, carry and sell. Serve every customer before the clock runs out."
 config/version="0.1.0"
-run/main_scene="res://main.tscn"
+run/main_scene="res://hub.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
-boot_splash/bg_color=Color(0.247, 0.541, 0.165, 1)
+boot_splash/bg_color=Color(0.933, 0.945, 0.965, 1)
 boot_splash/show_image=false
 
 [display]

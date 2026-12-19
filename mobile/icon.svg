@@ -1,13 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#ffc94a"/>
-  <rect x="40" y="300" width="432" height="172" rx="40" fill="#6dbb4a"/>
-  <path d="M140 300 L256 150 L372 300 Z" fill="#c8372d"/>
-  <rect x="160" y="300" width="192" height="130" fill="#d9483b"/>
-  <rect x="222" y="340" width="68" height="90" fill="#fff4dc"/>
-  <g fill="#fff4dc">
-    <rect x="96" y="96" width="56" height="40" rx="8"/>
-    <rect x="96" y="56" width="56" height="40" rx="8" opacity=".85"/>
-  </g>
-  <circle cx="400" cy="110" r="46" fill="#fff4dc"/>
-  <text x="400" y="128" font-family="Arial Black, sans-serif" font-size="52" text-anchor="middle" fill="#2e8a35">$</text>
+  <rect width="512" height="512" rx="112" fill="#4a63e8"/>
+  <rect x="96" y="96" width="140" height="140" rx="34" fill="#ffd23b"/>
+  <rect x="276" y="96" width="140" height="140" rx="34" fill="#ff5a6e"/>
+  <rect x="96" y="276" width="140" height="140" rx="34" fill="#3ecf6e"/>
+  <circle cx="346" cy="346" r="72" fill="#ffffff"/>
+  <path d="M326 312 L384 346 L326 380 Z" fill="#4a63e8"/>
 </svg>

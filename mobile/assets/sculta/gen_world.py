@@ -650,6 +650,20 @@ def gas_pump():
             f"screens = [box(0.3, 0.05, 0.25, at=(x, -0.21, 1.4)) for x in [-0.45, 0.45]] {m('window_warm', (0.6, 0.75, 0.85), 0.1, 0.3, ((1.0, 0.85, 0.55), 0.8))}",
             f"caps = [sphere(0.18, segs=12, rings=8, at=(x, 0, 1.8)) for x in [-0.45, 0.45]] {m('diner_white', (0.96, 0.96, 0.96), 0.4)}"]
 
+# ------------------------------------------------------------------ Block Puzzle
+@model
+def block_cube():
+    # white so the game can tint it; the bevel catches the light on every edge
+    return [f"cube = box(0.94, 0.94, 0.5, z0=0) | bevel(all, 0.12, segs=3) {m('block_white', (1.0, 1.0, 1.0), 0.35)}",
+            f"gem = box(0.5, 0.5, 0.04, at=(0, 0, 0.51)) | bevel(vertical, 0.1, segs=3) {m('block_shine', (1.0, 1.0, 1.0), 0.15, 0.0, ((1.0, 1.0, 1.0), 0.15))}"]
+
+
+@model
+def block_board():
+    return [f"base = box(8.9, 8.9, 0.4, z0=-0.4) | bevel(vertical, 0.45, segs=6) {m('board_navy', (0.13, 0.16, 0.32), 0.5)}",
+            f"rim = box(8.9, 8.9, 0.1, z0=-0.02) | bevel(vertical, 0.45, segs=6) | cut(box(8.2, 8.2, 0.3, z0=-0.1) | bevel(vertical, 0.25, segs=4)) {m('board_rim', (0.24, 0.29, 0.55), 0.4)}",
+            f"cells = [box(0.92, 0.92, 0.03, z0=-0.02, at=(-3.5 + (i % 8), -3.5 + (i // 8), 0)) | bevel(vertical, 0.12, segs=2) for i in range(64)] {m('board_cell', (0.19, 0.23, 0.44), 0.6)}"]
+
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

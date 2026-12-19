@@ -14,7 +14,7 @@ func _initialize() -> void:
 	f = null
 	root.size = Vector2i(390, 844)
 	await process_frame
-	var main: Node = load("res://main.tscn").instantiate()
+	var main: Node = load("res://farm.tscn").instantiate()
 	root.add_child(main)
 	for i in 30:
 		await process_frame

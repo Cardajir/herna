@@ -13,7 +13,7 @@ func _initialize() -> void:
 	f.store_string(JSON.stringify({"lvl": lvl}))
 	f = null
 	await process_frame
-	main = load("res://main.tscn").instantiate()
+	main = load("res://farm.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
 	main._on_card_button("ready")

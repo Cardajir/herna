@@ -1,4 +1,4 @@
-name: Farm Rush Android build
+name: Arcade Android build
 
 # Builds the Godot project in mobile/ into an installable APK.
 # Runs on every push to the mobile branch, or by hand from the Actions tab.
@@ -76,21 +76,21 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/android
-          godot --headless --path . --export-release "Android" build/android/FarmRush.apk 2>&1 | tee export.log
-          test -s build/android/FarmRush.apk
+          godot --headless --path . --export-release "Android" build/android/Arcade.apk 2>&1 | tee export.log
+          test -s build/android/Arcade.apk
           ls -la build/android
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmRush-android
-          path: mobile/build/android/FarmRush.apk
+          name: Arcade-android
+          path: mobile/build/android/Arcade.apk
 
-      - name: Publish as the "farm-rush-latest" release
+      - name: Publish as the "arcade-latest" release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete farm-rush-latest --yes --cleanup-tag || true
-          gh release create farm-rush-latest build/android/FarmRush.apk \
+          gh release delete arcade-latest --yes --cleanup-tag || true
+          gh release create arcade-latest build/android/Arcade.apk \
             --target "${GITHUB_SHA}" --prerelease \
-            --title "Farm Rush (Android, latest build)" \
-            --notes "Open this page on your Android phone, download FarmRush.apk and install it. Built from ${GITHUB_SHA::7}."
+            --title "Arcade (Android, latest build)" \
+            --notes "Open this page on your Android phone, download Arcade.apk and install it. Built from ${GITHUB_SHA::7}."
