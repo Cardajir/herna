@@ -16,6 +16,14 @@ const PAL := [Color("#ff5a6e"), Color("#ffa024"), Color("#ffd23b"), Color("#3ecf
 const SLOTS := [Vector3(-3.0, 0, 6.6), Vector3(0, 0, 6.6), Vector3(3.0, 0, 6.6)]
 const TRAY_SCALE := 0.62
 const LIFT := Vector3(0, 0.6, -2.4)
+## Board themes, unlocked by best score: name, score needed, page colour, floor centre/edge, ambient, shade, board base/rim/cell.
+const THEMES := [
+	{"name": "Midnight", "need": 0, "bg": "#2a3590", "c": "#4b63e0", "e": "#222a7a", "amb": "#7f8fff", "sh": "#3b3f9e", "b": ["#21294f", "#3d4a8c", "#303a70"]},
+	{"name": "Sunset", "need": 800, "bg": "#7a2d55", "c": "#e86a6a", "e": "#4a1d4f", "amb": "#ffb0a0", "sh": "#6a2a6e", "b": ["#3d1838", "#8a3a62", "#5c2550"]},
+	{"name": "Mint", "need": 2000, "bg": "#0f5a57", "c": "#2fbf9a", "e": "#0b3b3f", "amb": "#a8f0d8", "sh": "#1f5a6a", "b": ["#0f3338", "#2a7a70", "#1a4c4f"]},
+	{"name": "Candy", "need": 4000, "bg": "#8a3a9e", "c": "#ff8ad0", "e": "#5a2a8a", "amb": "#ffc8f0", "sh": "#7a3a9e", "b": ["#3f1f5c", "#a04fb0", "#6a3488"]},
+	{"name": "Gold", "need": 7000, "bg": "#5c3d12", "c": "#f0b43c", "e": "#3a2208", "amb": "#ffe0a0", "sh": "#7a4a2a", "b": ["#33220c", "#a87a2a", "#5c4218"]},
+]
 
 var cube_scene: PackedScene
 var mats := {}
@@ -34,6 +42,8 @@ var best_lbl: Label
 var ui: CanvasLayer
 var trauma := 0.0
 var cam_base: Vector3
+var theme := 0
+var unlocked_now := false
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
@@ -43,11 +53,18 @@ func _ready() -> void:
 		var d = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
 			best = int(d.get("best", 0))
+	for i in THEMES.size():
+		if best >= int(THEMES[i].need):
+			theme = i
 	grid.resize(64)
 	hand.resize(3)
 	_build_env()
 	var board: Node3D = load(W + "block_board.glb").instantiate()
 	Look.stylize(board, {"spec": 0.15})
+	var parts := {"base": 0, "rim": 1, "cells": 2}
+	for mi in board.find_children("*", "MeshInstance3D", true, false):
+		if parts.has(String(mi.name)):
+			(mi as MeshInstance3D).material_override = Look.toon(Color(THEMES[theme].b[parts[String(mi.name)]]), {"spec": 0.15})
 	add_child(board)
 	_build_ui()
 	_deal()
@@ -58,16 +75,17 @@ func _notification(what: int) -> void:
 
 func _build_env() -> void:
 	Look.cache.clear()
-	Look.ambient = Color("#7f8fff")
-	Look.shade = Color("#3b3f9e")
-	Look.environment(self, Color("#2a3590"))
+	var th: Dictionary = THEMES[theme]
+	Look.ambient = Color(th.amb)
+	Look.shade = Color(th.sh)
+	Look.environment(self, Color(th.bg))
 	Look.light_rig(self, 1.05, Color("#fff4e8"), Vector3(-66, -28, 0))
 	Look.vignette(self, 0.55)
 	var floor := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(80, 80)
 	floor.mesh = pm
-	floor.material_override = Look.floor_mat(Color("#4b63e0"), Color("#222a7a"), 16.0, Vector2(0, 1.5))
+	floor.material_override = Look.floor_mat(Color(th.c), Color(th.e), 16.0, Vector2(0, 1.5))
 	floor.position.y = -0.45
 	add_child(floor)
 	cam = Camera3D.new()
@@ -280,6 +298,12 @@ func _place(i: int, r: int, c: int) -> void:
 		elif words.has(n) or streak >= 2:
 			_float(Vector3(0, 1.5, 0), words.get(n, "Combo x%d" % streak), PAL[(n + streak) % PAL.size()], 52)
 		await get_tree().create_timer(0.55).timeout
+		if grid.all(func(e): return e == null):
+			_add_score(300)
+			_float(Vector3(0, 1.5, 0.5), "Perfect clear! +300", Color("#ffd23b"), 54)
+			Sfx.play("win", 1.2)
+			trauma = 0.8
+			await get_tree().create_timer(0.6).timeout
 		busy = false
 	if hand.all(func(h): return h == null):
 		_deal()
@@ -355,8 +379,16 @@ func _check_over() -> void:
 		best = score
 		var f := FileAccess.open(SAVE, FileAccess.WRITE)
 		f.store_string(JSON.stringify({"best": best}))
+	var nxt := theme + 1
+	while nxt < THEMES.size() and best >= int(THEMES[nxt].need):
+		nxt += 1
+	var body := "There is no space left for any of your pieces."
+	if unlocked_now:
+		body += " New board unlocked for your next game!"
+	elif nxt < THEMES.size():
+		body += " Score %d to unlock the %s board." % [int(THEMES[nxt].need), THEMES[nxt].name]
 	UI.sheet(ui, "Block Puzzle", "New best!" if record else "No more room",
-		"There is no space left for any of your pieces.", [["Score", str(score)], ["Best", str(best)]],
+		body, [["Score", str(score)], ["Best", str(best)]],
 		[["Menu", Color("#f1f3f6"), func() -> void: get_tree().change_scene_to_file(UI.HUB)],
 		["Play again", UI.GREEN, func() -> void: get_tree().reload_current_scene()]])
 
@@ -391,6 +423,10 @@ func _add_score(pts: int) -> void:
 	score_lbl.text = str(score)
 	if score > best:
 		best_lbl.text = str(score)
+	if not unlocked_now and theme + 1 < THEMES.size() and score >= int(THEMES[theme + 1].need) and best < int(THEMES[theme + 1].need):
+		unlocked_now = true
+		_float(Vector3(0, 1.5, -1.5), "%s board unlocked!" % THEMES[theme + 1].name, Color(THEMES[theme + 1].c), 44)
+		Sfx.play("unlock", 1.3)
 	score_lbl.pivot_offset = score_lbl.size / 2.0
 	var tw := create_tween()
 	tw.tween_property(score_lbl, "scale", Vector2(1.15, 1.15), 0.07)

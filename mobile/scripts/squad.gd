@@ -348,7 +348,7 @@ func _build_course() -> void:
 			4:
 				_wall((1.0 if rng.randf() < 0.5 else -1.0) * 1.6, z, 15 + rng.randi() % (20 + lvl * 30))
 				_barrel(rng.randf_range(-2.0, 2.0), z - 5.0, 6 + lvl * 3)
-	boss_max = 400.0 + lvl * 450.0
+	boss_max = 380.0 + lvl * 420.0
 	boss_hp = boss_max
 
 func _gate_mat(v: int, mul: bool) -> Material:

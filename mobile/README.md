@@ -10,7 +10,9 @@ The app opens on a menu (`hub.tscn`, `scripts/hub.gd`) with one card per game; c
 
 - **Farm Rush** (`farm.tscn`, `scripts/farm.gd`): carry goods, fill the stall, buy pads, grow the map. Every level is a business (Veggie Farm, Deli Market, Burger Diner, then round again, harder).
 - **Zombie Squad** (`squad.tscn`, `scripts/squad.gd`): the "Last War" ad game. Steer a squad up a city street, shoot gates to make them better, crack weapon crates (Pistol, Rifle, Shotgun, Minigun), blow up barrels in the horde, beat the boss. Coins buy upgrades between runs.
-- **Car Out** (`cars.tscn`), **Water Sort** (`water.tscn`), **Block Puzzle** (`blocks.tscn`).
+- **Car Out** (`cars.tscn`): tap a car, it drives out, round the ring road and under the exit barrier. Bumps cost stars.
+- **Water Sort** (`water.tscn`): pour to sort colours; every third level hides the colours under the top one until you pour them free. Finished tubes get a cork.
+- **Block Puzzle** (`blocks.tscn`): drag pieces, clear rows and columns, combos and a perfect-clear bonus. A higher best score unlocks new boards (Midnight, Sunset, Mint, Candy, Gold).
 
 The smaller games extend `scripts/game_base.gd`. The shared look lives in `scripts/look.gd` (toon shading with tinted shadows, gradient floors and skies) and `scripts/ui.gd` (fonts, chips, sheets). `tests/games_test.gd` plays the games through touch events; `tests/menu_shots.gd` checks the menu and Block Puzzle.
 
@@ -28,6 +30,7 @@ xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/
 godot --headless --fixed-fps 20 --path mobile --script res://tests/balance.gd -- 3                         # balance bot for level 3
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/shots.gd -- 2 /tmp/shots      # quick look with every area open
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/games_test.gd -- /tmp/g   # play the other games
+godot --headless --fixed-fps 30 --path mobile --script res://tests/squad_balance.gd -- 4 2   # Zombie Squad bot: level 4, upgrades at 2
 godot --headless --path mobile --export-release Web build/web/index.html                                     # web build
 ```
 

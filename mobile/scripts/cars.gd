@@ -12,6 +12,8 @@ var cars := []         # {"r","c","d","node","gone"}
 var busy := false
 var bumps := 0
 var left_lbl: Label
+var barrier: Node3D
+var ring := 4.0
 
 func _ready() -> void:
 	lvl = int(load_json(SAVE).get("lvl", 1))
@@ -22,8 +24,8 @@ func _ready() -> void:
 	left_lbl = hud_chip("Cars", "0", 110)
 	_lot()
 	_gen()
-	var dist := (n / 2.0 + 1.2) / tan(deg_to_rad(cam.fov / 2.0))
-	cam_look = Vector3(0, 0, 0.4)
+	var dist := (n / 2.0 + 1.9) / tan(deg_to_rad(cam.fov / 2.0))
+	cam_look = Vector3(0, 0, 0.5)
 	cam_base = cam_look + Vector3(0, 1, 0.42).normalized() * dist
 	cam.position = cam_base
 	cam.look_at(cam_look, Vector3.UP)
@@ -39,17 +41,83 @@ func _lot() -> void:
 	g.material_override = Look.floor_mat(Color("#7ccf5a"), Color("#2f6e33"), 14.0, Vector2.ZERO)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = n * 7 + 3
-	var ring := n / 2.0 + 1.0
-	for i in 34:
+	ring = n / 2.0 + 1.05
+	var rim := ring + 1.6
+	for i in 40:
 		var a := rng.randf() * TAU
-		var r := ring + rng.randf_range(0.4, 4.0)
+		var r := rim + rng.randf_range(0.3, 4.0)
 		var p := Vector3(cos(a) * r, 0, sin(a) * r * 1.25)
-		if absf(p.x) < ring and absf(p.z) < ring:
+		if absf(p.x) < rim and absf(p.z) < rim or (absf(p.x) < 1.6 and p.z > 0):
 			continue
 		var model: String = ["tree_round.glb", "bush.glb", "tree_pine.glb", "bush.glb", "flowers.glb", "rock.glb"][i % 6]
 		inst(W + model, p, rng.randf_range(0.35, 0.6), rng.randf() * 360.0)
 	g.position.y = -0.02
 	add_child(g)
+	var road_m := mat(Color("#4a505e"), 0.9)
+	var road := MeshInstance3D.new()
+	var rm := BoxMesh.new()
+	rm.size = Vector3(2.0 * ring + 1.3, 0.04, 2.0 * ring + 1.3)
+	road.mesh = rm
+	road.material_override = road_m
+	road.position.y = -0.01
+	add_child(road)
+	var exit_road := MeshInstance3D.new()
+	var em := BoxMesh.new()
+	em.size = Vector3(1.4, 0.04, 30.0)
+	exit_road.mesh = em
+	exit_road.material_override = road_m
+	exit_road.position = Vector3(0, -0.01, ring + 15.0)
+	add_child(exit_road)
+	# dashed centre line around the ring and down the exit
+	var dash := mat(Color("#f4f6fa"), 0.6)
+	var pts := []
+	var k := -ring
+	while k < ring:
+		pts.append([Vector3(k, 0.03, -ring), 0.0])
+		pts.append([Vector3(-ring, 0.03, k), 90.0])
+		pts.append([Vector3(ring, 0.03, k), 90.0])
+		if absf(k) > 0.9:
+			pts.append([Vector3(k, 0.03, ring), 0.0])
+		k += 0.9
+	var z := ring + 0.9
+	while z < ring + 24.0:
+		pts.append([Vector3(0, 0.03, z), 90.0])
+		z += 0.9
+	for d in pts:
+		var m := MeshInstance3D.new()
+		var dm := BoxMesh.new()
+		dm.size = Vector3(0.42, 0.02, 0.07)
+		m.mesh = dm
+		m.material_override = dash
+		m.position = d[0]
+		m.rotation_degrees.y = d[1]
+		add_child(m)
+	# exit barrier: a booth and an arm that lifts for every car
+	var booth := MeshInstance3D.new()
+	var bb := BoxMesh.new()
+	bb.size = Vector3(0.5, 0.8, 0.5)
+	booth.mesh = bb
+	booth.material_override = mat(Color("#f2f4f8"), 0.5)
+	booth.position = Vector3(1.05, 0.4, ring + 1.3)
+	add_child(booth)
+	var roof := MeshInstance3D.new()
+	var rb := BoxMesh.new()
+	rb.size = Vector3(0.62, 0.1, 0.62)
+	roof.mesh = rb
+	roof.material_override = mat(Color("#ef5350"), 0.4)
+	roof.position = Vector3(1.05, 0.85, ring + 1.3)
+	add_child(roof)
+	barrier = Node3D.new()
+	barrier.position = Vector3(0.8, 0.5, ring + 1.3)
+	add_child(barrier)
+	for i in 4:
+		var seg := MeshInstance3D.new()
+		var sb := BoxMesh.new()
+		sb.size = Vector3(0.3, 0.07, 0.07)
+		seg.mesh = sb
+		seg.material_override = mat(Color("#ef5350") if i % 2 == 0 else Color("#f4f6fa"), 0.4)
+		seg.position = Vector3(-0.15 - i * 0.3, 0, 0)
+		barrier.add_child(seg)
 	var asphalt := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(n + 0.4, 0.06, n + 0.4)
@@ -187,10 +255,7 @@ func _drive(car: Dictionary) -> void:
 		_info()
 		Sfx.play("drop", 1.4)
 		burst(node.position - dv * 0.9 + Vector3(0, 0.2, 0), Color("#d8dde6"), 6, 2.0, 0.18)
-		var tw := create_tween()
-		tw.tween_property(node, "position", node.position - dv * 0.15, 0.08)
-		tw.tween_property(node, "position", node.position + dv * (n + 6), 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_callback(node.queue_free)
+		_leave(node, dv)
 		if cars.all(func(c): return c.gone):
 			busy = true
 			await get_tree().create_timer(0.7).timeout
@@ -213,6 +278,60 @@ func _drive(car: Dictionary) -> void:
 		back.tween_property(node, "position", car.home, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		await back.finished
 		busy = false
+
+## Drives out of the lot onto the ring road, round to the exit, under the barrier and away.
+func _leave(node: Node3D, dv: Vector3) -> void:
+	var p := node.position
+	var pts := []
+	var a: Vector3
+	# where the car meets the ring
+	if dv.x != 0.0:
+		a = Vector3(signf(dv.x) * ring, p.y, p.z)
+	else:
+		a = Vector3(p.x, p.y, signf(dv.z) * ring)
+	pts.append(a)
+	var y := p.y
+	if absf(a.z - ring) < 0.01:
+		pass
+	elif absf(absf(a.x) - ring) < 0.01:
+		pts.append(Vector3(a.x, y, ring))
+	else:
+		var sx := -ring if a.x < 0.0 else ring
+		pts.append(Vector3(sx, y, -ring))
+		pts.append(Vector3(sx, y, ring))
+	pts.append(Vector3(0, y, ring))
+	pts.append(Vector3(0, y, ring + 1.3))
+	pts.append(Vector3(0, y, ring + 22.0))
+	var tw := create_tween()
+	tw.tween_property(node, "position", p - dv * 0.15, 0.08)
+	var cur := p - dv * 0.15
+	var speed := 11.0
+	for q in pts:
+		var dir: Vector3 = q - cur
+		if dir.length() < 0.01:
+			continue
+		# car.glb faces -X at yaw 0
+		var target_yaw := rad_to_deg(atan2(dir.z, -dir.x))
+		tw.tween_property(node, "rotation_degrees:y", _near_angle(node, target_yaw), 0.09)
+		tw.tween_property(node, "position", q, dir.length() / speed)
+		if q.z > ring + 1.0 and q.z < ring + 2.0:
+			tw.tween_callback(_lift_barrier)
+		cur = q
+	tw.tween_callback(node.queue_free)
+
+var _last_yaw := {}
+func _near_angle(node: Node3D, target: float) -> float:
+	var from: float = _last_yaw.get(node.get_instance_id(), node.rotation_degrees.y)
+	var d := fposmod(target - from + 180.0, 360.0) - 180.0
+	_last_yaw[node.get_instance_id()] = from + d
+	return from + d
+
+func _lift_barrier() -> void:
+	Sfx.play("click", 1.4)
+	var tw := create_tween()
+	tw.tween_property(barrier, "rotation_degrees:z", -80.0, 0.12)
+	tw.tween_interval(0.35)
+	tw.tween_property(barrier, "rotation_degrees:z", 0.0, 0.25)
 
 func _win() -> void:
 	Sfx.play("win")

@@ -17,6 +17,9 @@ var lvl_lbl: Label
 var undo_b: Button
 var add_b: Button
 var glass_mat: Material
+var hidden := []       # per tube, per layer: true while the colour is still a "?"
+var mystery := false   # every third level hides the colours under the top one
+var title_lbl: Label
 
 func _ready() -> void:
 	lvl = int(load_json(SAVE).get("lvl", 1))
@@ -24,6 +27,17 @@ func _ready() -> void:
 	setup(Color("#18505f"), Vector3(0, 7.2, 13.5), Vector3(0, 1.6, 0), 48.0)
 	Look.sky(env, Color("#0f3346"), Color("#3f8f9c"), Color("#0f3346"))
 	lvl_lbl = hud_chip("Level", str(lvl), 120)
+	mystery = lvl % 3 == 0
+	title_lbl = UI.label("Level %d" % lvl, 72, Color.WHITE, true, true)
+	title_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	title_lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	title_lbl.offset_top = UI.top_pad() + 110
+	ui.add_child(title_lbl)
+	var sub := UI.label("Hidden colours: pour to reveal them" if mystery else "Sort every colour into its own tube", 26, Color(1, 1, 1, 0.75), false)
+	sub.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	sub.offset_top = UI.top_pad() + 200
+	ui.add_child(sub)
 	undo_b = tool_button("Undo", _undo)
 	add_b = tool_button("+ Tube", _add_tube)
 	tool_row([undo_b, add_b])
@@ -55,6 +69,12 @@ func _gen() -> void:
 			break
 	tubes.append([])
 	tubes.append([])
+	hidden = []
+	for t in tubes:
+		var h := []
+		for j in t.size():
+			h.append(mystery and j < t.size() - 1)
+		hidden.append(h)
 	hist.clear()
 	sel = -1
 	busy = false
@@ -115,7 +135,27 @@ func _build() -> void:
 			m.position.y = 0.08 + LAYER * (j + 0.5)
 			holder.add_child(m)
 			liquid.append(m)
-		nodes.append({"root": root, "holder": holder, "liquid": liquid, "home": pos[i]})
+			var q := Label3D.new()
+			q.text = "?"
+			q.font = UI.FONT
+			q.font_size = 72
+			q.pixel_size = 0.0055
+			q.outline_size = 12
+			q.outline_modulate = Color("#1c2230")
+			q.position = Vector3(0, 0, 0.36)
+			q.visible = false
+			m.add_child(q)
+		var cork := MeshInstance3D.new()
+		var ck := CylinderMesh.new()
+		ck.top_radius = 0.3
+		ck.bottom_radius = 0.25
+		ck.height = 0.3
+		cork.mesh = ck
+		cork.material_override = Look.toon(Color("#c98d58"), {"spec": 0.1})
+		cork.position.y = 0.08 + LAYER * CAP + 0.22
+		cork.visible = false
+		holder.add_child(cork)
+		nodes.append({"root": root, "holder": holder, "liquid": liquid, "home": pos[i], "cork": cork})
 		_paint(i)
 		root.scale = Vector3.ONE * 0.01
 		var tw := create_tween()
@@ -125,12 +165,16 @@ func _build() -> void:
 func _paint(i: int) -> void:
 	var t: Array = tubes[i]
 	var liq: Array = nodes[i].liquid
+	var h: Array = hidden[i] if i < hidden.size() else []
 	for j in CAP:
 		var m: MeshInstance3D = liq[j]
 		m.visible = j < t.size()
 		m.scale = Vector3.ONE
+		var hid: bool = j < h.size() and h[j]
+		(m.get_child(0) as Label3D).visible = hid and j < t.size()
 		if j < t.size():
-			m.material_override = _liquid(COLS[t[j]])
+			m.material_override = _liquid(Color("#5a6273") if hid else COLS[t[j]])
+	nodes[i].cork.visible = _full(t)
 
 func _liquid(c: Color) -> Material:
 	return Look.toon(c, {"spec": 0.8, "gloss": 40.0, "rim": 0.35, "rim_color": c.lightened(0.6), "band_lo": -0.4, "band_hi": 0.4})
@@ -199,15 +243,22 @@ func _can_pour(a: int, b: int) -> bool:
 func _pour(a: int, b: int) -> void:
 	busy = true
 	sel = -1
-	hist.append(JSON.stringify(tubes))
+	hist.append(JSON.stringify([tubes, hidden]))
 	undo_b.disabled = false
 	var A: Array = tubes[a]
 	var B: Array = tubes[b]
 	var c: int = A[-1]
 	var n := 0
-	while not A.is_empty() and A[-1] == c and B.size() < CAP:
+	var HA: Array = hidden[a]
+	var HB: Array = hidden[b]
+	while not A.is_empty() and A[-1] == c and B.size() < CAP and not HA[A.size() - 1]:
 		B.append(A.pop_back())
+		HA.pop_back()
+		HB.append(false)
 		n += 1
+	var reveal: bool = not A.is_empty() and HA[A.size() - 1]
+	if reveal:
+		HA[A.size() - 1] = false
 	var src: Dictionary = nodes[a]
 	var dst: Dictionary = nodes[b]
 	var h: Node3D = src.holder
@@ -251,7 +302,16 @@ func _pour(a: int, b: int) -> void:
 	back.set_parallel(true)
 	back.tween_property(h, "position", Vector3(0, 0.14, 0), 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	back.tween_property(h, "rotation:z", 0.0, 0.3)
+	if reveal:
+		Sfx.play("pick", 1.4)
+		var top: MeshInstance3D = src.liquid[A.size() - 1]
+		top.scale = Vector3(1.2, 1.2, 1.2)
+		create_tween().tween_property(top, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if _full(B):
+		var cork: MeshInstance3D = dst.cork
+		var cy := cork.position.y
+		cork.position.y = cy + 1.2
+		create_tween().tween_property(cork, "position:y", cy, 0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		Sfx.play("unlock")
 		burst(dst.home + Vector3(0, 2.1, 0), COLS[c], 14, 6.0, 0.14)
 		float_text(dst.home + Vector3(0, 2.6, 0), "Sorted", Color.WHITE, 30)
@@ -271,12 +331,18 @@ func _undo() -> void:
 	if busy or hist.is_empty():
 		return
 	_deselect()
-	tubes = JSON.parse_string(hist.pop_back())
+	var state = JSON.parse_string(hist.pop_back())
+	tubes = state[0]
+	hidden = state[1]
 	for t in tubes.size():
 		var arr := []
 		for v in tubes[t]:
 			arr.append(int(v))
 		tubes[t] = arr
+		var harr := []
+		for v in hidden[t]:
+			harr.append(bool(v))
+		hidden[t] = harr
 	for i in tubes.size():
 		_paint(i)
 	undo_b.disabled = hist.is_empty()
@@ -288,6 +354,7 @@ func _add_tube() -> void:
 	add_b.disabled = true
 	_deselect()
 	tubes.append([])
+	hidden.append([])
 	hist.clear()
 	undo_b.disabled = true
 	for n in nodes:
