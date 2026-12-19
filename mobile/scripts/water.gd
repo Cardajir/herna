@@ -26,6 +26,13 @@ func _ready() -> void:
 	palette(Color("#7fc6d6"), Color("#2f5f8a"))
 	setup(Color("#18505f"), Vector3(0, 7.2, 13.5), Vector3(0, 1.6, 0), 48.0)
 	Look.sky(env, Color("#0f3346"), Color("#3f8f9c"), Color("#0f3346"))
+	if Look.realistic:
+		# a bright room, out of focus behind the table; its window is what the glass reflects
+		Look.hdri(env, "brown_photostudio_02_soft", 1.0, true, 200.0)
+		sun.light_color = Color("#fff0dc")
+		sun.light_energy = 1.3
+		sun.rotation_degrees = Vector3(-50, -150, 0)
+		sun.shadow_blur = 3.0
 	lvl_lbl = hud_chip("Level", str(lvl), 120)
 	mystery = lvl % 3 == 0
 	title_lbl = UI.label("Level %d" % lvl, 72, Color.WHITE, true, true)
@@ -45,7 +52,7 @@ func _ready() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(40, 16)
 	floor.mesh = pm
-	floor.material_override = Look.floor_mat(Color("#c98d58"), Color("#4a2c1a"), 11.0, Vector2(0, 0.5))
+	floor.material_override = Look.ground("oak_veneer_01", 1.3, {"tint": Color(0.8, 0.68, 0.58), "rough": 0.6, "macro": 0.2}) if Look.realistic else Look.floor_mat(Color("#c98d58"), Color("#4a2c1a"), 11.0, Vector2(0, 0.5))
 	floor.position = Vector3(0, -0.02, 2.0)
 	add_child(floor)
 	glass_mat = Look.toon(Color(0.86, 0.95, 1.0, 0.1), {"alpha": true, "spec": 0.9, "gloss": 90.0, "rim": 0.7, "fresnel_alpha": 0.55})
@@ -99,7 +106,7 @@ func _layout() -> Array:
 func _build() -> void:
 	var pos := _layout()
 	var per := tubes.size() if tubes.size() <= 6 else int(ceil(tubes.size() / 2.0))
-	var dist := (per * 1.35 / 2.0 + 0.8) / tan(deg_to_rad(cam.fov / 2.0))
+	var dist := (per * 1.35 / 2.0 + (0.25 if Look.realistic else 0.8)) / tan(deg_to_rad(cam.fov / 2.0))
 	if tubes.size() > 6:
 		dist *= 1.08
 	cam_look = Vector3(0, 1.0, -0.4 if tubes.size() > 6 else 0.0)
@@ -178,6 +185,10 @@ func _paint(i: int) -> void:
 	nodes[i].cork.visible = _full(t)
 
 func _liquid(c: Color) -> Material:
+	if Look.realistic:
+		# coloured water: deep, glossy, a little light coming through from behind
+		var d := Color.from_hsv(c.h, minf(c.s, 0.88), c.v * 0.92)
+		return Look.pbr(d, {"spec": 0.8, "grain": false, "emission": d, "emission_energy": 0.3})
 	return Look.toon(c, {"spec": 0.8, "gloss": 40.0, "rim": 0.35, "rim_color": c.lightened(0.6), "band_lo": -0.4, "band_hi": 0.4})
 
 func _full(t: Array) -> bool:

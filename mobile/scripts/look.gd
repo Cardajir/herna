@@ -8,6 +8,9 @@ const TOON := preload("res://scripts/toon.gdshader")
 const TOON_ALPHA := preload("res://scripts/toon_alpha.gdshader")
 const FLOOR := preload("res://scripts/floor.gdshader")
 const SKY := preload("res://scripts/sky.gdshader")
+const GROUND := preload("res://scripts/ground.gdshader")
+const TEX_DIR := "res://assets/textures/"
+const HDRI_DIR := "res://assets/hdri/"
 
 static var cache := {}
 static var realistic := true
@@ -81,6 +84,134 @@ static func pbr(c: Color, opts := {}) -> StandardMaterial3D:
 	cache[key] = m
 	return m
 
+## Average colour (sRGB) of each texture set, so a texture can be tinted to the colour a model asked for.
+const TEX_AVG := {
+	"asphalt_02": Color(0.353, 0.349, 0.333), "asphalt_04": Color(0.525, 0.506, 0.494),
+	"brown_mud_03": Color(0.325, 0.286, 0.231), "brown_mud_dry": Color(0.451, 0.357, 0.243),
+	"concrete_floor_02": Color(0.471, 0.431, 0.357), "concrete_pavement": Color(0.502, 0.455, 0.400),
+	"floor_tiles_06": Color(0.475, 0.435, 0.420), "leafy_grass": Color(0.592, 0.514, 0.349),
+	"oak_veneer_01": Color(0.631, 0.494, 0.345), "painted_plaster_wall": Color(0.671, 0.639, 0.627),
+	"red_brick_03": Color(0.416, 0.329, 0.294), "rough_linen": Color(0.573, 0.671, 0.808),
+	"sparse_grass": Color(0.310, 0.239, 0.082), "weathered_brown_planks": Color(0.376, 0.294, 0.224),
+	"wood_table_001": Color(0.243, 0.098, 0.039),
+}
+
+## Which real surface a Sculta material name stands for: [texture set, metres per tile, colour mode].
+## Colour mode "keep" uses the photo as it is, "tint" recolours it to the model's colour.
+const SURFACES := {
+	"brick": ["red_brick_03", 1.4, "keep"], "oven_brick": ["red_brick_03", 0.8, "keep"],
+	"asphalt": ["asphalt_02", 3.0, "keep"], "sand": ["brown_mud_dry", 2.5, "tint"], "soil": ["brown_mud_03", 1.5, "keep"],
+	"stone": ["painted_plaster_wall", 1.5, "tint"], "stone_light": ["painted_plaster_wall", 1.5, "tint"],
+	"well_stone": ["concrete_floor_02", 0.8, "tint"], "concrete": ["concrete_floor_02", 1.5, "tint"],
+	"whitewall": ["painted_plaster_wall", 2.0, "tint"], "mill_white": ["painted_plaster_wall", 2.0, "tint"],
+	"deli_panel": ["painted_plaster_wall", 2.0, "tint"], "slate": ["asphalt_02", 1.2, "tint"],
+	"barn_red": ["weathered_brown_planks", 1.6, "tint"], "barn_door": ["weathered_brown_planks", 1.2, "tint"],
+	"barn_trim": ["weathered_brown_planks", 1.6, "tint"], "barn_loft": ["weathered_brown_planks", 1.6, "tint"],
+	"coop_wood": ["weathered_brown_planks", 1.2, "tint"], "stall_wood": ["weathered_brown_planks", 1.2, "tint"],
+	"stall_plank": ["weathered_brown_planks", 1.2, "tint"], "stall_post": ["weathered_brown_planks", 1.2, "tint"],
+	"fence_rail": ["weathered_brown_planks", 1.0, "tint"], "fence_post": ["weathered_brown_planks", 1.0, "tint"],
+	"rack_wood": ["weathered_brown_planks", 1.0, "tint"], "bench_wood": ["weathered_brown_planks", 1.0, "tint"],
+	"gate_post": ["weathered_brown_planks", 1.0, "tint"], "sign_post": ["weathered_brown_planks", 1.0, "tint"],
+	"sign_board": ["weathered_brown_planks", 1.0, "tint"], "mill_frame": ["weathered_brown_planks", 1.2, "tint"],
+	"mill_door": ["weathered_brown_planks", 1.0, "tint"], "crate_olive": ["weathered_brown_planks", 0.8, "tint"],
+	"tray": ["oak_veneer_01", 0.8, "tint"], "bark": ["weathered_brown_planks", 0.6, "tint"],
+	"sack": ["rough_linen", 0.6, "tint"], "tent_white": ["rough_linen", 1.0, "tint"], "tent_blue": ["rough_linen", 1.0, "tint"],
+	"awning_white": ["rough_linen", 1.0, "tint"], "awning_red": ["rough_linen", 1.0, "tint"],
+	"awning_yellow": ["rough_linen", 1.0, "tint"], "awning_green": ["rough_linen", 1.0, "tint"],
+	"awning_stripe": ["rough_linen", 1.0, "tint"], "parasol_white": ["rough_linen", 1.0, "tint"],
+	"parasol_red": ["rough_linen", 1.0, "tint"], "terracotta": ["concrete_floor_02", 0.8, "tint"],
+}
+
+## Tint that turns a texture set's average colour into c, toned down from the old candy palette.
+static func tint_for(name: String, c: Color, sat := 0.8) -> Color:
+	var avg: Color = TEX_AVG.get(name, Color(0.5, 0.5, 0.5))
+	var l := c.get_luminance()
+	var d := Color(lerpf(l, c.r, sat), lerpf(l, c.g, sat), lerpf(l, c.b, sat))
+	return Color(minf(d.r / avg.r, 2.2), minf(d.g / avg.g, 2.2), minf(d.b / avg.b, 2.2))
+
+## Round 3: real surfaces. Photo-scanned CC0 texture sets from Poly Haven (assets/textures, 512 px,
+## albedo + normal + roughness, stored as lossy WebP so the web download stays small).
+static func _tex(name: String, kind: String) -> Texture2D:
+	var p := "%s%s_%s.jpg" % [TEX_DIR, name, kind]
+	return load(p) as Texture2D if ResourceLoader.exists(p) else null
+
+## A textured physically based material for walls, props and anything that is not flat ground.
+## size_m: metres one tile covers. opts: tint (Color), rough (multiplier-ish target), normal (depth),
+## metal, uv (true to use the mesh UVs instead of world projection), uv_scale (Vector3).
+static func surface(name: String, size_m := 2.0, opts := {}) -> StandardMaterial3D:
+	var key := "surf|%s|%s|%s" % [name, size_m, str(opts)]
+	if cache.has(key):
+		return cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _tex(name, "albedo")
+	m.albedo_color = opts.get("tint", Color.WHITE)
+	var nt := _tex(name, "normal")
+	if nt:
+		m.normal_enabled = true
+		m.normal_texture = nt
+		m.normal_scale = opts.get("normal", 1.0)
+	var rt := _tex(name, "rough")
+	m.roughness = opts.get("rough", 1.0)
+	if rt:
+		m.roughness_texture = rt
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.metallic = opts.get("metal", 0.0)
+	m.metallic_specular = 0.45
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if opts.get("uv", false):
+		m.uv1_scale = opts.get("uv_scale", Vector3.ONE)
+	else:
+		# world projection for fixed scenery; "local" keeps the texture stuck to moving or scaled models
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = not opts.get("local", false)
+		m.uv1_scale = Vector3.ONE / size_m
+		m.uv1_triplanar_sharpness = 4.0
+	cache[key] = m
+	return m
+
+## Flat ground from a texture set: one projection from above (cheaper than triplanar) plus anti-tiling.
+## opts: tint, normal, rough, macro, saturation.
+static func ground(name: String, size_m := 2.0, opts := {}) -> ShaderMaterial:
+	var key := "ground|%s|%s|%s" % [name, size_m, str(opts)]
+	if cache.has(key):
+		return cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = GROUND
+	m.set_shader_parameter("albedo_tex", _tex(name, "albedo"))
+	m.set_shader_parameter("normal_tex", _tex(name, "normal"))
+	m.set_shader_parameter("rough_tex", _tex(name, "rough"))
+	m.set_shader_parameter("size_m", size_m)
+	m.set_shader_parameter("tint", opts.get("tint", Color.WHITE))
+	m.set_shader_parameter("normal_depth", opts.get("normal", 1.0))
+	m.set_shader_parameter("rough_mul", opts.get("rough", 1.0))
+	m.set_shader_parameter("macro", opts.get("macro", 0.45))
+	m.set_shader_parameter("saturation", opts.get("saturation", 1.0))
+	cache[key] = m
+	return m
+
+## Image-based lighting from a real sky (assets/hdri, 512x256 Poly Haven HDRIs, CC0): ambient light and
+## reflections come from the photo, which is what makes paint, glass and wet surfaces read as real.
+## show: also draw it as the background (else the background colour stays and the HDRI only lights).
+static func hdri(env: Environment, name: String, energy := 1.0, show := false, rot_deg := 0.0) -> void:
+	var pm := PanoramaSkyMaterial.new()
+	pm.panorama = load(HDRI_DIR + name + ".hdr")
+	pm.energy_multiplier = energy
+	pm.filter = true
+	env.sky = Sky.new()
+	env.sky.sky_material = pm
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_128
+	env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	env.sky_rotation = Vector3(0, deg_to_rad(rot_deg), 0)
+	if show:
+		env.background_mode = Environment.BG_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_energy = 1.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.0
+	env.adjustment_saturation = 1.0
+
 static func toon(c: Color, opts := {}) -> Material:
 	if realistic:
 		return pbr(c, opts)
@@ -134,11 +265,37 @@ static func _convert(src: Material, opts: Dictionary) -> Material:
 		var key := "conv|%d" % s.get_instance_id()
 		if cache.has(key):
 			return cache[key]
+		var sname := s.resource_name.to_lower()
+		if SURFACES.has(sname) and s.albedo_texture == null:
+			var sp: Array = SURFACES[sname]
+			var o := {"local": true}
+			if sp[2] == "tint":
+				o["tint"] = tint_for(sp[0], s.albedo_color)
+			var sm := surface(sp[0], sp[1], o)
+			cache[key] = sm
+			return sm
 		var m := s.duplicate() as StandardMaterial3D
 		var a := m.albedo_color
 		if a.r > 0.93 and a.g > 0.93 and a.b > 0.93:
 			m.albedo_color = Color(0.92, 0.92, 0.93, a.a)
 		m.roughness = clampf(m.roughness, 0.25, 0.92)
+		# metal is metal or it is not (in-between values read as plastic)
+		m.metallic = 1.0 if m.metallic > 0.5 else 0.0
+		if m.metallic > 0.5:
+			m.roughness = clampf(m.roughness, 0.28, 0.6)
+		# believable base colours stay between about 0.2 and 0.8; pull candy colours toward grey a little
+		if not m.emission_enabled and m.metallic < 0.5:
+			var l := a.get_luminance()
+			var k := 0.82
+			m.albedo_color = Color(clampf(lerpf(l, a.r, k), 0.04, 0.8), clampf(lerpf(l, a.g, k), 0.04, 0.8), clampf(lerpf(l, a.b, k), 0.04, 0.8), a.a)
+		if sname.contains("glass") or sname.contains("window"):
+			# panes: dark, smooth, they show the sky instead of a flat blue
+			m.albedo_color = Color(0.07, 0.09, 0.11, 1.0) if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else Color(0.6, 0.7, 0.75, minf(a.a, 0.35))
+			m.roughness = 0.06
+			m.metallic_specular = 1.0
+			m.albedo_texture = null
+			cache[key] = m
+			return m
 		if m.albedo_texture == null and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 			m.albedo_texture = grain()
 			m.uv1_triplanar = true
@@ -245,7 +402,7 @@ static func light_rig(parent: Node, energy := 1.0, color := Color("#fff1dc"), ro
 	sun.light_energy = energy * (1.0 if realistic else 1.0)
 	sun.shadow_enabled = true
 	sun.shadow_blur = 2.4 if realistic else 1.6
-	sun.shadow_opacity = 1.0
+	sun.shadow_opacity = 0.88 if realistic else 1.0
 	sun.directional_shadow_max_distance = 60.0
 	parent.add_child(sun)
 	return sun

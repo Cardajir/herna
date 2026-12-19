@@ -73,6 +73,17 @@ func _ready() -> void:
 	sun.light_color = Color("#ffd9b3")
 	sun.light_energy = 0.95
 	sun.rotation_degrees = Vector3(-48, 28, 0)
+	if Look.realistic:
+		# low evening sun down the street, the sky photo fills the shadows
+		Look.hdri(env, "belfast_sunset_puresky", 0.55, true, 165.0)
+		env.ambient_light_energy = 1.5
+		sun.light_color = Color("#ffc592")
+		sun.light_energy = 2.4
+		sun.rotation_degrees = Vector3(-34, 24, 0)
+		sun.shadow_blur = 1.8
+		env.fog_light_color = Color("#b98f7c")
+		env.fog_density = 0.006
+		env.fog_sky_affect = 0.0
 	hud_chip("Level", str(lvl), 110)
 	coin_lbl = hud_chip("Coins", str(coins), 130)
 	_build_city()
@@ -216,15 +227,15 @@ func _build_city() -> void:
 	var gm := PlaneMesh.new()
 	gm.size = Vector2(200, 500)
 	ground.mesh = gm
-	ground.material_override = Look.floor_mat(Color("#55606e"), Color("#3a4250"), 60.0, Vector2(0, -60))
+	ground.material_override = Look.ground("concrete_floor_02", 4.0, {"tint": Color(0.7, 0.7, 0.72)}) if Look.realistic else Look.floor_mat(Color("#55606e"), Color("#3a4250"), 60.0, Vector2(0, -60))
 	ground.position = Vector3(0, -0.3, -200)
 	add_child(ground)
 	var z := 8.0
 	while z > -end_z - 40.0:
 		inst(W + "road_tile.glb", Vector3(0, 0, z))
 		z -= 10.0
-	var walk := mat(Color("#9aa3b1"), 0.9)
-	var curb := mat(Color("#c9ced6"), 0.9)
+	var walk: Material = Look.surface("concrete_pavement", 2.0) if Look.realistic else mat(Color("#9aa3b1"), 0.9)
+	var curb: Material = Look.surface("concrete_floor_02", 1.5, {"tint": Color(1.2, 1.2, 1.2)}) if Look.realistic else mat(Color("#c9ced6"), 0.9)
 	for side in [-1.0, 1.0]:
 		var sw := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -248,7 +259,15 @@ func _build_city() -> void:
 	while zz > -end_z - 30.0:
 		for side in [-1.0, 1.0]:
 			var h := inst(W + "townhouse.glb", Vector3(side * 9.6, 0, zz), rng.randf_range(1.5, 1.9), 90.0 if side < 0 else -90.0)
-			tint(h, house_cols[(k + int(side)) % house_cols.size()], "house")
+			if Look.realistic:
+				# every other house is bare brick, the rest painted render in muted town colours
+				var wall: Material = Look.surface("red_brick_03", 1.3, {"tint": [Color(1.0, 1.0, 1.0), Color(1.25, 1.1, 0.95), Color(0.8, 0.78, 0.8)][k % 3]})
+				if k % 2 == 1:
+					wall = Look.surface("painted_plaster_wall", 2.2, {"tint": Look.tint_for("painted_plaster_wall", [Color("#c9b79a"), Color("#a9b3ba"), Color("#b99a86"), Color("#d6d0c2")][(k / 2) % 4], 0.9)})
+				for mi in h.find_children("house", "MeshInstance3D", true, false):
+					(mi as MeshInstance3D).material_override = wall
+			else:
+				tint(h, house_cols[(k + int(side)) % house_cols.size()], "house")
 			k += 1
 		zz -= 7.5
 	for i in int(end_z / 9.0):
