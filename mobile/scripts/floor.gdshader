@@ -9,6 +9,7 @@ uniform float radius = 18.0;
 uniform vec2 origin = vec2(0.0);
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform float tex_scale = 0.0;
+uniform float tex_mix = 0.35;
 uniform bool realistic = false;
 
 varying vec3 wpos;
@@ -21,7 +22,7 @@ void fragment() {
 	float d = length(wpos.xz - origin) / radius;
 	vec3 c = mix(center_color.rgb, edge_color.rgb, smoothstep(0.0, 1.0, d));
 	if (tex_scale > 0.0) {
-		c *= mix(vec3(1.0), texture(tex, wpos.xz * tex_scale).rgb, 0.35);
+		c *= mix(vec3(1.0), texture(tex, wpos.xz * tex_scale).rgb, tex_mix);
 	}
 	if (realistic) {
 		// natural ground: a little darker and less saturated than the stylised palette
