@@ -299,12 +299,16 @@ func _notification(what: int) -> void:
 
 # ================================================================ scene helpers
 func _inst(path: String, pos: Vector3, s := 1.0, ry_deg := 0.0) -> Node3D:
-	var n: Node3D = (load(path) as PackedScene).instantiate()
+	var n: Node3D = Look.real_for(path)
+	var swapped := n != null
+	if not swapped:
+		n = (load(path) as PackedScene).instantiate()
 	n.position = pos
 	n.scale = Vector3.ONE * s
 	n.rotation_degrees.y = ry_deg
 	add_child(n)
-	Look.stylize(n, {"band_lo": -0.25})
+	if not swapped:
+		Look.stylize(n, {"band_lo": -0.25})
 	for m in n.find_children("*", "GeometryInstance3D", true, false):
 		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return n
@@ -347,9 +351,6 @@ func _mm_for(parts: Array, count: int) -> Array:
 		mi.multimesh = mm
 		mi.set_meta("local", p[1])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var pm: Mesh = p[0]
-		if Look.realistic and pm.get_surface_count() > 0 and pm.surface_get_material(0):
-			mi.material_override = Look._convert(pm.surface_get_material(0), {})
 		add_child(mi)
 		out.append(mi)
 	return out
@@ -416,37 +417,6 @@ func _build_env() -> void:
 	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 1.1
 	env.fog_enabled = false
-	# the city deli keeps its filmic look: its pale paving washes out under the daylight setup
-	if Look.realistic and theme.id != "deli":
-		# daylight: neutral sky fill instead of the purple toon ambient, a filmic ACES curve, natural
-		# saturation, and a thin haze so the far edge of the field sits back (aerial perspective)
-		sky_mat.sky_top_color = Color("#5f8fc4")
-		sky_mat.sky_horizon_color = Color("#c6d6e2")
-		sky_mat.ground_horizon_color = Color("#c6d6e2")
-		sky_mat.ground_bottom_color = Color("#4b5a3a")
-		env.ambient_light_sky_contribution = 0.55
-		env.ambient_light_color = Color("#c9d6e6")
-		env.ambient_light_energy = 0.3
-		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 0.98
-		env.adjustment_saturation = 1.12
-		env.adjustment_contrast = 1.1
-		env.adjustment_brightness = 1.0
-		env.glow_intensity = 0.2
-		env.glow_bloom = 0.0
-		env.fog_enabled = true
-		env.fog_light_color = Color("#b9c9d8")
-		env.fog_density = 0.0015
-		env.fog_sky_affect = 0.0
-		if theme.id == "diner":
-			sky_mat.sky_top_color = Color("#6f86b8")
-			sky_mat.sky_horizon_color = Color("#f0c49a")
-			sky_mat.ground_horizon_color = Color("#f0c49a")
-			sky_mat.ground_bottom_color = Color("#8a6a48")
-			env.ambient_light_color = Color("#e6c7aa")
-			env.fog_light_color = Color("#e8c6a4")
-			env.tonemap_exposure = 0.92
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -456,27 +426,25 @@ func _build_env() -> void:
 	sun.light_energy = 1.25
 	sun.shadow_blur = 1.2
 	sun.shadow_opacity = 0.85
+	if Look.realistic:
+		# a real afternoon sky lights the yard; no extra saturation, the photos carry the colour
+		Look.hdri(env, "kloofendal_48d_partly_cloudy_puresky", 0.6)
+		env.adjustment_saturation = 1.15
+		env.adjustment_contrast = 1.06
+		env.adjustment_brightness = 1.0
+		env.glow_bloom = 0.0
+		sun.light_color = Color("#fff0d6")
+		sun.light_energy = 3.0
+		sun.shadow_blur = 1.6
+		sun.shadow_opacity = 0.9
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 45.0
-	if Look.realistic and theme.id != "deli":
-		# late-morning sun: warm but not orange, soft penumbra, shadows filled by the sky
-		sun.light_color = Color("#fff1dc")
-		sun.light_energy = 1.35
-		if theme.id == "diner":
-			# desert diner: low, golden late-afternoon sun
-			sun.light_color = Color("#ffd2a0")
-			sun.light_energy = 1.3
-		sun.shadow_blur = 2.0
-		sun.shadow_opacity = 0.9
 	add_child(sun)
 	cam = Camera3D.new()
 	cam.fov = 45.0
 	cam.current = true
 	add_child(cam)
 	# soft vignette between the 3D view and the HUD
-	if Look.realistic:
-		Look.vignette(self, 0.4)
-		return
 	var vl := CanvasLayer.new()
 	vl.layer = 0
 	add_child(vl)
@@ -500,6 +468,13 @@ func _world_mat(tex: Texture2D, repeat_m: float, rough := 0.95) -> StandardMater
 	return m
 
 func _yard_mat(zone_id := "core") -> Material:
+	if Look.realistic:
+		match theme.yard:
+			"dirt":
+				return Look.ground("brown_mud_dry", 3.0, {"tint": Color(1.05, 1.0, 0.95)})
+			"tiles":
+				return Look.ground("floor_tiles_06", 2.4, {"tint": Color(1.1, 1.05, 1.0) if zone_id == "core" else Color(0.95, 0.95, 0.95), "rough": 0.8})
+		return Look.ground("floor_tiles_06", 2.4, {"rough": 0.6}) if zone_id == "core" else Look.ground("asphalt_04", 3.0, {"tint": Color(0.7, 0.7, 0.72)})
 	if zone_id != "core":
 		if theme.yard == "tiles":
 			return _world_mat(_checker_tex(Color("#b4ab9d"), Color("#a0968a"), 4, 3), 2.4, 0.7)
@@ -507,9 +482,6 @@ func _yard_mat(zone_id := "core") -> Material:
 			return _world_mat(_noise_tex(Color("#47474d"), Color("#55555b"), 0.2, 128), 5.0, 0.85)
 	match theme.yard:
 		"dirt":
-			if Look.realistic:
-				# packed farmyard soil with a few tufts of grass where nobody walks
-				return Look.ground("soil", {"scale": 2.4, "tint": Color(1.12, 1.02, 0.94), "patch": "grass", "patches": 0.12, "patch_size": 11.0, "patch_tint": Color(0.95, 0.92, 0.8)})
 			return _world_mat(_noise_tex(Color("#a06a3c"), Color("#b98047"), 0.09), 3.0)
 		"tiles":
 			return _world_mat(_checker_tex(Color("#b9784f"), Color("#a5663f"), 4, 3), 2.9, 0.55)
@@ -520,13 +492,16 @@ func _build_ground() -> void:
 	var gm := PlaneMesh.new()
 	gm.size = Vector2(160, 160)
 	outside.mesh = gm
-	if theme.outside == "cobble":
+	if Look.realistic:
+		match theme.outside:
+			"cobble":
+				outside.material_override = Look.ground("concrete_pavement", 3.0, {"macro": 0.5})
+			"sand":
+				outside.material_override = Look.ground("brown_mud_dry", 4.0, {"tint": Color(1.45, 1.35, 1.15), "saturation": 0.8, "macro": 0.5})
+			_:
+				outside.material_override = Look.ground("leafy_grass", 3.2, {"macro": 0.6, "tint": Color(0.62, 0.78, 0.45), "saturation": 1.25})
+	elif theme.outside == "cobble":
 		outside.material_override = _world_mat(_checker_tex(theme.grass[0], theme.grass[1], 8, 3), 6.0)
-	elif Look.realistic and theme.outside == "grass":
-		# a real meadow: blade texture, worn soil patches blended in by height, no visible tiling
-		outside.material_override = Look.ground("grass", {"scale": 2.6, "patch": "soil", "patches": 0.2, "patch_size": 18.0, "macro": 0.28})
-	elif Look.realistic and theme.outside == "sand":
-		outside.material_override = Look.ground("sand", {"scale": 5.0, "tint": Color(0.95, 0.88, 0.8), "patch": "soil", "patches": 0.12, "patch_size": 20.0, "patch_tint": Color(1.25, 1.1, 0.95)})
 	else:
 		outside.material_override = _world_mat(_noise_tex(theme.grass[0], theme.grass[1], 0.04), 7.0)
 	outside.position.y = -0.03
@@ -537,10 +512,7 @@ func _build_ground() -> void:
 	wm.size = Vector3(26, 0.04, 2.2)
 	walk.mesh = wm
 	var wcol := {"farm": Color("#c9a46a"), "deli": Color("#a9a39a"), "diner": Color("#7d7469")}
-	walk.material_override = _world_mat(_noise_tex(wcol[theme.id], wcol[theme.id].lightened(0.08), 0.12, 128), 3.0)
-	if Look.realistic and theme.id == "farm":
-		# a trodden dirt path, paler and dustier than the yard
-		walk.material_override = Look.ground("soil", {"scale": 2.0, "tint": Color(1.75, 1.6, 1.4), "macro": 0.15})
+	walk.material_override = Look.ground("concrete_floor_02", 2.0, {"tint": Look.tint_for("concrete_floor_02", wcol[theme.id], 0.7)}) if Look.realistic else _world_mat(_noise_tex(wcol[theme.id], wcol[theme.id].lightened(0.08), 0.12, 128), 3.0)
 	walk.position = Vector3(1.0, -0.01, 5.6)
 	add_child(walk)
 	if theme.outside == "sand":
@@ -549,7 +521,7 @@ func _build_ground() -> void:
 		var rm := BoxMesh.new()
 		rm.size = Vector3(160, 0.04, 4.6)
 		road.mesh = rm
-		road.material_override = _mat(Color("#34343a"), 0.9)
+		road.material_override = Look.ground("asphalt_02", 3.0) if Look.realistic else _mat(Color("#34343a"), 0.9)
 		road.position = Vector3(0, -0.01, 11.5)
 		add_child(road)
 		for i in 36:
@@ -607,12 +579,8 @@ func _build_ground() -> void:
 		zone_nodes[id] = zn
 	# soil beds for the veggie farm
 	if theme.yard == "dirt":
-		var smat: Material = _world_mat(_noise_tex(Color("#4a2a16"), Color("#5e3820"), 0.12, 128), 2.0, 1.0)
-		var rmat: Material = _mat(Color("#57321b"), 1.0)
-		if Look.realistic:
-			# freshly tilled, watered soil: darker and richer than the yard, ridges a touch lighter
-			smat = Look.ground("soil", {"scale": 1.6, "tint": Color(0.62, 0.52, 0.46), "macro": 0.1, "rough": 0.97})
-			rmat = Look.ground("soil", {"scale": 1.3, "tint": Color(0.8, 0.68, 0.58), "macro": 0.1, "rough": 0.97})
+		var smat: Material = Look.ground("brown_mud_03", 1.8, {"tint": Color(0.95, 0.85, 0.75)}) if Look.realistic else _world_mat(_noise_tex(Color("#4a2a16"), Color("#5e3820"), 0.12, 128), 2.0, 1.0)
+		var rmat := _mat(Color("#57321b"), 1.0)
 		for k in kinds:
 			var bed := Node3D.new()
 			bed.position = Vector3(k.px, 0, k.pz)

@@ -5,6 +5,8 @@ const SAVE := "user://parking.json"
 const DIRS := {"U": Vector2i(-1, 0), "D": Vector2i(1, 0), "L": Vector2i(0, -1), "R": Vector2i(0, 1)}
 const YAW := {"L": 0.0, "R": 180.0, "D": 90.0, "U": -90.0}
 const COLS := [Color("#ff5a6e"), Color("#ffb020"), Color("#3ecf6e"), Color("#2fa8ff"), Color("#a66bff"), Color("#ff6fc8"), Color("#ffe14d"), Color("#1fc9b0")]
+## Real factory paints for the realistic look: still easy to tell apart, none of them candy.
+const PAINTS := [Color("#b3161c"), Color("#e2e2de"), Color("#1d4b8f"), Color("#c9821c"), Color("#2c5e3c"), Color("#8d9198"), Color("#7a1f3d"), Color("#1d1f24")]
 
 var lvl := 1
 var n := 5
@@ -20,6 +22,11 @@ func _ready() -> void:
 	n = mini(5 + (lvl - 1) / 2, 8)
 	palette(Color("#c9f0b0"), Color("#2c5a6e"))
 	setup(Color("#3d7a3a"), Vector3(0, 13, 6.5), Vector3(0, 0, 0.6), 46.0)
+	if Look.realistic:
+		Look.hdri(env, "kloofendal_48d_partly_cloudy_puresky", 0.9)
+		sun.light_energy = 2.2
+		sun.light_color = Color("#fff3e2")
+		sun.shadow_blur = 1.6
 	hud_chip("Level", str(lvl), 110)
 	left_lbl = hud_chip("Cars", "0", 110)
 	_lot()
@@ -38,7 +45,7 @@ func _lot() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(80, 80)
 	g.mesh = pm
-	g.material_override = Look.floor_mat(Color("#6fae47"), Color("#2f5e2c"), 14.0, Vector2.ZERO)
+	g.material_override = Look.ground("leafy_grass", 3.2, {"macro": 0.6, "tint": Color(0.62, 0.78, 0.45), "saturation": 1.25}) if Look.realistic else Look.floor_mat(Color("#6fae47"), Color("#2f5e2c"), 14.0, Vector2.ZERO)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = n * 7 + 3
 	ring = n / 2.0 + 1.05
@@ -53,7 +60,7 @@ func _lot() -> void:
 		inst(W + model, p, rng.randf_range(0.35, 0.6), rng.randf() * 360.0)
 	g.position.y = -0.02
 	add_child(g)
-	var road_m := mat(Color("#4a505e"), 0.9)
+	var road_m: Material = Look.ground("asphalt_02", 3.0, {"tint": Color(0.82, 0.82, 0.84)}) if Look.realistic else mat(Color("#4a505e"), 0.9)
 	var road := MeshInstance3D.new()
 	var rm := BoxMesh.new()
 	rm.size = Vector3(2.0 * ring + 1.3, 0.04, 2.0 * ring + 1.3)
@@ -69,7 +76,7 @@ func _lot() -> void:
 	exit_road.position = Vector3(0, -0.01, ring + 15.0)
 	add_child(exit_road)
 	# dashed centre line around the ring and down the exit
-	var dash := mat(Color("#f4f6fa"), 0.6)
+	var dash := mat(Color("#d8d8d2") if Look.realistic else Color("#f4f6fa"), 0.6)
 	var pts := []
 	var k := -ring
 	while k < ring:
@@ -97,14 +104,14 @@ func _lot() -> void:
 	var bb := BoxMesh.new()
 	bb.size = Vector3(0.5, 0.8, 0.5)
 	booth.mesh = bb
-	booth.material_override = mat(Color("#f2f4f8"), 0.5)
+	booth.material_override = Look.surface("painted_plaster_wall", 1.0) if Look.realistic else mat(Color("#f2f4f8"), 0.5)
 	booth.position = Vector3(1.05, 0.4, ring + 1.3)
 	add_child(booth)
 	var roof := MeshInstance3D.new()
 	var rb := BoxMesh.new()
 	rb.size = Vector3(0.62, 0.1, 0.62)
 	roof.mesh = rb
-	roof.material_override = mat(Color("#ef5350"), 0.4)
+	roof.material_override = mat(Color("#8e2a24") if Look.realistic else Color("#ef5350"), 0.4)
 	roof.position = Vector3(1.05, 0.85, ring + 1.3)
 	add_child(roof)
 	barrier = Node3D.new()
@@ -122,9 +129,9 @@ func _lot() -> void:
 	var bm := BoxMesh.new()
 	bm.size = Vector3(n + 0.4, 0.06, n + 0.4)
 	asphalt.mesh = bm
-	asphalt.material_override = mat(Color("#3a3f4c"), 0.9)
+	asphalt.material_override = Look.ground("asphalt_04", 2.4, {"tint": Color(0.62, 0.62, 0.64)}) if Look.realistic else mat(Color("#3a3f4c"), 0.9)
 	add_child(asphalt)
-	var line := mat(Color("#e9edf3"), 0.6)
+	var line := mat(Color("#dcdcd4") if Look.realistic else Color("#e9edf3"), 0.6)
 	for i in n + 1:
 		for vertical in [true, false]:
 			var l := MeshInstance3D.new()
@@ -134,7 +141,7 @@ func _lot() -> void:
 			l.material_override = line
 			l.position = Vector3(i - n / 2.0, 0.04, 0) if vertical else Vector3(0, 0.04, i - n / 2.0)
 			add_child(l)
-	var curb := mat(Color("#f2c94c"), 0.6)
+	var curb: Material = Look.surface("concrete_floor_02", 1.2, {"tint": Color(1.15, 1.12, 1.05)}) if Look.realistic else mat(Color("#f2c94c"), 0.6)
 	for side in 4:
 		var c := MeshInstance3D.new()
 		var cm := BoxMesh.new()
@@ -210,7 +217,7 @@ func _gen() -> void:
 		for mi in node.find_children("*", "MeshInstance3D", true, false):
 			if mi.name in ["body", "fins"]:
 				if Look.realistic:
-					(mi as MeshInstance3D).material_override = Look.pbr(COLS[i % COLS.size()], {"paint": true})
+					(mi as MeshInstance3D).material_override = Look.pbr(PAINTS[i % PAINTS.size()], {"paint": true})
 				else:
 					(mi as MeshInstance3D).material_override = mat(COLS[i % COLS.size()], 0.25, 0.3)
 			elif mi.name == "glass" and Look.realistic:

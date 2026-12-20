@@ -8,11 +8,11 @@ The games people saw in ads and never got, made for real: no ads, works offline.
 
 The app opens on a menu (`hub.tscn`, `scripts/hub.gd`) with one card per game; card pictures are real game frames in `assets/cards/`.
 
-- **Farm Rush** (`farm.tscn`, `scripts/farm.gd`): carry goods, fill the stall, buy pads, grow the map. Every level is a business (Veggie Farm, Deli Market, Burger Diner, then round again, harder). The ground is realistic (`Look.ground()`, `scripts/ground.gdshader`): baked grass, soil and sand textures from `assets/textures/gen_ground.py`, mapped in world space with a second rotated read mixed by large noise so tiling never shows, and worn soil patches blended into the grass by height.
+- **Farm Rush** (`farm.tscn`, `scripts/farm.gd`): carry goods, fill the stall, buy pads, grow the map. Every level is a business (Veggie Farm, Deli Market, Burger Diner, then round again, harder).
 - **Zombie Squad** (`squad.tscn`, `scripts/squad.gd`): the "Last War" ad game. Steer a squad up a city street, shoot gates to make them better, crack weapon crates (Pistol, Rifle, Shotgun, Minigun), blow up barrels in the horde, beat the boss. Coins buy upgrades between runs.
 - **Car Out** (`cars.tscn`): tap a car, it drives out, round the ring road and under the exit barrier. Bumps cost stars.
 - **Water Sort** (`water.tscn`): pour to sort colours; every third level hides the colours under the top one until you pour them free. Finished tubes get a cork.
-- **Block Puzzle** (`blocks.tscn`): stained, lacquered wooden blocks on a hardwood tray on a plank table (`Look.wood()`, textures from `assets/textures/gen_wood.py`). Drag pieces, clear rows and columns, combos and a perfect-clear bonus. A higher best score unlocks new boards (Midnight, Sunset, Mint, Candy, Gold).
+- **Block Puzzle** (`blocks.tscn`): drag pieces, clear rows and columns, combos and a perfect-clear bonus. A higher best score unlocks new boards (Midnight, Sunset, Mint, Candy, Gold).
 
 The smaller games extend `scripts/game_base.gd`. The shared look lives in `scripts/look.gd` (toon shading with tinted shadows, gradient floors and skies) and `scripts/ui.gd` (fonts, chips, sheets). `tests/games_test.gd` plays the games through touch events; `tests/menu_shots.gd` checks the menu and Block Puzzle.
 

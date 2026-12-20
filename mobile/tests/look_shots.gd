@@ -9,7 +9,7 @@ func _initialize() -> void:
 	for n in names:
 		var g: Node = load("res://%s.tscn" % n).instantiate()
 		root.add_child(g)
-		for i in 40:
+		for i in 90:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/%s.png" % [out, n])
