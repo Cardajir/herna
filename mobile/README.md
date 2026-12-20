@@ -8,7 +8,7 @@ The games people saw in ads and never got, made for real: no ads, works offline.
 
 The app opens on a menu (`hub.tscn`, `scripts/hub.gd`) with one card per game; card pictures are real game frames in `assets/cards/`.
 
-- **Farm Rush** (`farm.tscn`, `scripts/farm.gd`): carry goods, fill the stall, buy pads, grow the map. Every level is a business (Veggie Farm, Deli Market, Burger Diner, then round again, harder).
+- **Farm Rush** (`farm.tscn`, `scripts/farm.gd`): carry goods, fill the stall, buy pads, grow the map. Every level is a business (Veggie Farm, Deli Market, Burger Diner, then round again, harder). The ground is realistic (`Look.ground()`, `scripts/ground.gdshader`): baked grass, soil and sand textures from `assets/textures/gen_ground.py`, mapped in world space with a second rotated read mixed by large noise so tiling never shows, and worn soil patches blended into the grass by height.
 - **Zombie Squad** (`squad.tscn`, `scripts/squad.gd`): the "Last War" ad game. Steer a squad up a city street, shoot gates to make them better, crack weapon crates (Pistol, Rifle, Shotgun, Minigun), blow up barrels in the horde, beat the boss. Coins buy upgrades between runs.
 - **Car Out** (`cars.tscn`): tap a car, it drives out, round the ring road and under the exit barrier. Bumps cost stars.
 - **Water Sort** (`water.tscn`): pour to sort colours; every third level hides the colours under the top one until you pour them free. Finished tubes get a cork.

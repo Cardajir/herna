@@ -8,6 +8,7 @@ const TOON := preload("res://scripts/toon.gdshader")
 const TOON_ALPHA := preload("res://scripts/toon_alpha.gdshader")
 const FLOOR := preload("res://scripts/floor.gdshader")
 const SKY := preload("res://scripts/sky.gdshader")
+const GROUND := preload("res://scripts/ground.gdshader")
 
 static var cache := {}
 static var realistic := true
@@ -164,6 +165,15 @@ static func _convert(src: Material, opts: Dictionary) -> Material:
 		if a.r > 0.93 and a.g > 0.93 and a.b > 0.93:
 			m.albedo_color = Color(0.92, 0.92, 0.93, a.a)
 		m.roughness = clampf(m.roughness, 0.25, 0.92)
+		var g := m.albedo_color
+		if g.g > g.r * 1.3 and g.g > g.b * 1.3 and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			# foliage: real leaves are darker and less minty than toy green (albedo ~0.1-0.2), with
+			# a faint sheen at grazing angles where light skims the waxy surface
+			m.albedo_color = Color(g.r * 0.62, g.g * 0.66, g.b * 0.5, g.a)
+			m.roughness = maxf(m.roughness, 0.7)
+			m.rim_enabled = true
+			m.rim = 0.25
+			m.rim_tint = 0.6
 		if m.albedo_texture == null and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 			m.albedo_texture = grain()
 			m.uv1_triplanar = true
@@ -191,6 +201,31 @@ static func _convert(src: Material, opts: Dictionary) -> Material:
 	if c.r > 0.93 and c.g > 0.93 and c.b > 0.93:
 		c = Color(0.93, 0.93, 0.94, c.a)
 	return toon(c, o)
+
+## Realistic ground (ground.gdshader): a baked texture from assets/textures (gen_ground.py), "grass",
+## "soil" or "sand", mapped in world space without visible tiling. opts: tint, scale (metres per
+## repeat), patch ("soil" etc., a second layer blended in by height), patches (0..1 how much),
+## patch_tint, patch_scale, patch_size, macro (0..1 large light/dark variation), rough.
+static func ground(kind: String, opts := {}) -> ShaderMaterial:
+	var key := "ground|%s|%s" % [kind, str(opts)]
+	if cache.has(key):
+		return cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = GROUND
+	m.set_shader_parameter("tex_a", load("res://assets/textures/%s.png" % kind))
+	m.set_shader_parameter("macro", load("res://assets/textures/macro.png"))
+	m.set_shader_parameter("tint_a", opts.get("tint", Color.WHITE))
+	m.set_shader_parameter("scale_a", float(opts.get("scale", 3.0)))
+	m.set_shader_parameter("macro_amount", float(opts.get("macro", 0.22)))
+	m.set_shader_parameter("rough_a", float(opts.get("rough", 0.92)))
+	if opts.has("patch"):
+		m.set_shader_parameter("tex_b", load("res://assets/textures/%s.png" % opts.patch))
+		m.set_shader_parameter("patches", float(opts.get("patches", 0.3)))
+		m.set_shader_parameter("tint_b", opts.get("patch_tint", Color.WHITE))
+		m.set_shader_parameter("scale_b", float(opts.get("patch_scale", 2.5)))
+		m.set_shader_parameter("patch_size", float(opts.get("patch_size", 14.0)))
+	cache[key] = m
+	return m
 
 static func floor_mat(center: Color, edge: Color, radius := 18.0, origin := Vector2.ZERO) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
