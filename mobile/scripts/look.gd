@@ -224,9 +224,24 @@ const REAL := {
 	"tree_round.glb": ["jacaranda_tree", 4.4, 0.0], "tree_pine.glb": ["jacaranda_tree", 5.0, 140.0],
 	"planter_tree.glb": ["jacaranda_tree", 3.2, 60.0], "bush.glb": ["fern_02", 0.75, 0.0],
 	"rock.glb": ["boulder_01", 0.75, 0.0], "lamp.glb": ["street_lamp_01", 3.6, 0.0],
-	"bench.glb": ["painted_wooden_bench", 0.9, 0.0],
+	"bench.glb": ["painted_wooden_bench", 0.9, 0.0], "chicken.glb": ["chicken", 0.52, 180.0],
+	"car.glb": ["coupe", 1.2, 90.0],
 }
 static var _real_h := {}
+
+## Materials of the coupe model by part name; the panels take the given paint.
+static func car_mat(part: String, paint: Color) -> Material:
+	# the coupe's body panels keep the names of the original paint variants
+	if part.begins_with("Paint"):
+		part = "body"
+	match part:
+		"body": return pbr(paint, {"paint": true})
+		"roof": return pbr(Color("#15171b"), {"paint": true})
+		"glass": return pbr(Color("#0d1116"), {"paint": true})
+		"rim": return pbr(Color("#a9adb3"), {"metal": true, "grain": false})
+		"head": return pbr(Color("#f2f5ff"), {"grain": false, "emission": Color("#e8f0ff"), "emission_energy": 0.8})
+		"tail": return pbr(Color("#8a0d0d"), {"grain": false, "emission": Color("#ff1a10"), "emission_energy": 0.7})
+	return pbr(Color("#17181b"), {"grain": false})
 
 ## The photo-scanned stand-in for a Sculta model path, or null when there is none (or in toon mode).
 static func real_for(path: String) -> Node3D:
@@ -255,9 +270,14 @@ static func real(name: String, height: float, turn := 0.0) -> Node3D:
 		_real_h[name] = [bb.size.y, bb.position.y]
 	for mi in meshes:
 		var m := mi as MeshInstance3D
+		if name == "jacaranda_tree":
+			m.lod_bias = 4.0  # the automatic lower detail levels drop leaves first
 		for i in m.mesh.get_surface_count():
 			var mat := m.mesh.surface_get_material(i) as BaseMaterial3D
 			if mat == null:
+				continue
+			if name == "coupe":
+				m.set_surface_override_material(i, car_mat(mat.resource_name, Color("#a3182a")))
 				continue
 			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:

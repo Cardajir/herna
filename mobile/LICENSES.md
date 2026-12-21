@@ -2,13 +2,13 @@
 
 | Asset | Source | Licence |
 |---|---|---|
-| All 3D models: people (`assets/models/people`), goods, crops, machines, counters, fences, buildings, vehicles, plants, pads and money (`assets/models/world`) | Made for this game with the Sculta CLI. Regenerate with `python3 assets/sculta/gen_people.py assets/models/people` and `python3 assets/sculta/gen_world.py assets/models/world`. | Our own work. Sculta itself is GPL-3.0, but its output is not covered. |
+| Goods, crops, machines, counters, fences, buildings, plants, pads and money (`assets/models/world`) | Made for this game with the Sculta CLI. Regenerate with `python3 assets/sculta/gen_world.py assets/models/world`. | Our own work. Sculta itself is GPL-3.0, but its output is not covered. |
 | Sound effects (`assets/sounds`): pick, coin, register, cash, pay, unlock, newpad, zone_pop, zone_sting, win, applause, lose, click | SFX Kit by Wyzowl, from the npm package `@fastmotion/sfx` 0.7.0 | CC0 1.0 |
 | Sound effects (`assets/sounds`): drop_a–d | Kenney (kenney.nl), Starter Kit City Builder on GitHub | MIT, `assets/sounds/LICENSE-Kenney-Starter-Kit-City-Builder.md` |
 | Sound effect (`assets/sounds`): steps | Kenney (kenney.nl), Starter Kit 3D Platformer on GitHub | CC0 1.0 |
 | Rubik font (`assets/fonts`, also inlined in `web/shell.html`) | The Rubik Project Authors, via Fontsource | SIL Open Font License 1.1, `assets/fonts/OFL-Rubik.txt` |
 
-Apart from the Poly Haven scenery below, no third-party model packs are used. Sounds were trimmed, made mono and peak-normalised with ffmpeg.
+Sounds were trimmed, made mono and peak-normalised with ffmpeg.
 
 ## Textures and skies (Poly Haven, CC0)
 
@@ -19,4 +19,24 @@ HDRIs: belfast_sunset_puresky, brown_photostudio_02, kloofendal_48d_partly_cloud
 
 ## Scenery models (Poly Haven, CC0)
 
-`assets/models/real/` holds photo-scanned models from [Poly Haven](https://polyhaven.com), CC0: jacaranda_tree, fern_02, boulder_01, street_lamp_01, painted_wooden_bench, Barrel_01, covered_car. They were decimated with gltfpack and their textures resized to 512 px WebP with glTF Transform. They stand in for the blocky Sculta scenery (see `Look.REAL`); everything else is still made with Sculta.
+`assets/models/real/` holds photo-scanned models from [Poly Haven](https://polyhaven.com), CC0: jacaranda_tree, fern_02, boulder_01, street_lamp_01, painted_wooden_bench, Barrel_01, covered_car. They were decimated with gltfpack and their textures resized to 512 px WebP with glTF Transform. They stand in for the blocky Sculta scenery (see `Look.REAL`); the rest of the scenery is still made with Sculta.
+
+Also from Poly Haven, CC0: modular_urban_apartments_facade (`house_a`, `house_b`), modular_factory_facade (`house_c`), concrete_road_barrier_02 (`barrier`), wooden_military_crate (`mil_crate`), metal_trash_can (`trash_can`), fire_hydrant (`hydrant`) and bolt_action_rifle_7_62 (the soldiers' rifle).
+
+## People, soldiers, zombies and animals (Microsoft Rocketbox, MIT)
+
+`assets/models/people/`, `assets/models/crowd/` and `chicken`, `cow`, `pig` in `assets/models/real/` are made from avatars and animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox). They were decimated, their textures packed into one atlas each, zombies recoloured and the walk cycles baked into meshes.
+
+> MIT License
+>
+> Copyright (c) 2020 Microsoft
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Car (Khronos glTF Sample Assets, CC BY 4.0, credit required)
+
+`assets/models/real/coupe.glb` is made from "Car Concept" in the [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: decimated, interior, logos and licence plate removed, repainted. **The licence asks for a visible credit wherever the game is published, for example in the store description.**

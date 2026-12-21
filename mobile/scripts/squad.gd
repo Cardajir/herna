@@ -8,6 +8,11 @@ const MAXN := 150
 const HALF := 3.0
 const GAP := 14.0
 const BULLET_SPEED := 34.0
+const PERSON := 0.8        # how big people are next to the street
+const BOSS := 2.9
+const ZOMBIES := ["zombie_a", "zombie_b", "zombie_c"]
+const CAM := Vector3(0, 6.9, 7.4)
+const CAM_AHEAD := 7.6
 const WEAPONS := [
 	{"name": "Pistol", "rate": 1.0, "dmg": 1.0, "col": Color("#ffe066")},
 	{"name": "Rifle", "rate": 1.45, "dmg": 1.25, "col": Color("#7ff0ff")},
@@ -35,7 +40,13 @@ var rate := 3.0
 var dmg := 1.0
 var fire_t := 0.0
 var pos := []
-var squad_mm := []
+var squad_crowd: Crowd
+var zombie_crowds: Array[Crowd] = []
+var boss_crowd: Crowd
+var blobs: MultiMesh
+var dying := []
+var flashes := []
+var flash_mm: MultiMesh
 var bullets := []
 var bullet_mm: MultiMeshInstance3D
 var bullet_mat: StandardMaterial3D
@@ -45,6 +56,7 @@ var barrels := []
 var crates := []
 var hordes := []
 var boss = null
+var boss_body: Node3D
 var boss_hp := 0.0
 var boss_max := 1.0
 var state := "ready"
@@ -64,7 +76,7 @@ func _ready() -> void:
 	rows = 7 + mini(lvl, 9)
 	end_z = 24.0 + rows * GAP + 10.0
 	palette(Color("#b9d8e6"), Color("#3d4f7a"))
-	setup(Color("#2b3b4f"), Vector3(0, 9, 9), Vector3(0, 0, -9), 52.0)
+	setup(Color("#2b3b4f"), CAM, Vector3(0, 0, -CAM_AHEAD), 50.0)
 	Look.sky(env, Color("#24324a"), Color("#f2a66b"), Color("#3a4a5e"))
 	env.fog_enabled = true
 	env.fog_light_color = Color("#c79a86") if Look.realistic else Color("#8fa6b8")
@@ -74,21 +86,26 @@ func _ready() -> void:
 	sun.light_energy = 0.95
 	sun.rotation_degrees = Vector3(-48, 28, 0)
 	if Look.realistic:
-		# low evening sun down the street, the sky photo fills the shadows
-		Look.hdri(env, "belfast_sunset_puresky", 0.55, true, 165.0)
-		env.ambient_light_energy = 1.5
-		sun.light_color = Color("#ffc592")
-		sun.light_energy = 2.4
-		sun.rotation_degrees = Vector3(-34, 24, 0)
+		# blue dusk: the last light comes from the sky, the lamps and windows do the warm part
+		Look.hdri(env, "belfast_sunset_puresky", 0.5, true, 165.0)
+		env.ambient_light_energy = 1.7
+		sun.light_color = Color("#b9cdf2")
+		sun.light_energy = 1.95
+		sun.rotation_degrees = Vector3(-46, -26, 0)
 		sun.shadow_blur = 1.8
-		env.fog_light_color = Color("#b98f7c")
-		env.fog_density = 0.006
-		env.fog_sky_affect = 0.0
+		sun.directional_shadow_max_distance = 42.0
+		env.fog_light_color = Color("#46587a")
+		env.fog_density = 0.012
+		env.fog_sky_affect = 0.25
 	hud_chip("Level", str(lvl), 110)
 	coin_lbl = hud_chip("Coins", str(coins), 130)
 	_build_city()
 	_build_course()
-	squad_mm = _mm(W + "soldier.glb")
+	squad_crowd = Crowd.make(self, "soldier", MAXN, Color(1.25, 1.25, 1.2))
+	for z in ZOMBIES:
+		zombie_crowds.append(Crowd.make(self, z, 60, Color(1.3, 1.3, 1.3)))
+	boss_crowd = Crowd.make(self, "zombie_boss", 1, Color(1.35, 1.15, 1.1))
+	_build_blobs()
 	_build_bullets()
 	count_lbl = _label3d("3", 110, Color("#1e4fb3"))
 	count_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -259,42 +276,123 @@ func _build_city() -> void:
 		add_child(cb)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = lvl * 31 + 7
-	var house_cols := [Color("#c98a6b"), Color("#8fa3b8"), Color("#b8a27a"), Color("#9c7f9e"), Color("#7f9c8a")]
-	var zz := 6.0
-	var k := 0
-	while zz > -end_z - 30.0:
-		for side in [-1.0, 1.0]:
-			var h := inst(W + "townhouse.glb", Vector3(side * 9.6, 0, zz), rng.randf_range(1.5, 1.9), 90.0 if side < 0 else -90.0)
-			if Look.realistic:
-				# every other house is bare brick, the rest painted render in muted town colours
-				var wall: Material = Look.surface("red_brick_03", 1.3, {"tint": [Color(1.0, 1.0, 1.0), Color(1.25, 1.1, 0.95), Color(0.8, 0.78, 0.8)][k % 3]})
-				if k % 2 == 1:
-					wall = Look.surface("painted_plaster_wall", 2.2, {"tint": Look.tint_for("painted_plaster_wall", [Color("#c9b79a"), Color("#a9b3ba"), Color("#b99a86"), Color("#d6d0c2")][(k / 2) % 4], 0.9), "lite": true})
-				for mi in h.find_children("house", "MeshInstance3D", true, false):
-					(mi as MeshInstance3D).material_override = wall
-			else:
-				tint(h, house_cols[(k + int(side)) % house_cols.size()], "house")
-			k += 1
-		zz -= 7.5
-	for i in int(end_z / 9.0):
+	for side in [-1.0, 1.0]:
+		var zz := 12.0
+		var k := rng.randi() % 3
+		while zz > -end_z - 36.0:
+			var kind: String = ["house_a", "house_c", "house_b"][k % 3]
+			var w: float = (9.0 if kind == "house_b" else 6.0) * HOUSE
+			_house(kind, Vector3(side * 7.1, 0.02, zz - w / 2.0), 90.0 if side < 0 else -90.0, rng)
+			zz -= w
+			k += 1 if rng.randf() < 0.8 else 2
+	# the street ends at a crossing with a row of houses, not in the void
+	var ex := -20.0
+	while ex < 20.0:
+		_house(["house_b", "house_a"][int(absf(ex)) % 2], Vector3(ex, 0.02, -end_z - 38.0), 0.0, rng)
+		ex += 7.2 if int(absf(ex)) % 2 == 0 else 4.8
+	for i in int(end_z / 8.0) + 3:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var pz := 2.0 - i * 9.0 - rng.randf() * 3.0
-		match i % 4:
-			0:
-				inst(W + "lamp.glb", Vector3(side * 4.7, 0, pz), 1.1, 0.0)
+		var pz := 3.0 - i * 8.0
+		if i % 2 == 0 or i % 3 == 0:
+			_lamp(Vector3(side * 4.75, 0.02, pz), side)
+		match i % 5:
 			1:
-				if Look.realistic:
-					# abandoned cars under tarpaulins
-					var cc := Look.real("covered_car", 0.95, rng.randf_range(-12, 12) + (0.0 if side > 0 else 180.0))
-					cc.position = Vector3(side * 5.9, 0.12, pz)
-					add_child(cc)
-				else:
-					var c := inst(W + "car.glb", Vector3(side * 5.7, 0, pz), 0.62, rng.randf_range(-30, 30) + (0.0 if side > 0 else 180.0))
-					tint(c, [Color("#8a5a44"), Color("#5f6b78"), Color("#7a7350")][i % 3], "body")
-			2:
-				inst(W + "road_sign.glb", Vector3(side * 4.6, 0, pz), 0.9, 90.0 * side)
+				# abandoned cars under tarpaulins
+				var cc := Look.real("covered_car", 1.25, rng.randf_range(-10, 10) + (0.0 if side > 0 else 180.0))
+				cc.position = Vector3(side * 5.9, 0.05, pz - 3.6)
+				add_child(cc)
+			2, 4:
+				var tc := Look.real("trash_can", 0.85, rng.randf() * 360.0)
+				tc.position = Vector3(side * 6.4, 0.02, pz - 2.0 - rng.randf() * 3.0)
+				add_child(tc)
 			3:
-				inst(W + "planter_tree.glb", Vector3(side * 5.8, 0, pz), 0.9, rng.randf() * 360.0)
+				var hy := Look.real("hydrant", 0.8, 90.0 * side)
+				hy.position = Vector3(side * 4.75, 0.02, pz - 4.0)
+				add_child(hy)
+			0:
+				inst(W + "planter_tree.glb", Vector3(side * 6.0, 0, pz - 4.0), 1.0, rng.randf() * 360.0)
+
+const HOUSE := 0.8
+var _house_mats := {}
+
+## A real facade (Poly Haven modular buildings), painted in one of a few town colours, some windows lit.
+func _house(kind: String, at: Vector3, ry: float, rng: RandomNumberGenerator) -> void:
+	var h: Node3D = (load("res://assets/models/real/%s.glb" % kind) as PackedScene).instantiate()
+	h.position = at
+	h.rotation_degrees.y = ry
+	h.scale = Vector3.ONE * HOUSE
+	add_child(h)
+	var paint := rng.randi() % 4
+	var lit := rng.randf() < 0.45
+	for mi in h.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in m.mesh.get_surface_count():
+			var src := m.mesh.surface_get_material(i) as BaseMaterial3D
+			var key := "%s|%s|%d|%s" % [kind, src.resource_name, paint, lit]
+			if not _house_mats.has(key):
+				var c := src.duplicate() as BaseMaterial3D
+				if src.resource_name.contains("glass"):
+					c.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+					c.albedo_color = Color(0.05, 0.06, 0.08)
+					c.albedo_texture = null
+					c.roughness = 0.08
+					c.metallic = 0.0
+					if lit:
+						c.emission_enabled = true
+						c.emission = Color("#ffb765")
+						c.emission_energy_multiplier = 0.85
+				elif src.resource_name.contains("plaster"):
+					c.albedo_color = [Color(1.0, 0.98, 0.95), Color(0.72, 0.95, 1.2), Color(0.95, 1.25, 1.25), Color(0.8, 1.05, 0.95)][paint]
+				elif src.resource_name.contains("brick"):
+					c.albedo_color = [Color(1, 1, 1), Color(0.75, 0.72, 0.75), Color(1.1, 0.95, 0.85), Color(0.85, 0.85, 0.9)][paint]
+				_house_mats[key] = c
+			m.set_surface_override_material(i, _house_mats[key])
+
+static var _glow: Texture2D
+
+static func _glow_tex() -> Texture2D:
+	if _glow == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1), Color(0.36, 0.36, 0.36), Color(0, 0, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 128
+		t.height = 128
+		_glow = t
+	return _glow
+
+## Street lamp with a warm pool of light on the ground. The pool is a glowing decal, not a real light:
+## it costs one quad instead of another pass over the whole street.
+func _lamp(at: Vector3, side: float) -> void:
+	inst(W + "lamp.glb", at, 1.15, 0.0)
+	for spec in [[Vector3(at.x - side * 1.0, 0.045, at.z), Vector2(6.5, 6.5), Color(0.62, 0.36, 0.13), false], [at + Vector3(0, 3.75, 0), Vector2(2.6, 2.6), Color(1.0, 0.62, 0.28), true]]:
+		var q := MeshInstance3D.new()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.albedo_texture = _glow_tex()
+		m.albedo_color = spec[2]
+		m.disable_fog = true
+		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		if spec[3]:
+			var qm := QuadMesh.new()
+			qm.size = spec[1]
+			q.mesh = qm
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		else:
+			var pm := PlaneMesh.new()
+			pm.size = spec[1]
+			q.mesh = pm
+		q.material_override = m
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.position = spec[0]
+		add_child(q)
 
 func _build_bullets() -> void:
 	bullet_mm = MultiMeshInstance3D.new()
@@ -317,31 +415,42 @@ func _build_bullets() -> void:
 	bullet_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(bullet_mm)
 
-func _mm(path: String) -> Array:
-	var out := []
-	var scn: Node3D = load(path).instantiate()
-	add_child(scn)
-	for mi in scn.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = m.mesh
-		mm.instance_count = MAXN
-		mm.visible_instance_count = 0
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.set_meta("local", m.global_transform)
-		add_child(mmi)
-		var team := {"body": Color("#3d7bff"), "vest": Color("#24418f"), "helmet": Color("#24418f"), "legs": Color("#2b3550")}
-		if team.has(String(m.name)):
-			mmi.material_override = Look.toon(team[String(m.name)], {"rim": 0.4, "spec": 0.3})
-		else:
-			if m.material_override:
-				mmi.material_override = m.material_override
-			Look.stylize(mmi, {"rim": 0.35})
-		out.append(mmi)
-	scn.queue_free()
-	return out
+## Soft contact shadows for everybody in one draw call.
+func _build_blobs() -> void:
+	var q := Look.contact_shadow(self, Vector2(1.0, 1.0), 0.6, 0.0)
+	blobs = MultiMesh.new()
+	blobs.transform_format = MultiMesh.TRANSFORM_3D
+	blobs.mesh = q.mesh
+	blobs.instance_count = 360
+	blobs.visible_instance_count = 0
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = blobs
+	n.material_override = q.material_override
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-20, -2, -600), Vector3(40, 12, 640))
+	add_child(n)
+	q.queue_free()
+	# muzzle flashes, also one draw call
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.55, 0.55)
+	flash_mm = MultiMesh.new()
+	flash_mm.transform_format = MultiMesh.TRANSFORM_3D
+	flash_mm.mesh = qm
+	flash_mm.instance_count = 40
+	flash_mm.visible_instance_count = 0
+	var f := MultiMeshInstance3D.new()
+	f.multimesh = flash_mm
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.albedo_texture = _glow_tex()
+	fm.albedo_color = Color(1.0, 0.8, 0.4)
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	f.material_override = fm
+	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	f.custom_aabb = n.custom_aabb
+	add_child(f)
 
 func _label3d(text: String, size: int, c := Color.WHITE) -> Label3D:
 	var l := Label3D.new()
@@ -407,7 +516,13 @@ func _gate(x: float, z: float, v: int, mul: bool) -> void:
 	gates.append({"x": x, "z": z, "v": v, "mul": mul, "nodes": [f, glass, l], "done": false, "lbl": l, "glass": glass, "acc": 0.0})
 
 func _wall(x: float, z: float, hp: int) -> void:
-	var w := inst(W + "tyre_wall.glb", Vector3(x, 0, z), 1.0)
+	var w := Node3D.new()
+	w.position = Vector3(x, 0, z)
+	add_child(w)
+	for i in 2:
+		var b := Look.real("barrier", 1.05, 0.0)
+		b.position = Vector3(-0.78 + i * 1.56, 0, 0)
+		w.add_child(b)
 	var l := _label3d(str(hp), 130, Color("#d7263d"))
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.position = Vector3(x, 2.0, z)
@@ -446,7 +561,10 @@ func _barrel(x: float, z: float, hp: int) -> void:
 	barrels.append({"x": x, "z": z, "hp": float(hp), "node": b, "lbl": mark, "done": false})
 
 func _crate(x: float, z: float, tier: int, hp: int) -> void:
-	var c := inst(W + "gun_crate.glb", Vector3(x, 0, z), 1.15)
+	var c := Look.real("mil_crate", 0.75)
+	c.position = Vector3(x, 0, z)
+	add_child(c)
+	Look.contact_shadow(c, Vector2(2.6, 1.6), 0.6)
 	var name_l := _label3d(WEAPONS[tier].name, 80, Color.WHITE)
 	name_l.outline_modulate = WEAPONS[tier].col.darkened(0.45)
 	name_l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -460,11 +578,11 @@ func _horde(z: float, count: int, hp: float, rng: RandomNumberGenerator) -> void
 	for i in count:
 		var zx := rng.randf_range(-2.7, 2.7)
 		var zz := z + rng.randf_range(-3.0, 3.0)
-		var node := inst(W + "zombie.glb", Vector3(zx, 0, zz), rng.randf_range(0.95, 1.1), 0.0)
-		Look.contact_shadow(node, Vector2(1.1, 1.1), 0.5)
-		hordes.append({"node": node, "x": zx, "z": zz, "hp": hp, "ph": rng.randf() * TAU, "flash": 0.0,
-			"legs": [node.find_child("leg_l", true, false), node.find_child("leg_r", true, false)],
-			"arms": [node.find_child("arm_l", true, false), node.find_child("arm_r", true, false)]})
+		var node := Node3D.new()
+		node.position = Vector3(zx, 0, zz)
+		add_child(node)
+		hordes.append({"node": node, "x": zx, "z": zz, "hp": hp, "ph": rng.randf(), "flash": 0.0,
+			"kind": rng.randi() % ZOMBIES.size(), "size": rng.randf_range(0.92, 1.1)})
 
 func _boss_ui() -> void:
 	boss_ui = UI.chip()
@@ -496,12 +614,12 @@ func _boss_ui() -> void:
 func _slot(i: int) -> Vector3:
 	if i == 0:
 		return Vector3.ZERO
-	var r := 0.34 * sqrt(float(i))
+	var r := 0.40 * sqrt(float(i))
 	var a := i * 2.39996
 	return Vector3(cos(a) * r, 0, sin(a) * r * 0.8)
 
 func _radius() -> float:
-	return 0.34 * sqrt(float(maxi(n, 1))) + 0.25
+	return 0.38 * sqrt(float(maxi(n, 1))) + 0.25
 
 func _set_n(v: int) -> void:
 	v = clampi(v, 0, MAXN)
@@ -541,8 +659,10 @@ func _process(dt: float) -> void:
 			cz -= speed * dt
 			if cz < -end_z + 8.0:
 				state = "boss"
-				boss = inst(W + "zombie.glb", Vector3(0, 0, -end_z - 6.0), 3.4, 0.0)
-				tint(boss, Color("#7a4fb0"), "body")
+				boss = Node3D.new()
+				boss.position = Vector3(0, 0, -end_z - 6.0)
+				boss.scale = Vector3.ONE * BOSS
+				add_child(boss)
 				boss_ui.visible = true
 				Sfx.play("zone", 0.7)
 				shake(0.45)
@@ -555,9 +675,9 @@ func _process(dt: float) -> void:
 	for c in crates:
 		if not c.done:
 			c.node.rotation.y += dt * 1.2
-	count_lbl.position = Vector3(cx, 1.9 + _radius() * 0.3, cz)
-	cam_look = Vector3(cx * 0.4, 0, cz - 9.0)
-	cam_base = Vector3(cx * 0.4, 9.0, cz + 9.0)
+	count_lbl.position = Vector3(cx, 2.05 + _radius() * 0.3, cz)
+	cam_look = Vector3(cx * 0.4, 0, cz - CAM_AHEAD)
+	cam_base = Vector3(cx * 0.4, CAM.y, cz + CAM.z)
 	if trauma <= 0.0:
 		cam.position = cam.position.lerp(cam_base, minf(1.0, dt * 6.0))
 		cam.look_at(cam_look, Vector3.UP)
@@ -573,7 +693,9 @@ func _fire(dt: float) -> void:
 	var spread := 0.06 if weapon == 2 else 0.0
 	for k in shooters:
 		var p: Vector3 = pos[(k * 7 + int(t * 60.0)) % pos.size()]
-		bullets.append({"p": p + Vector3(0.13, 0.62, -0.5), "vx": randf_range(-spread, spread) * BULLET_SPEED, "d": dmg * maxf(1.0, n) / shooters})
+		bullets.append({"p": p + Vector3(0.05, 1.08, -0.75), "vx": randf_range(-spread, spread) * BULLET_SPEED, "d": dmg * maxf(1.0, n) / shooters})
+		if k < 6:
+			flashes.append([p + Vector3(0.05, 1.1, -0.95), 0.055])
 	Sfx.play("pay", 1.5 + randf() * 0.25 + weapon * 0.08)
 
 func _hit_text(at: Vector3, v: float) -> void:
@@ -639,7 +761,7 @@ func _move_bullets(dt: float) -> void:
 		if not hit and boss and absf(boss.position.z - b.p.z) < 1.0 and absf(boss.position.x - b.p.x) < 1.4:
 			boss_hp -= b.d
 			boss_bar.value = maxf(0.0, boss_hp / boss_max)
-			boss.scale = Vector3.ONE * 3.5
+			boss.scale = Vector3.ONE * BOSS * 1.03
 			hit = true
 			if boss_hp <= 0.0:
 				_win()
@@ -657,8 +779,9 @@ func _move_bullets(dt: float) -> void:
 
 func _kill(zb: Dictionary) -> void:
 	hordes.erase(zb)
+	dying.append(zb)
 	var node: Node3D = zb.node
-	burst(node.position + Vector3(0, 0.7, 0), Color("#7cc24f"), 6, 4.0, 0.13)
+	burst(node.position + Vector3(0, 0.7, 0), Color("#6b1a14"), 7, 4.0, 0.1)
 	Sfx.play("drop", 1.3 + randf() * 0.3)
 	_add_coins(1)
 	var tw := create_tween().set_parallel(true)
@@ -744,17 +867,11 @@ func _move_zombies(dt: float) -> void:
 		if d < 20.0 and d > -2.0:
 			zb.z += 1.5 * dt
 			zb.x = move_toward(zb.x, cx, 0.8 * dt)
-		zb.ph += dt * 8.0
+		zb.ph += dt * (0.62 if d < 20.0 else 0.25)
 		var node: Node3D = zb.node
 		node.position = Vector3(zb.x, 0, zb.z)
 		zb.flash = maxf(0.0, zb.flash - dt)
-		node.scale = Vector3.ONE * (1.15 if zb.flash > 0.0 else 1.0)
-		if zb.legs[0]:
-			zb.legs[0].rotation.x = sin(zb.ph) * 0.5
-			zb.legs[1].rotation.x = -sin(zb.ph) * 0.5
-		if zb.arms[0]:
-			zb.arms[0].rotation.z = sin(zb.ph * 0.5) * 0.15
-			zb.arms[1].rotation.z = -sin(zb.ph * 0.5) * 0.15
+		node.scale = Vector3.ONE * (1.1 if zb.flash > 0.0 else 1.0)
 		if absf(zb.z - cz) < _radius() * 0.8 and absf(zb.x - cx) < _radius():
 			hordes.erase(zb)
 			zb.node.queue_free()
@@ -768,12 +885,7 @@ func _move_boss(dt: float) -> void:
 	if not boss or state != "boss":
 		return
 	boss.position.z += 0.9 * dt
-	boss.scale = boss.scale.lerp(Vector3.ONE * 3.4, minf(1.0, dt * 12.0))
-	var ph := t * 4.0
-	var legs := [boss.find_child("leg_l", true, false), boss.find_child("leg_r", true, false)]
-	if legs[0]:
-		legs[0].rotation.x = sin(ph) * 0.4
-		legs[1].rotation.x = -sin(ph) * 0.4
+	boss.scale = boss.scale.lerp(Vector3.ONE * BOSS, minf(1.0, dt * 12.0))
 	if boss.position.z > cz - _radius() - 0.6:
 		_lose("The boss broke through.")
 
@@ -781,22 +893,59 @@ func _draw_squad(dt: float) -> void:
 	for i in pos.size():
 		pos[i] = pos[i].lerp(Vector3(cx, 0, cz) + _slot(i), minf(1.0, dt * 8.0))
 	var moving := state == "run"
-	for mmi in squad_mm:
-		var mm: MultiMesh = mmi.multimesh
-		var local: Transform3D = mmi.get_meta("local")
-		mm.visible_instance_count = pos.size()
-		for i in pos.size():
-			var bob := absf(sin(t * 12.0 + i * 1.7)) * 0.08 if moving else 0.0
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, PI), pos[i] + Vector3(0, bob, 0)) * local)
+	var list := []
+	var feet := []
+	for i in pos.size():
+		# everyone runs in their own step; standing soldiers keep the frame with both feet down
+		var ph := t * 1.5 + i * 0.37 if moving else 0.02
+		list.append([Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * PERSON), pos[i]), ph])
+		feet.append([pos[i], 0.8])
+	squad_crowd.draw(list)
+	var by_kind := []
+	for k in ZOMBIES.size():
+		by_kind.append([])
+	for zb in hordes:
+		var d: float = cz - zb.z
+		if d > 60.0:
+			continue
+		by_kind[zb.kind].append([zb.node.transform.scaled_local(Vector3.ONE * PERSON * zb.size), zb.ph])
+		feet.append([zb.node.position, 0.95])
+	var still := []
+	for zb in dying:
+		if is_instance_valid(zb.node):
+			by_kind[zb.kind].append([zb.node.transform.scaled_local(Vector3.ONE * PERSON * zb.size), zb.ph])
+			still.append(zb)
+	dying = still
+	for k in ZOMBIES.size():
+		zombie_crowds[k].draw(by_kind[k])
+	var body: Node3D = boss if boss else boss_body
+	boss_crowd.draw([[body.transform, t * 0.42 if boss else 0.3]] if body else [])
+	if body:
+		feet.append([body.position, 3.0])
+	var lit := []
+	for f in flashes:
+		f[1] -= dt
+		if f[1] > 0.0:
+			lit.append(f)
+	flashes = lit
+	flash_mm.visible_instance_count = mini(lit.size(), flash_mm.instance_count)
+	for i in flash_mm.visible_instance_count:
+		flash_mm.set_instance_transform(i, Transform3D(Basis(), lit[i][0]))
+	blobs.visible_instance_count = mini(feet.size(), blobs.instance_count)
+	for i in blobs.visible_instance_count:
+		blobs.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(feet[i][1], 1, feet[i][1])), Vector3(feet[i][0].x, 0.05, feet[i][0].z)))
 
 func _win() -> void:
 	if state == "won":
 		return
 	state = "won"
 	Sfx.play("win")
-	burst(boss.position + Vector3(0, 2, 0), Color("#7cc24f"), 30, 8.0, 0.3)
-	_pop_away(boss)
+	burst(boss.position + Vector3(0, 2, 0), Color("#6b1a14"), 30, 8.0, 0.26)
+	boss_body = boss
 	boss = null
+	var fall := create_tween()
+	fall.tween_property(boss_body, "rotation:x", -PI / 2.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.tween_callback(shake.bind(0.6))
 	confetti(Vector3(cx, 1, cz))
 	var bonus := 20 + lvl * 6 + n
 	_add_coins(bonus)

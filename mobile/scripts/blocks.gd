@@ -13,8 +13,9 @@ const SHAPES := [[[0, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0]], [[0, 0], [0, 1], 
 	[[0, 1], [1, 0], [1, 1], [1, 2]], [[0, 1], [0, 2], [1, 0], [1, 1]], [[0, 0], [0, 1], [1, 1], [1, 2]],
 	[[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]], [[0, 2], [1, 2], [2, 2], [2, 1], [2, 0]]]
 const PAL := [Color("#ff5a6e"), Color("#ffa024"), Color("#ffd23b"), Color("#3ecf6e"), Color("#2ec4e6"), Color("#4a7dff"), Color("#a66bff"), Color("#ff6fc8")]
-const SLOTS := [Vector3(-3.0, 0, 6.6), Vector3(0, 0, 6.6), Vector3(3.0, 0, 6.6)]
-const TRAY_SCALE := 0.62
+const SLOTS := [Vector3(-3.0, 0, 6.5), Vector3(0, 0, 6.5), Vector3(3.0, 0, 6.5)]
+const TRAY_SCALE := 0.5
+const TRAY_SIZE := 0.325
 const LIFT := Vector3(0, 0.6, -2.4)
 ## Board themes, unlocked by best score: name, score needed, page colour, floor centre/edge, ambient, shade, board base/rim/cell.
 const THEMES := [
@@ -59,23 +60,33 @@ func _ready() -> void:
 	grid.resize(64)
 	hand.resize(3)
 	_build_env()
+	_wooden_board(false)
+	for slot in SLOTS:
+		var tray := _wooden_board(true)
+		tray.position = slot + Vector3(0, -0.45 + 0.4 * TRAY_SIZE, 0)
+		tray.scale = Vector3.ONE * TRAY_SIZE
+	_build_ui()
+	_deal()
+
+## The board (block_board) in oak with stained wells; a small one without cells is a piece tray.
+func _wooden_board(tray: bool) -> Node3D:
 	var board: Node3D = load(W + "block_board.glb").instantiate()
 	Look.stylize(board, {"spec": 0.15})
 	var parts := {"base": 0, "rim": 1, "cells": 2}
 	for mi in board.find_children("*", "MeshInstance3D", true, false):
-		if parts.has(String(mi.name)):
-			if Look.realistic:
-				# a real wooden board: oak frame, darker stained wells; the theme only shifts the stain
-				var stain: Color = Color("#8a6a4a").lerp(Color(THEMES[theme].b[1]), 0.22)
-				var which: int = parts[String(mi.name)]
-				var wood: String = ["weathered_brown_planks", "oak_veneer_01", "oak_veneer_01"][which]
-				var col: Color = [stain.darkened(0.35), stain.lightened(0.1), stain.darkened(0.5)][which]
-				(mi as MeshInstance3D).material_override = Look.ground(wood, 2.2, {"tint": Look.tint_for(wood, col, 1.0), "rough": 0.9 if which != 1 else 0.75, "macro": 0.15})
-			else:
-				(mi as MeshInstance3D).material_override = Look.toon(Color(THEMES[theme].b[parts[String(mi.name)]]), {"spec": 0.15})
+		if not parts.has(String(mi.name)):
+			continue
+		var which: int = parts[String(mi.name)]
+		if tray and which == 2:
+			mi.visible = false
+		if Look.realistic:
+			var stain: Color = Color("#a57c50").lerp(Color(THEMES[theme].b[1]), 0.15)
+			var col: Color = [stain.darkened(0.55), stain.lightened(0.12), stain.darkened(0.3)][which]
+			(mi as MeshInstance3D).material_override = Look.ground("oak_veneer_01", 2.2, {"tint": Look.tint_for("oak_veneer_01", col, 1.0), "rough": 0.75, "macro": 0.15})
+		else:
+			(mi as MeshInstance3D).material_override = Look.toon(Color(THEMES[theme].b[which]), {"spec": 0.15})
 	add_child(board)
-	_build_ui()
-	_deal()
+	return board
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -87,7 +98,7 @@ func _build_env() -> void:
 	Look.ambient = Color(th.amb)
 	Look.shade = Color(th.sh)
 	var env := Look.environment(self, Color(th.bg).darkened(0.4) if Look.realistic else Color(th.bg))
-	var sun := Look.light_rig(self, 1.05, Color("#fff4e8"), Vector3(-66, -28, 0))
+	var sun := Look.light_rig(self, 1.05, Color("#fff4e8"), Vector3(-52, -38, 0))
 	Look.vignette(self, 0.55)
 	if Look.realistic:
 		Look.hdri(env, "brown_photostudio_02_soft", 0.45)
@@ -98,15 +109,16 @@ func _build_env() -> void:
 	pm.size = Vector2(80, 80)
 	floor.mesh = pm
 	if Look.realistic:
-		# the board sits on a felt mat in the theme's colour
-		floor.material_override = Look.ground("rough_linen", 0.9, {"tint": Look.tint_for("rough_linen", Color(th.bg).darkened(0.25), 0.75), "macro": 0.5, "normal": 1.4})
+		# an old plank table; the theme only shifts its stain
+		var table := Color("#6b4a30").lerp(Color(th.bg), 0.07)
+		floor.material_override = Look.ground("weathered_brown_planks", 5.0, {"tint": Look.tint_for("weathered_brown_planks", table, 1.0), "rough": 0.8, "macro": 0.35, "normal": 1.2})
 	else:
 		floor.material_override = Look.floor_mat(Color(th.c), Color(th.e), 16.0, Vector2(0, 1.5))
 	floor.position.y = -0.45
 	add_child(floor)
 	cam = Camera3D.new()
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.fov = 33.0
+	cam.fov = 30.5
 	cam_base = Vector3(0, 17.5, 5.4)
 	cam.position = cam_base
 	add_child(cam)
@@ -119,7 +131,7 @@ func _mat(c: Color, gem := false) -> Material:
 		if Look.realistic:
 			# lacquered wooden blocks: deep colour, glossy coat, wood grain from Look
 			var cc := c.lightened(0.15) if gem else c
-			mats[key] = Look.surface("oak_veneer_01", 1.6, {"tint": Look.tint_for("oak_veneer_01", cc.darkened(0.3), 1.0), "rough": 0.38, "local": true, "lite": true})
+			mats[key] = Look.surface("oak_veneer_01", 1.6, {"tint": Look.tint_for("oak_veneer_01", Color.from_hsv(cc.h, minf(cc.s * 1.2, 1.0), cc.v * 0.75), 1.0), "rough": 0.34, "local": true, "lite": true})
 		else:
 			mats[key] = Look.toon(c.lightened(0.28) if gem else c, {"spec": 0.7, "gloss": 45.0, "rim": 0.35, "band_lo": -0.3, "band_hi": 0.5})
 	return mats[key]

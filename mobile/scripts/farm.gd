@@ -977,7 +977,7 @@ func _flat_label(size: int, c: Color, outline: Color) -> Label3D:
 	l.modulate = c
 	l.outline_modulate = outline
 	l.pixel_size = 0.0022
-	l.width = 760.0
+	l.width = 2000.0
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.rotation_degrees.x = -90
 	l.double_sided = false
@@ -989,23 +989,38 @@ func _draw_pad(t: Dictionary) -> void:
 	t.fill.position.z = 0.92 - 0.92 * f
 	t.fill.visible = f > 0.0
 	t.title.text = rep_label(t) if t.rep else t.label
+	# long names shrink to stay on the pad
+	var tw: float = FONT.get_string_size(t.title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.title.font_size).x
+	t.title.pixel_size = minf(0.0022, 1.7 / maxf(tw, 1.0))
 	t.price.text = "$%d" % ceili(t.left)
 
 # ================================================================ characters
-## Sculta people are jointed: leg_l, leg_r, arm_l, arm_r and head_group have their origin at
-## the hip, shoulder or neck, so swinging them about X gives a walk cycle without a skeleton.
+## People are Microsoft Rocketbox avatars (MIT) cut down for phones, with their own skeleton and the
+## clips idle, walk and run, each also as "_carry" (arms behind, holding the stack), and cheer.
 func _make_char(path: String, s := 1.0) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
 	var model: Node3D = (load(path) as PackedScene).instantiate()
-	model.scale = Vector3.ONE * 0.82 * s
+	model.scale = Vector3.ONE * 0.92 * s
 	root.add_child(model)
-	for m in model.find_children("*", "GeometryInstance3D", true, false):
-		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var ch := {"root": root, "model": model, "anim": "idle", "aspeed": 1.0, "ph": randf() * TAU, "t0": randf() * 10.0,
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var mat := mi.mesh.surface_get_material(0) as BaseMaterial3D
+		if mat:
+			mat.metallic_specular = 0.3
+			mat.albedo_color = Color(1.12, 1.12, 1.12)
+			if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				# hair cards: cut out instead of blended, so they sort and cast shadows
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				mat.alpha_scissor_threshold = 0.4
+	Look.contact_shadow(root, Vector2(1.1, 1.1), 0.5, 0.01)
+	var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+	for n in ap.get_animation_list():
+		ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	var ch := {"root": root, "model": model, "ap": ap, "anim": "idle", "aspeed": 1.0, "t0": randf() * 10.0,
 		"x": 0.0, "z": 0.0, "yaw": 0.0, "stack": [], "lx": 0.0, "lz": 0.0, "vx": 0.0, "vz": 0.0, "tk": -1}
-	for n in ["leg_l", "leg_r", "arm_l", "arm_r", "head_group"]:
-		ch[n] = model.find_child(n, true, false)
+	ap.play("idle")
+	ap.seek(ch.t0, true)
 	chars.append(ch)
 	return ch
 
@@ -1017,46 +1032,18 @@ func _set_anim(ch: Dictionary, name: String, speed := 1.0) -> void:
 	ch.anim = name
 	ch.aspeed = speed
 
-func _animate(ch: Dictionary, dt: float) -> void:
-	var mode: String = ch.anim
-	var t: float = time + ch.t0
-	var sw := 0.0
-	var amp := 0.0
-	if mode == "run":
-		ch.ph += dt * 10.5 * ch.aspeed
-		amp = 0.8
-	elif mode == "walk":
-		ch.ph += dt * 7.0 * ch.aspeed
-		amp = 0.5
-	sw = sin(ch.ph)
-	var m: Node3D = ch.model
+## Playback speed that keeps the feet close to the ground speed.
+const CLIP_SPEED := {"idle": 1.0, "walk": 1.7, "run": 1.35, "cheer": 1.3}
+
+func _animate(ch: Dictionary, _dt: float) -> void:
+	var clip: String = ch.anim
+	var ap: AnimationPlayer = ch.ap
 	var carrying: bool = not ch.stack.is_empty() or (ch.has("held") and not ch.held.is_empty())
-	if mode == "cheer":
-		var j := absf(sin(t * 7.0))
-		m.position.y = j * 0.22
-		m.rotation.x = 0.0
-		for side in [["arm_l", 1.0], ["arm_r", -1.0]]:
-			var a: Node3D = ch[side[0]]
-			if a:
-				a.rotation = Vector3(0, 0, side[1] * (2.6 + sin(t * 14.0) * 0.25))
-		for leg in ["leg_l", "leg_r"]:
-			if ch[leg]:
-				ch[leg].rotation = Vector3.ZERO
-		return
-	m.position.y = absf(sw) * (0.07 if mode == "run" else 0.035) if amp > 0.0 else sin(t * 2.2) * 0.008
-	m.rotation.x = lerpf(m.rotation.x, 0.12 if mode == "run" else 0.0, minf(1.0, dt * 8.0))
-	if ch.leg_l:
-		ch.leg_l.rotation.x = sw * amp
-	if ch.leg_r:
-		ch.leg_r.rotation.x = -sw * amp
-	var arm_base := -0.55 if carrying else 0.0
-	var arm_amp := amp * (0.25 if carrying else 0.85)
-	if ch.arm_l:
-		ch.arm_l.rotation = Vector3(arm_base - sw * arm_amp + (0.0 if amp > 0 else sin(t * 2.2) * 0.03), 0, 0.12 if carrying else 0.0)
-	if ch.arm_r:
-		ch.arm_r.rotation = Vector3(arm_base + sw * arm_amp + (0.0 if amp > 0 else sin(t * 2.2 + 1.0) * 0.03), 0, -0.12 if carrying else 0.0)
-	if ch.head_group:
-		ch.head_group.rotation = Vector3(sin(t * 1.3) * 0.04, sin(t * 0.7) * 0.18 if amp == 0.0 else 0.0, 0)
+	ap.speed_scale = CLIP_SPEED.get(clip, 1.0) * (ch.aspeed if clip != "idle" else 1.0)
+	if carrying and clip != "cheer":
+		clip += "_carry"
+	if ap.current_animation != clip:
+		ap.play(clip, 0.18)
 
 func _add_helper(i: int) -> void:
 	var h := _make_char(theme.helper)

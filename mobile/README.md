@@ -2,7 +2,7 @@
 
 The games people saw in ads and never got, made for real: no ads, works offline. Native Android / iOS app built in **Godot 4.8** (Compatibility renderer, portrait, touch only).
 
-- **Web build for testing on an iPhone:** https://cardajir.github.io/herna/app/ (Godot web export, copied by hand into the `main` branch under `client/public/app/` and `app/`).
+- **Web build for testing on an iPhone:** https://cardajir.github.io/herna/app/ (Godot web export, published by `.github/workflows/pages-web.yml` on every push to `mobile`).
 
 ## Games
 
@@ -34,9 +34,14 @@ godot --headless --fixed-fps 30 --path mobile --script res://tests/squad_balance
 godot --headless --path mobile --export-release Web build/web/index.html                                     # web build
 ```
 
-Every model is made with [Sculta](https://github.com/wrong-nebula/sculta) from two generators: `assets/sculta/gen_people.py`
-(27 jointed people, three themed casts) and `assets/sculta/gen_world.py` (goods, crops, machines, scenery and the models for the other games).
-Run `python3 assets/sculta/gen_world.py assets/models/world` (set `ONLY=<name>` to rebuild one model, `RENDER=1` for previews).
-People have pivoted `leg_l`, `leg_r`, `arm_l`, `arm_r` and `head_group` nodes; `farm.gd` animates them procedurally.
+Models come from two places, all listed with their licences in `LICENSES.md`:
+
+- **Realistic free models**: people, soldiers, zombies and animals (`assets/models/people`, `assets/models/crowd`, `assets/models/real`)
+  from Microsoft Rocketbox, houses and street props from Poly Haven, the car from the Khronos sample assets. The Blender (`bpy`) scripts
+  that cut them down for phones are in `assets/tools/`; they expect the downloads and write their output under `/tmp`.
+  People in Farm Rush keep a skeleton with the clips idle, walk, run (each also `_carry`) and cheer. The crowds of Zombie Squad are
+  baked walk frames drawn as MultiMeshes by `scripts/crowd.gd`, so a hundred of them cost a handful of draw calls.
+- **[Sculta](https://github.com/wrong-nebula/sculta)**: goods, crops, machines and the rest of the scenery, from `assets/sculta/gen_world.py`.
+  Run `python3 assets/sculta/gen_world.py assets/models/world` (set `ONLY=<name>` to rebuild one model, `RENDER=1` for previews).
 
 `android/sideload.keystore` (password `android`) signs sideload builds so updates install over each other. Use your own secret key before publishing to Google Play.

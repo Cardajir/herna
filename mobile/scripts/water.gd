@@ -5,6 +5,9 @@ const SAVE := "user://water.json"
 const COLS := [Color("#ff3b5c"), Color("#2f7bff"), Color("#ffc21a"), Color("#1fd08f"), Color("#ff5fc8"), Color("#a259ff"), Color("#ff7a1a"), Color("#8a5a3a"), Color("#19c6e6"), Color("#b5e61d")]
 const LAYER := 0.43
 const CAP := 4
+const STEP := Vector2(1.28, 2.75)   # between tubes in a row, and from one step of the stand to the next
+const DEPTH := 1.25                 # how deep one step of the stand is
+const WALL_Z := -3.0
 
 var lvl := 1
 var tubes := []        # each: Array of colour indexes, bottom first
@@ -20,18 +23,20 @@ var glass_mat: Material
 var hidden := []       # per tube, per layer: true while the colour is still a "?"
 var mystery := false   # every third level hides the colours under the top one
 var title_lbl: Label
+var stand: Node3D
 
 func _ready() -> void:
 	lvl = int(load_json(SAVE).get("lvl", 1))
 	palette(Color("#7fc6d6"), Color("#2f5f8a"))
-	setup(Color("#18505f"), Vector3(0, 7.2, 13.5), Vector3(0, 1.6, 0), 48.0)
+	setup(Color("#18505f"), Vector3(0, 7.2, 13.5), Vector3(0, 1.6, 0), 36.0)
+	Look.vignette(self, 0.5)
 	Look.sky(env, Color("#0f3346"), Color("#3f8f9c"), Color("#0f3346"))
 	if Look.realistic:
-		# a bright room, out of focus behind the table; its window is what the glass reflects
-		Look.hdri(env, "brown_photostudio_02_soft", 1.0, true, 200.0)
-		sun.light_color = Color("#fff0dc")
-		sun.light_energy = 1.3
-		sun.rotation_degrees = Vector3(-50, -150, 0)
+		# window light from the upper left; the room itself is only seen as reflections in the glass
+		Look.hdri(env, "brown_photostudio_02_soft", 0.75, false, 200.0)
+		sun.light_color = Color("#ffe9cf")
+		sun.light_energy = 1.5
+		sun.rotation_degrees = Vector3(-42, -38, 0)
 		sun.shadow_blur = 3.0
 	lvl_lbl = hud_chip("Level", str(lvl), 120)
 	mystery = lvl % 3 == 0
@@ -50,13 +55,30 @@ func _ready() -> void:
 	tool_row([undo_b, add_b])
 	var floor := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(40, 16)
+	pm.size = Vector2(40, 20)
 	floor.mesh = pm
 	floor.material_override = Look.ground("oak_veneer_01", 1.3, {"tint": Color(0.8, 0.68, 0.58), "rough": 0.6, "macro": 0.2}) if Look.realistic else Look.floor_mat(Color("#c98d58"), Color("#4a2c1a"), 11.0, Vector2(0, 0.5))
-	floor.position = Vector3(0, -0.02, 2.0)
+	floor.position = Vector3(0, -0.02, 6.0)
 	add_child(floor)
-	glass_mat = Look.toon(Color(0.86, 0.95, 1.0, 0.1), {"alpha": true, "spec": 0.9, "gloss": 90.0, "rim": 0.7, "fresnel_alpha": 0.55})
+	var wall := MeshInstance3D.new()
+	var wm := PlaneMesh.new()
+	wm.size = Vector2(40, 24)
+	wall.mesh = wm
+	wall.rotation_degrees.x = 90.0
+	wall.position = Vector3(0, 12.0, WALL_Z)
+	wall.material_override = Look.surface("painted_plaster_wall", 5.0, {"tint": Look.tint_for("painted_plaster_wall", Color("#2f5d63"), 1.0), "rough": 0.9}) if Look.realistic else Look.toon(Color("#2f7f8a"))
+	add_child(wall)
+	if Look.realistic:
+		glass_mat = _glass()
+	else:
+		glass_mat = Look.toon(Color(0.86, 0.95, 1.0, 0.1), {"alpha": true, "spec": 0.9, "gloss": 90.0, "rim": 0.7, "fresnel_alpha": 0.55})
 	_gen()
+
+## Clear glass: nearly invisible face on, bright at the edges, with the room's window in it.
+func _glass() -> Material:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/glass.gdshader")
+	return m
 
 func _gen() -> void:
 	for n in nodes:
@@ -91,26 +113,60 @@ func _gen() -> void:
 	lvl_lbl.text = str(lvl)
 	_build()
 
+func _rows() -> int:
+	var n := tubes.size()
+	return 1 if n <= 4 else (2 if n <= 10 else 3)
+
+## The tubes stand on a stepped wooden stand, so on a tall phone they can be large.
 func _layout() -> Array:
 	var n := tubes.size()
-	var rows := 1 if n <= 6 else 2
+	var rows := _rows()
 	var per := int(ceil(n / float(rows)))
 	var out := []
 	for i in n:
 		var r := i / per
-		var c := i % per
 		var cnt := mini(per, n - r * per)
-		out.append(Vector3((c - (cnt - 1) / 2.0) * 1.35, 0, (r - (rows - 1) / 2.0) * 3.2 - (0.6 if rows == 2 else 0.0)))
+		var up := rows - 1 - r
+		out.append(Vector3((i % per - (cnt - 1) / 2.0) * STEP.x, up * STEP.y + 0.16, -up * DEPTH + (rows - 1) * DEPTH * 0.5))
 	return out
+
+func _build_stand() -> void:
+	if stand:
+		stand.queue_free()
+	stand = Node3D.new()
+	add_child(stand)
+	var rows := _rows()
+	var w := ceilf(tubes.size() / float(rows)) * STEP.x + 0.25
+	var top: Material = Look.surface("oak_veneer_01", 1.6, {"tint": Look.tint_for("oak_veneer_01", Color("#8a5a34"), 1.0), "rough": 0.55}) if Look.realistic else Look.toon(Color("#c98d58"))
+	var side: Material = Look.surface("weathered_brown_planks", 2.4, {"tint": Look.tint_for("weathered_brown_planks", Color("#4a3020"), 1.0), "rough": 0.8}) if Look.realistic else Look.toon(Color("#8a5a3a"))
+	for up in rows:
+		var z := -up * DEPTH + (rows - 1) * DEPTH * 0.5
+		_board(Vector3(w, 0.16, DEPTH), Vector3(0, up * STEP.y + 0.08, z), top)
+		if up > 0:
+			_board(Vector3(w - 0.16, up * STEP.y, DEPTH - 0.12), Vector3(0, up * STEP.y / 2.0, z - 0.02), side)
+	Look.contact_shadow(stand, Vector2(w * 1.35, (rows * DEPTH) * 1.7), 0.6, 0.0)
+
+func _board(size: Vector3, at: Vector3, m: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = m
+	mi.position = at
+	stand.add_child(mi)
 
 func _build() -> void:
 	var pos := _layout()
-	var per := tubes.size() if tubes.size() <= 6 else int(ceil(tubes.size() / 2.0))
-	var dist := (per * 1.35 / 2.0 + (0.25 if Look.realistic else 0.8)) / tan(deg_to_rad(cam.fov / 2.0))
-	if tubes.size() > 6:
-		dist *= 1.08
-	cam_look = Vector3(0, 1.0, -0.4 if tubes.size() > 6 else 0.0)
-	cam_base = cam_look + Vector3(0, 0.42, 1).normalized() * dist
+	_build_stand()
+	var rows := _rows()
+	var per := maxf(ceilf(tubes.size() / float(rows)), 3.0)
+	var view := get_viewport().get_visible_rect().size
+	var tall := rows * STEP.y + 0.6
+	# fit the width, and leave the title and the buttons their part of the height
+	var wide := maxf(per * STEP.x + 0.55, tall / 0.6 * view.x / view.y)
+	var dist := wide / 2.0 / tan(deg_to_rad(cam.fov / 2.0)) + (rows - 1) * DEPTH * 0.5
+	cam_look = Vector3(0, tall * 0.5 - 0.1, 0)
+	cam_base = cam_look + Vector3(0, 0.3, 1).normalized() * dist
 	cam.position = cam_base
 	cam.look_at(cam_look, Vector3.UP)
 	for i in tubes.size():
@@ -119,16 +175,16 @@ func _build() -> void:
 		add_child(root)
 		var rack: Node3D = load(W + "sort_rack.glb").instantiate()
 		Look.stylize(rack)
-		rack.scale = Vector3(0.52, 1, 0.6)
+		rack.scale = Vector3(0.48, 1, 0.6)
 		root.add_child(rack)
-		Look.contact_shadow(root, Vector2(1.5, 1.5), 0.45, 0.01)
+		Look.contact_shadow(root, Vector2(1.2, 1.2), 0.45, 0.01)
 		var holder := Node3D.new()
 		holder.position.y = 0.14
 		root.add_child(holder)
 		var t: Node3D = load(W + "sort_tube.glb").instantiate()
 		Look.stylize(t)
 		for mi in t.find_children("*", "MeshInstance3D", true, false):
-			if mi.name == "glass":
+			if mi.name == "glass" or Look.realistic:
 				(mi as MeshInstance3D).material_override = glass_mat
 		holder.add_child(t)
 		var liquid := []
@@ -187,8 +243,8 @@ func _paint(i: int) -> void:
 func _liquid(c: Color) -> Material:
 	if Look.realistic:
 		# coloured water: deep, glossy, a little light coming through from behind
-		var d := Color.from_hsv(c.h, minf(c.s, 0.88), c.v * 0.92)
-		return Look.pbr(d, {"spec": 0.8, "grain": false, "emission": d, "emission_energy": 0.3})
+		var d := Color.from_hsv(c.h, minf(c.s * 1.15, 0.97), c.v * 0.7)
+		return Look.pbr(d, {"spec": 0.8, "grain": false, "emission": d, "emission_energy": 0.22})
 	return Look.toon(c, {"spec": 0.8, "gloss": 40.0, "rim": 0.35, "rim_color": c.lightened(0.6), "band_lo": -0.4, "band_hi": 0.4})
 
 func _full(t: Array) -> bool:
@@ -199,7 +255,7 @@ func _won() -> bool:
 
 func _pick(screen: Vector2) -> int:
 	var best := -1
-	var bd := 110.0
+	var bd := 130.0
 	for i in nodes.size():
 		var c: Vector3 = nodes[i].root.position + Vector3(0, 1.1, 0)
 		var p := cam.unproject_position(c)
