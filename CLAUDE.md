@@ -9,7 +9,7 @@ For any game-development task, load the `router` skill first and follow the skil
 Game skills in `.claude/skills/` come from [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (Apache 2.0, see `LICENSE-gamedev-skills` and `NOTICE-gamedev-skills`).
 
 House rules:
-- Graphics come from real models (made with Sculta, `mobile/assets/sculta/`), not code-drawn shapes.
+- Graphics come from real models, not code-drawn shapes. Prefer realistic free models with a clear licence (CC0, MIT, CC BY; record each in `mobile/LICENSES.md`), cut down for phones; Sculta (`mobile/assets/sculta/`) covers what has no realistic source yet.
 - Every game must work on an iPhone in portrait, with touch only.
 - Materials go through `Look` (`mobile/scripts/look.gd`); avoid washed-out, over-bright scenes.
 - Since 19. 12. 2026 the owner wants the graphics as realistic as possible (believable materials, textures, lighting, shadows and proportions), moving away from the flat toon look. It must still run smoothly on an iPhone in the web build (Compatibility renderer).

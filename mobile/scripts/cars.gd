@@ -6,7 +6,7 @@ const DIRS := {"U": Vector2i(-1, 0), "D": Vector2i(1, 0), "L": Vector2i(0, -1), 
 const YAW := {"L": 0.0, "R": 180.0, "D": 90.0, "U": -90.0}
 const COLS := [Color("#ff5a6e"), Color("#ffb020"), Color("#3ecf6e"), Color("#2fa8ff"), Color("#a66bff"), Color("#ff6fc8"), Color("#ffe14d"), Color("#1fc9b0")]
 ## Real factory paints for the realistic look: still easy to tell apart, none of them candy.
-const PAINTS := [Color("#b3161c"), Color("#e2e2de"), Color("#1d4b8f"), Color("#c9821c"), Color("#2c5e3c"), Color("#8d9198"), Color("#7a1f3d"), Color("#1d1f24")]
+const PAINTS := [Color("#b3161c"), Color("#e2e2de"), Color("#1d4b8f"), Color("#c9821c"), Color("#2c5e3c"), Color("#8d9198"), Color("#d8b414"), Color("#5a1a6b")]
 
 var lvl := 1
 var n := 5
@@ -21,7 +21,7 @@ func _ready() -> void:
 	lvl = int(load_json(SAVE).get("lvl", 1))
 	n = mini(5 + (lvl - 1) / 2, 8)
 	palette(Color("#c9f0b0"), Color("#2c5a6e"))
-	setup(Color("#3d7a3a"), Vector3(0, 13, 6.5), Vector3(0, 0, 0.6), 46.0)
+	setup(Color("#3d7a3a"), Vector3(0, 13, 6.5), Vector3(0, 0, 0.6), 40.0)
 	if Look.realistic:
 		Look.hdri(env, "kloofendal_48d_partly_cloudy_puresky", 0.9)
 		sun.light_energy = 2.2
@@ -31,9 +31,9 @@ func _ready() -> void:
 	left_lbl = hud_chip("Cars", "0", 110)
 	_lot()
 	_gen()
-	var dist := (n / 2.0 + 1.9) / tan(deg_to_rad(cam.fov / 2.0))
-	cam_look = Vector3(0, 0, 0.5)
-	cam_base = cam_look + Vector3(0, 1, 0.42).normalized() * dist
+	var dist := (n / 2.0 + 1.75) / tan(deg_to_rad(cam.fov / 2.0))
+	cam_look = Vector3(0, 0, 0.75)
+	cam_base = cam_look + Vector3(0, 1, 0.5).normalized() * dist
 	cam.position = cam_base
 	cam.look_at(cam_look, Vector3.UP)
 
@@ -45,19 +45,9 @@ func _lot() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(80, 80)
 	g.mesh = pm
-	g.material_override = Look.ground("leafy_grass", 3.2, {"macro": 0.6, "tint": Color(0.62, 0.78, 0.45), "saturation": 1.25}) if Look.realistic else Look.floor_mat(Color("#6fae47"), Color("#2f5e2c"), 14.0, Vector2.ZERO)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = n * 7 + 3
+	g.material_override = Look.ground("concrete_pavement", 1.6, {"macro": 0.45, "tint": Color(0.9, 0.9, 0.9)})
 	ring = n / 2.0 + 1.05
-	var rim := ring + 1.6
-	for i in 40:
-		var a := rng.randf() * TAU
-		var r := rim + rng.randf_range(0.3, 4.0)
-		var p := Vector3(cos(a) * r, 0, sin(a) * r * 1.25)
-		if absf(p.x) < rim and absf(p.z) < rim or (absf(p.x) < 1.6 and p.z > 0):
-			continue
-		var model: String = ["tree_round.glb", "bush.glb", "tree_pine.glb", "bush.glb", "flowers.glb", "rock.glb"][i % 6]
-		inst(W + model, p, rng.randf_range(0.35, 0.6), rng.randf() * 360.0)
+	_street()
 	g.position.y = -0.02
 	add_child(g)
 	var road_m: Material = Look.ground("asphalt_02", 3.0, {"tint": Color(0.82, 0.82, 0.84)}) if Look.realistic else mat(Color("#4a505e"), 0.9)
@@ -109,9 +99,9 @@ func _lot() -> void:
 	add_child(booth)
 	var roof := MeshInstance3D.new()
 	var rb := BoxMesh.new()
-	rb.size = Vector3(0.62, 0.1, 0.62)
+	rb.size = Vector3(0.6, 0.06, 0.6)
 	roof.mesh = rb
-	roof.material_override = mat(Color("#8e2a24") if Look.realistic else Color("#ef5350"), 0.4)
+	roof.material_override = mat(Color("#3a3f45"), 0.4)
 	roof.position = Vector3(1.05, 0.85, ring + 1.3)
 	add_child(roof)
 	barrier = Node3D.new()
@@ -151,6 +141,61 @@ func _lot() -> void:
 		var o := n / 2.0 + 0.3
 		c.position = [Vector3(0, 0.08, -o), Vector3(0, 0.08, o), Vector3(-o, 0.08, 0), Vector3(o, 0.08, 0)][side]
 		add_child(c)
+
+const M := 0.405           # one metre in this game's units (a car is 4.4 m)
+
+## The lot sits in a town: a row of houses across the road, trees in grass strips, lamps and parked cars.
+func _street() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = lvl * 7 + 3
+	var rim := ring + 0.95
+	var x := -9.0
+	var k := rng.randi() % 3
+	while x < 9.0:
+		var kind: String = ["house_a", "house_c", "house_b"][k % 3]
+		var w: float = (9.0 if kind == "house_b" else 6.0) * M * 1.15
+		var h: Node3D = (load("res://assets/models/real/%s.glb" % kind) as PackedScene).instantiate()
+		h.scale = Vector3.ONE * M * 1.15
+		h.position = Vector3(x + w / 2.0, 0, -rim - 1.5)
+		add_child(h)
+		for mi in h.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			for i in m.mesh.get_surface_count():
+				var src := m.mesh.surface_get_material(i) as BaseMaterial3D
+				if src.resource_name.contains("glass"):
+					m.set_surface_override_material(i, Look.pbr(Color("#1a222b"), {"paint": true}))
+				elif src.resource_name.contains("plaster"):
+					var c := src.duplicate() as BaseMaterial3D
+					c.albedo_color = [Color(0.8, 0.92, 0.98), Color(0.72, 1.0, 1.2), Color(0.95, 1.2, 1.25)][rng.randi() % 3]
+					m.set_surface_override_material(i, c)
+		# flat roof behind the front, so nothing looks like a film set from above
+		var roof := MeshInstance3D.new()
+		var rb := BoxMesh.new()
+		var high := (9.3 if kind == "house_b" else 12.2) * M * 1.15
+		rb.size = Vector3(w, high, 7.0)
+		roof.mesh = rb
+		roof.material_override = Look.ground("asphalt_04", 2.0, {"tint": Color(0.6, 0.58, 0.56)})
+		roof.position = Vector3(x + w / 2.0, high / 2.0, -rim - 1.5 - 3.75)
+		add_child(roof)
+		x += w
+		k += 1
+	# grass strips with trees either side of the exit
+	for side in [-1.0, 1.0]:
+		var strip := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(8.0, 0.05, 3.2)
+		strip.mesh = sm
+		strip.material_override = Look.ground("leafy_grass", 1.6, {"macro": 0.6, "tint": Color(0.5, 0.68, 0.38), "saturation": 1.2})
+		strip.position = Vector3(side * (4.0 + 1.75), 0.0, rim + 2.7)
+		add_child(strip)
+		for i in 3:
+			inst(W + "tree_round.glb", Vector3(side * (2.6 + i * 1.5 + rng.randf() * 0.3), 0.0, rim + 2.2 + (i % 2) * 1.2), rng.randf_range(0.42, 0.55), rng.randf() * 360.0)
+		inst(W + "lamp.glb", Vector3(side * 1.25, 0.0, rim + 0.55 + (1.6 if side > 0 else 0.0)), 0.42, 0.0)
+		inst(W + "bench.glb", Vector3(side * 2.4, 0.0, -rim - 0.75), 0.42, 0.0)
+		for i in 2:
+			var tc := Look.real("trash_can", 0.9 * M, rng.randf() * 360.0)
+			tc.position = Vector3(side * (1.3 + i * 2.3), 0, -rim - 1.15)
+			add_child(tc)
 
 func _cells_of(car: Dictionary) -> Array:
 	var d: Vector2i = DIRS[car.d]
@@ -213,19 +258,21 @@ func _gen() -> void:
 	for i in cars.size():
 		var car: Dictionary = cars[i]
 		car.gone = false
-		var node := inst(W + "car.glb", Vector3.ZERO, 0.5)
+		var node: Node3D = (load("res://assets/models/real/coupe.glb") as PackedScene).instantiate()
+		add_child(node)
+		var paint: Color = PAINTS[i % PAINTS.size()]
 		for mi in node.find_children("*", "MeshInstance3D", true, false):
-			if mi.name in ["body", "fins"]:
-				if Look.realistic:
-					(mi as MeshInstance3D).material_override = Look.pbr(PAINTS[i % PAINTS.size()], {"paint": true})
-				else:
-					(mi as MeshInstance3D).material_override = mat(COLS[i % COLS.size()], 0.25, 0.3)
-			elif mi.name == "glass" and Look.realistic:
-				(mi as MeshInstance3D).material_override = Look.pbr(Color("#26323d"), {"paint": true})
-		Look.contact_shadow(node, Vector2(4.4, 2.6), 0.6)
-		var arrow: Node3D = load(W + "roof_arrow.glb").instantiate()
-		arrow.position = Vector3(0.1, 1.7, 0)
-		arrow.scale = Vector3.ONE * 1.5
+			var m := mi as MeshInstance3D
+			for k in m.mesh.get_surface_count():
+				m.set_surface_override_material(k, Look.car_mat(m.mesh.surface_get_material(k).resource_name, paint))
+		Look.contact_shadow(node, Vector2(4.6, 2.7), 0.75)
+		var arrow := MeshInstance3D.new()
+		var am := PlaneMesh.new()
+		am.size = Vector2(1.7, 0.85)
+		arrow.mesh = am
+		arrow.material_override = _arrow_mat()
+		arrow.position = Vector3(0.12, 1.12, 0)
+		arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(arrow)
 		var cells := _cells_of(car)
 		var mid: Vector3 = (_cell(cells[0].x, cells[0].y) + _cell(cells[1].x, cells[1].y)) / 2.0
@@ -238,6 +285,16 @@ func _gen() -> void:
 		tw.tween_interval(i * 0.03)
 		tw.tween_property(node, "scale", Vector3.ONE * 0.5, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_info()
+
+func _arrow_mat() -> Material:
+	if not mats.has("arrow"):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_texture = load("res://assets/textures/arrow.png")
+		m.albedo_color = Color(0.96, 0.97, 1.0)
+		mats["arrow"] = m
+	return mats["arrow"]
 
 func _info() -> void:
 	left_lbl.text = str(cars.filter(func(c): return not c.gone).size())
@@ -323,7 +380,7 @@ func _leave(node: Node3D, dv: Vector3) -> void:
 		var dir: Vector3 = q - cur
 		if dir.length() < 0.01:
 			continue
-		# car.glb faces -X at yaw 0
+		# the car faces -X at yaw 0
 		var target_yaw := rad_to_deg(atan2(dir.z, -dir.x))
 		tw.tween_property(node, "rotation_degrees:y", _near_angle(node, target_yaw), 0.09)
 		tw.tween_property(node, "position", q, dir.length() / speed)

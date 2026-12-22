@@ -1,13 +1,14 @@
 ## Level data for Farm Rush: three businesses that rotate. Every business shares one map
 ## template (a core yard plus west, north and east areas you buy during a level) and fills it
-## with its own goods, people, counter, fence, ground and buildings. Every model is made with
-## Sculta (assets/sculta/gen_people.py and gen_world.py).
+## with its own goods, people, counter, fence, ground and buildings. The people are Microsoft
+## Rocketbox avatars, most of the props are made with Sculta (assets/sculta/gen_world.py).
 ## Positions are metres on the ground (x, z); the counter is at the bottom (+z).
 ## Decor entries are [model, x, z, scale, rotation_y].
 class_name FarmData
 
 const W := "res://assets/models/world/"
 const P := "res://assets/models/people/"
+const R := "res://assets/models/real/"
 
 ## Areas as Rect2(x, z, width, depth). The core is open from the start.
 const ZONES := {
@@ -24,10 +25,10 @@ const PADS := {"hire": Vector2(-2.4, -4.4), "shop": Vector2(-2.4, -1.9), "ads": 
 	"zone_w": Vector2(-4.9, -1.9), "zone_n": Vector2(6.0, -4.8), "zone_e": Vector2(6.0, -8.2)}
 const SPOTS := [Vector2(6.0, 1.6), Vector2(6.0, -2.4), Vector2(-4.9, 1.0), Vector2(-4.9, -4.4)]
 
-static func people(prefix: String, n: int) -> Array:
+static func people(n: int) -> Array:
 	var out := []
 	for i in n:
-		out.append(P + "%s_cust%d.glb" % [prefix, i])
+		out.append(P + "cust%d.glb" % i)
 	return out
 
 static var THEMES := [
@@ -36,7 +37,7 @@ static var THEMES := [
 		"sky": Color("#7fc3e8"), "grass": [Color("#3f8a2a"), Color("#58a13a")], "yard": "dirt", "outside": "grass",
 		"scatter": [[W + "grass_tuft.glb", 1.0], [W + "flowers.glb", 0.06]], "critter": W + "chicken.glb", "critter_kind": "walk",
 		"clutter": [W + "bush.glb", W + "rock.glb", W + "tree_round.glb", W + "bush.glb", W + "hay.glb"],
-		"player": P + "farm_player.glb", "helper": P + "farm_helper.glb", "cashier": P + "farm_cashier.glb", "customers": people("farm", 6),
+		"player": P + "farmer.glb", "helper": P + "gardener.glb", "cashier": P + "farm_clerk.glb", "customers": people(6),
 		"stall": W + "stall_farm.glb", "fence": W + "fence_farm.glb", "fence_len": 1.4,
 		"products": [
 			{"id": "tomato", "label": "Tomatoes", "price": 5, "grow": 1.5, "item": W + "crate_tomato.glb", "crop": W + "plant_tomato.glb"},
@@ -61,6 +62,8 @@ static var THEMES := [
 			[W + "tree_pine.glb", 18.0, -9.0, 1.4, 0.0], [W + "tree_round.glb", 17.5, -1.0, 1.3, 0.0], [W + "tree_pine.glb", 17.0, 8.0, 1.3, 0.0],
 			[W + "bush.glb", -8.0, 7.2, 1.0, 0.0], [W + "pumpkins.glb", -3.2, 6.6, 0.9, 40.0], [W + "flowers.glb", -5.6, 6.4, 1.2, 0.0],
 			[W + "rock.glb", 13.0, 8.0, 1.0, 30.0], [W + "bush.glb", -13.0, 8.4, 1.1, 50.0],
+			[R + "cow.glb", -9.4, -14.0, 1.0, 120.0], [R + "cow.glb", -6.6, -15.2, 0.95, 40.0], [R + "cow.glb", 15.2, -5.4, 1.0, -60.0],
+			[R + "pig.glb", 14.6, 3.0, 1.0, -110.0], [R + "pig.glb", 15.6, 4.4, 0.9, 20.0],
 		],
 		"shop_props": [[W + "flowers.glb", -1.2, 5.6, 1.0, 0.0], [W + "pumpkins.glb", 7.4, 6.8, 0.8, 0.0]],
 		"ads_props": [[W + "hay.glb", 11.0, 7.6, 0.9, -20.0], [W + "scarecrow.glb", 12.4, 6.6, 0.9, -30.0]],
@@ -70,7 +73,7 @@ static var THEMES := [
 		"sky": Color("#93c3e2"), "grass": [Color("#6b665f"), Color("#7b756c")], "yard": "tiles", "outside": "cobble",
 		"scatter": [], "critter": W + "pigeon.glb", "critter_kind": "fly",
 		"clutter": [W + "planter_tree.glb", W + "bush.glb", W + "rock.glb", W + "bench.glb"],
-		"player": P + "deli_player.glb", "helper": P + "deli_helper.glb", "cashier": P + "deli_cashier.glb", "customers": people("deli", 6),
+		"player": P + "grocer.glb", "helper": P + "waiter.glb", "cashier": P + "clerk.glb", "customers": people(6),
 		"stall": W + "counter_deli.glb", "fence": W + "fence_deli.glb", "fence_len": 1.4,
 		"products": [
 			{"id": "cheese", "label": "Cheese", "price": 6, "grow": 1.6, "item": W + "crate_cheese.glb", "machine": W + "fridge.glb"},
@@ -103,7 +106,7 @@ static var THEMES := [
 		"sky": Color("#e8a86c"), "grass": [Color("#b9874f"), Color("#c8955c")], "yard": "checker", "outside": "sand",
 		"scatter": [[W + "dry_tuft.glb", 0.8], [W + "pebbles.glb", 0.4]], "critter": W + "gull.glb", "critter_kind": "fly",
 		"clutter": [W + "cactus.glb", W + "rock.glb", W + "tree_palm.glb", W + "rock.glb"],
-		"player": P + "diner_player.glb", "helper": P + "diner_helper.glb", "cashier": P + "diner_cashier.glb", "customers": people("diner", 6),
+		"player": P + "chef.glb", "helper": P + "waiter.glb", "cashier": P + "clerk.glb", "customers": people(6),
 		"stall": W + "counter_diner.glb", "fence": W + "fence_diner.glb", "fence_len": 1.4,
 		"products": [
 			{"id": "burger", "label": "Burgers", "price": 8, "grow": 1.6, "item": W + "plate_burger.glb", "machine": W + "griddle.glb"},
