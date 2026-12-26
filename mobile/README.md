@@ -40,6 +40,7 @@ Models come from three places, all listed with their licences in `LICENSES.md`:
 - **Realistic free models**: people, soldiers, zombies and animals (`assets/models/people`, `assets/models/crowd`, `assets/models/real`)
   from Microsoft Rocketbox, houses and street props from Poly Haven, the car from the Khronos sample assets. The Blender (`bpy`) scripts
   that cut them down for phones are in `assets/tools/`; they expect the downloads and write their output under `/tmp`.
+  `carry_front.py` puts the arms of the `_carry` clips in front, on the crate.
   People in Farm Rush keep a skeleton with the clips idle, walk, run (each also `_carry`) and cheer. The crowds of Zombie Squad are
   baked walk frames drawn as MultiMeshes by `scripts/crowd.gd`, so a hundred of them cost a handful of draw calls.
 - **The farm**: buildings, trees, crops, crates and the tractor of level 1 are built by `assets/tools/farm_models.py` (Blender `bpy`): every board has UVs in metres
