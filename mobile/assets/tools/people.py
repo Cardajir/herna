@@ -2,7 +2,7 @@ import sys; sys.path.insert(0,'/tmp/tools')
 from rb import *
 OUT='/tmp/out/people/'; os.makedirs(OUT,exist_ok=True)
 XY='all_animations_max_motextr_xy/'; ST='all_animations_max_motextr_static/'
-def carry(m,par,t):
+def carry(m,par,t):  # placeholder pose: carry_front.py then puts the hands on the crate in front
     for s,x in (('R',-1),('L',1)):
         aim(m,par,f'Bip01 {s} UpperArm',f'Bip01 {s} Forearm',(x*.28,.35,-.9)); aim(m,par,f'Bip01 {s} Forearm',f'Bip01 {s} Hand',(x*-.10,.75,-.45))
 def cheer(m,par,t):

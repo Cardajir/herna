@@ -83,6 +83,7 @@ var trauma := 0.0
 var shake_t := 0.0
 var last_buzz := 0
 var STEP := 0.32
+var heights: Array[float] = [] # of one unit of each kind of goods
 # expanding map
 var zone_open := {"core": true}
 var zone_nodes := {}
@@ -959,7 +960,7 @@ func _build_world() -> void:
 	for d in theme.decor:
 		_inst(d[0], Vector3(d[1], 0, d[2]), d[3], d[4])
 	# goods: one MultiMesh per mesh part, normalised to a common footprint
-	var heights := []
+	heights.clear()
 	for k in kinds:
 		var parts := []
 		for p in _mesh_parts(k.item):
@@ -1078,7 +1079,7 @@ func _draw_pad(t: Dictionary) -> void:
 
 # ================================================================ characters
 ## People are Microsoft Rocketbox avatars (MIT) cut down for phones, with their own skeleton and the
-## clips idle, walk and run, each also as "_carry" (arms behind, holding the stack), and cheer.
+## clips idle, walk and run, each also as "_carry" (arms in front, holding the stack), and cheer.
 func _make_char(path: String, s := 1.0) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
@@ -1164,9 +1165,23 @@ func _pile_slot(ki: int, i: int) -> Vector3:
 	var l := i / 4
 	return Vector3(k.x - 0.38 + (c % 2) * 0.76, 0.03 + l * STEP, k.z + 0.38 - (c / 2) * 0.76)
 
-func _back_slot(ch: Dictionary, i: int) -> Vector3:
-	var f := i * i * 0.012
-	return Vector3(ch.x - sin(ch.yaw) * 0.46 + ch.lx * f, 0.62 + i * STEP, ch.z - cos(ch.yaw) * 0.46 + ch.lz * f)
+const HOLD := Vector2(0.46, 0.88) # the carried stack: metres in front of the body, height of its underside
+const HOLD_SIZE := 0.8 # goods in the hands are a little smaller, so they do not hide the person
+const HOLD_ROWS := 4 # above this another column starts in front of the first
+
+## Place of the i-th unit of a carried stack; each one rests on those below it.
+func _hold_pos(ch: Dictionary, stack: Array, i: int) -> Vector3:
+	var col := i / HOLD_ROWS
+	var y := HOLD.y
+	for n in range(col * HOLD_ROWS, mini(i, stack.size())):
+		y += heights[stack[n].k] * HOLD_SIZE + 0.005
+	var d := HOLD.x + col * 0.45
+	return Vector3(ch.x + sin(ch.yaw) * d, y, ch.z + cos(ch.yaw) * d)
+
+func _hold_slot(ch: Dictionary, i: int) -> Vector3:
+	var row := i % HOLD_ROWS
+	var f := row * row * 0.004 # the top of the stack sways back a little
+	return _hold_pos(ch, ch.stack, i) + Vector3(ch.lx, 0.0, ch.lz) * f
 
 func _table_slot(i: int) -> Vector3:
 	var tb := TABLE if i < 24 else TABLE2
@@ -1179,14 +1194,14 @@ func _item_target(it: Dictionary) -> Vector3:
 	var w: Dictionary = it.where
 	match w.type:
 		"pile": return _pile_slot(w.ki, w.i)
-		"back": return _back_slot(w.ch, w.i)
+		"hands": return _hold_slot(w.ch, w.i)
 		"table": return _table_slot(w.i)
-		"cust": return Vector3(w.c.x + sin(w.c.yaw) * 0.32, 0.62 + w.i * STEP, w.c.z + cos(w.c.yaw) * 0.32)
+		"cust": return _hold_pos(w.c, w.c.held, w.i)
 	return it.pos
 
 func _item_yaw(it: Dictionary) -> float:
 	match it.where.type:
-		"back": return it.where.ch.yaw
+		"hands": return it.where.ch.yaw
 		"cust": return it.where.c.yaw
 	return 0.0
 
@@ -1203,7 +1218,7 @@ func _pick(ch: Dictionary, mx: int) -> bool:
 		if not _near(ch, kinds[ki].x, kinds[ki].z, 1.45):
 			continue
 		var it: Dictionary = p.pile.pop_back()
-		_move_item(it, {"type": "back", "ch": ch, "i": ch.stack.size()})
+		_move_item(it, {"type": "hands", "ch": ch, "i": ch.stack.size()})
 		ch.stack.append(it)
 		return true
 	return false
@@ -1592,6 +1607,8 @@ func _draw(dt: float) -> void:
 			continue
 		counts[it.k] = n + 1
 		var sc: float = 0.3 + it.s * 0.7 if it.s < 1.0 else 1.0
+		if it.where.type == "hands" or it.where.type == "cust":
+			sc *= lerpf(1.0, HOLD_SIZE, clampf(it.t, 0.0, 1.0))
 		var tr := Transform3D(Basis(Vector3.UP, _item_yaw(it)).scaled(Vector3.ONE * sc), it.pos)
 		for mi in item_mm[it.k]:
 			(mi.multimesh as MultiMesh).set_instance_transform(n, tr * (mi.get_meta("local") as Transform3D))
@@ -1665,7 +1682,7 @@ func _draw(dt: float) -> void:
 	var full: bool = player.stack.size() >= cap()
 	max_lbl.visible = full and state == "play"
 	if full:
-		var top := _back_slot(player, player.stack.size())
+		var top := _hold_slot(player, HOLD_ROWS - 1) + Vector3(0, 0.25, 0)
 		max_lbl.position = cam.unproject_position(top + Vector3(0, 0.35, 0)) - max_lbl.size / 2.0
 	var tf := table_stack.size() >= table_cap() and state == "play"
 	full_lbl.visible = tf
