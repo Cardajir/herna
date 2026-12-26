@@ -27,6 +27,7 @@ The smaller games extend `scripts/game_base.gd`. The shared look lives in `scrip
 godot --path mobile                         # open in the editor
 godot --headless --path mobile --import     # fresh checkout
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/playtest.gd -- 1 /tmp/shots   # touch playtest + screenshots
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/farm_controls.gd   # joystick and camera
 godot --headless --fixed-fps 20 --path mobile --script res://tests/balance.gd -- 3                         # balance bot for level 3
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/shots.gd -- 2 /tmp/shots      # quick look with every area open
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/games_test.gd -- /tmp/g   # play the other games
@@ -34,13 +35,16 @@ godot --headless --fixed-fps 30 --path mobile --script res://tests/squad_balance
 godot --headless --path mobile --export-release Web build/web/index.html                                     # web build
 ```
 
-Models come from two places, all listed with their licences in `LICENSES.md`:
+Models come from three places, all listed with their licences in `LICENSES.md`:
 
 - **Realistic free models**: people, soldiers, zombies and animals (`assets/models/people`, `assets/models/crowd`, `assets/models/real`)
   from Microsoft Rocketbox, houses and street props from Poly Haven, the car from the Khronos sample assets. The Blender (`bpy`) scripts
   that cut them down for phones are in `assets/tools/`; they expect the downloads and write their output under `/tmp`.
   People in Farm Rush keep a skeleton with the clips idle, walk, run (each also `_carry`) and cheer. The crowds of Zombie Squad are
   baked walk frames drawn as MultiMeshes by `scripts/crowd.gd`, so a hundred of them cost a handful of draw calls.
+- **The farm**: buildings, trees, crops, crates and the tractor of level 1 are built by `assets/tools/farm_models.py` (Blender `bpy`): every board has UVs in metres
+  for the photo textures of `Look.SURFACES`, ambient occlusion sits in the vertex colours, and all leaves share one atlas (`assets/tools/leaf_atlas.py`) drawn by
+  `scripts/foliage.gdshader`. Run `python3 assets/tools/farm_models.py assets/models/world [name ...]`. The ground is one plane, `scripts/farm_ground.gdshader`, over a map painted by `farm.gd`.
 - **[Sculta](https://github.com/wrong-nebula/sculta)**: goods, crops, machines and the rest of the scenery, from `assets/sculta/gen_world.py`.
   Run `python3 assets/sculta/gen_world.py assets/models/world` (set `ONLY=<name>` to rebuild one model, `RENDER=1` for previews).
 

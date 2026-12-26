@@ -9,6 +9,7 @@ const TOON_ALPHA := preload("res://scripts/toon_alpha.gdshader")
 const FLOOR := preload("res://scripts/floor.gdshader")
 const SKY := preload("res://scripts/sky.gdshader")
 const GROUND := preload("res://scripts/ground.gdshader")
+const FOLIAGE := preload("res://scripts/foliage.gdshader")
 const TEX_DIR := "res://assets/textures/"
 const HDRI_DIR := "res://assets/hdri/"
 
@@ -93,6 +94,13 @@ const TEX_AVG := {
 	"oak_veneer_01": Color(0.631, 0.494, 0.345), "painted_plaster_wall": Color(0.671, 0.639, 0.627),
 	"red_brick_03": Color(0.416, 0.329, 0.294), "rough_linen": Color(0.573, 0.671, 0.808),
 	"weathered_brown_planks": Color(0.376, 0.294, 0.224),
+	"rough_wood": Color(0.417, 0.383, 0.341),
+	"corrugated_iron_02": Color(0.347, 0.345, 0.318),
+	"reed_roof_04": Color(0.616, 0.533, 0.409),
+	"farm_soil": Color(0.343, 0.248, 0.156),
+	"grass_ground": Color(0.431, 0.378, 0.243),
+	"dry_mud_field_001": Color(0.397, 0.346, 0.272),
+	"withered_grass": Color(0.676, 0.578, 0.476),
 }
 
 ## Which real surface a Sculta material name stands for: [texture set, metres per tile, colour mode].
@@ -119,6 +127,15 @@ const SURFACES := {
 	"awning_yellow": ["rough_linen", 1.0, "tint"], "awning_green": ["rough_linen", 1.0, "tint"],
 	"awning_stripe": ["rough_linen", 1.0, "tint"], "parasol_white": ["rough_linen", 1.0, "tint"],
 	"parasol_red": ["rough_linen", 1.0, "tint"], "terracotta": ["concrete_floor_02", 0.8, "tint"],
+	# models of assets/tools/farm_models.py: every board and sheet has its own UVs, in metres
+	"barn_board": ["rough_wood", 1.3, "tint", true], "trim_board": ["rough_wood", 1.3, "tint", true],
+	"old_board": ["rough_wood", 1.1, "tint", true], "new_board": ["rough_wood", 1.1, "tint", true],
+	"grey_board": ["rough_wood", 1.1, "tint", true], "tin_roof": ["corrugated_iron_02", 1.6, "tint", true],
+	"tin_red": ["corrugated_iron_02", 1.2, "tint", true], "tin_silo": ["corrugated_iron_02", 1.6, "tint", true],
+	"soil_bed": ["farm_soil", 1.5, "tint", true], "straw": ["reed_roof_04", 0.7, "tint", true], "field_stone": ["concrete_floor_02", 0.7, "tint", true],
+	"paint_green": ["painted_plaster_wall", 1.2, "tint", true], "paint_yellow": ["painted_plaster_wall", 1.2, "tint", true], "plaid": ["rough_linen", 0.3, "tint", true],
+	"tree_bark": ["weathered_brown_planks", 0.5, "tint", true], "canvas_red": ["rough_linen", 0.7, "tint", true],
+	"canvas_white": ["rough_linen", 0.7, "tint", true], "rope": ["rough_linen", 0.1, "tint", true],
 }
 
 ## Tint that turns a texture set's average colour into c, toned down from the old candy palette.
@@ -162,6 +179,8 @@ static func surface(name: String, size_m := 2.0, opts := {}) -> StandardMaterial
 		m.roughness = 0.85
 	m.metallic = opts.get("metal", 0.0)
 	m.metallic_specular = 0.45
+	m.vertex_color_use_as_albedo = opts.get("baked", false)  # ambient occlusion baked into the model
+	m.vertex_color_is_srgb = true
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if opts.get("uv", false):
 		m.uv1_scale = opts.get("uv_scale", Vector3.ONE)
@@ -173,6 +192,17 @@ static func surface(name: String, size_m := 2.0, opts := {}) -> StandardMaterial
 		m.uv1_triplanar_sharpness = 4.0
 	cache[key] = m
 	return m
+
+## Leaves, grass and flowers from the farm atlas: cut out, lit through, moving in the wind.
+static func leaves(sway := 0.02) -> ShaderMaterial:
+	var key := "leaves|%s" % sway
+	if not cache.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = FOLIAGE
+		m.set_shader_parameter("atlas", load(TEX_DIR + "farm_leaves.png"))
+		m.set_shader_parameter("sway", sway)
+		cache[key] = m
+	return cache[key]
 
 ## Flat ground from a texture set: one projection from above (cheaper than triplanar) plus anti-tiling.
 ## opts: tint, normal, rough, macro, saturation.
@@ -221,8 +251,7 @@ static func hdri(env: Environment, name: String, energy := 1.0, show := false, r
 ## Sculta scenery: Sculta file -> [real model, height in metres at scale 1, extra turn in degrees].
 const REAL_DIR := "res://assets/models/real/"
 const REAL := {
-	"tree_round.glb": ["jacaranda_tree", 4.4, 0.0], "tree_pine.glb": ["jacaranda_tree", 5.0, 140.0],
-	"planter_tree.glb": ["jacaranda_tree", 3.2, 60.0], "bush.glb": ["fern_02", 0.75, 0.0],
+	"planter_tree.glb": ["jacaranda_tree", 3.2, 60.0],
 	"rock.glb": ["boulder_01", 0.75, 0.0], "lamp.glb": ["street_lamp_01", 3.6, 0.0],
 	"bench.glb": ["painted_wooden_bench", 0.9, 0.0], "chicken.glb": ["chicken", 0.52, 180.0],
 	"car.glb": ["coupe", 1.2, 90.0],
@@ -342,8 +371,15 @@ static func stylize(root: Node, opts := {}) -> void:
 				mm.material_override = _convert(mm.material_override, opts)
 			elif mm.multimesh and mm.multimesh.mesh:
 				var mesh := mm.multimesh.mesh
-				if mesh.get_surface_count() > 0 and mesh.surface_get_material(0):
+				if mesh.get_surface_count() == 1 and mesh.surface_get_material(0):
 					mm.material_override = _convert(mesh.surface_get_material(0), opts)
+				elif mesh.get_surface_count() > 1:
+					# an override would paint every part the same: give a copy of the mesh its own materials
+					mesh = mesh.duplicate()
+					for i in mesh.get_surface_count():
+						if mesh.surface_get_material(i):
+							mesh.surface_set_material(i, _convert(mesh.surface_get_material(i), opts))
+					mm.multimesh.mesh = mesh
 
 static func _convert(src: Material, opts: Dictionary) -> Material:
 	if not (src is StandardMaterial3D):
@@ -354,11 +390,17 @@ static func _convert(src: Material, opts: Dictionary) -> Material:
 		if cache.has(key):
 			return cache[key]
 		var sname := s.resource_name.to_lower()
+		if sname == "leaf":
+			var lm := leaves()
+			cache[key] = lm
+			return lm
 		if SURFACES.has(sname) and s.albedo_texture == null:
 			var sp: Array = SURFACES[sname]
 			var o := {"local": true, "lite": not sname.contains("brick")}
 			if sp[2] == "tint":
-				o["tint"] = tint_for(sp[0], s.albedo_color)
+				o["tint"] = tint_for(sp[0], s.albedo_color, 1.0 if sp.size() > 3 else 0.8)
+			if sp.size() > 3:
+				o = {"uv": true, "uv_scale": Vector3.ONE / sp[1], "tint": o.get("tint", Color.WHITE), "baked": true}
 			var sm := surface(sp[0], sp[1], o)
 			cache[key] = sm
 			return sm
