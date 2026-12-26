@@ -1167,7 +1167,7 @@ func _pile_slot(ki: int, i: int) -> Vector3:
 
 const HOLD := Vector2(0.46, 0.88) # the carried stack: metres in front of the body, height of its underside
 const HOLD_SIZE := 0.8 # goods in the hands are a little smaller, so they do not hide the person
-const HOLD_ROWS := 4 # above this another column starts in front of the first
+const HOLD_ROWS := 5 # a full pair of hands; what the bigger bag adds goes in a second column in front
 
 ## Place of the i-th unit of a carried stack; each one rests on those below it.
 func _hold_pos(ch: Dictionary, stack: Array, i: int) -> Vector3:
