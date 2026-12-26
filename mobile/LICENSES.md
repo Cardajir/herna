@@ -3,6 +3,7 @@
 | Asset | Source | Licence |
 |---|---|---|
 | Goods, crops, machines, counters, fences, buildings, plants, pads and money (`assets/models/world`) | Made for this game with the Sculta CLI. Regenerate with `python3 assets/sculta/gen_world.py assets/models/world`. | Our own work. Sculta itself is GPL-3.0, but its output is not covered. |
+| The farm in `assets/models/world` (barn, silo, stall, fence, hay, coop, wind pump, tractor, scarecrow, sign board, well, crates, crops, soil bed, pallet, bush, grass, flowers, pumpkins, trees) | Made for this game with `assets/tools/farm_models.py`; surfaces are the Poly Haven textures below. | Our own work, textures CC0. |
 | Sound effects (`assets/sounds`): pick, coin, register, cash, pay, unlock, newpad, zone_pop, zone_sting, win, applause, lose, click | SFX Kit by Wyzowl, from the npm package `@fastmotion/sfx` 0.7.0 | CC0 1.0 |
 | Sound effects (`assets/sounds`): drop_a–d | Kenney (kenney.nl), Starter Kit City Builder on GitHub | MIT, `assets/sounds/LICENSE-Kenney-Starter-Kit-City-Builder.md` |
 | Sound effect (`assets/sounds`): steps | Kenney (kenney.nl), Starter Kit 3D Platformer on GitHub | CC0 1.0 |
@@ -16,6 +17,8 @@ Sounds were trimmed, made mono and peak-normalised with ffmpeg.
 
 Textures: asphalt_02, asphalt_04, brown_mud_03, brown_mud_dry, concrete_floor_02, concrete_pavement, floor_tiles_06, leafy_grass, oak_veneer_01, painted_plaster_wall, red_brick_03, rough_linen, weathered_brown_planks.
 HDRIs: belfast_sunset_puresky, brown_photostudio_02, kloofendal_48d_partly_cloudy_puresky.
+
+Added for the farm: rough_wood, corrugated_iron_02, reed_roof_04, farm_soil, grass_ground, dry_mud_field_001, withered_grass. The leaf atlas `farm_leaves.png` is cut by `assets/tools/leaf_atlas.py` from the textures of nettle_plant, weed_plant_02, periwinkle_plant, celandine_01, grass_medium_01 and jacaranda_tree (all Poly Haven, CC0).
 
 ## Scenery models (Poly Haven, CC0)
 

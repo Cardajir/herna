@@ -19,7 +19,10 @@ const TABLE2 := Vector2(5.05, 4.0)
 const DROP := Vector2(2.2, 2.3)
 const DROP2 := Vector2(5.05, 2.3)
 const MONEY := Vector2(-0.6, 2.6)
-const CAM_OFF := Vector3(4.10, 16.0, 8.95)
+const CAM_OFF := Vector3(4.55, 14.8, 9.93)
+const CAM_VIEW := Vector2(4.2, 4.6) # half of what the view shows of the ground at zoom 1 (x, z)
+const CAM_LEAN := Vector2(1.7, 1.9)
+const CAM_YAW := 0.4296 # atan2(CAM_OFF.x, CAM_OFF.z)
 const FWD := Vector2(-0.416, -0.909) # camera forward on the ground (x, z)
 const SAVE_PATH := "user://farm_save.json"
 const PROG_PATH := "user://progress.json"
@@ -84,7 +87,7 @@ var STEP := 0.32
 var zone_open := {"core": true}
 var zone_nodes := {}
 var fence_nodes := {}
-var zoom := 1.28
+var zoom := 1.17
 var focus := Vector3.ZERO
 var focus_t := 0.0
 var arrow: Node3D
@@ -105,6 +108,8 @@ var max_lbl: Control
 var full_lbl: Control
 var card: PanelContainer
 var joy_id := -1
+const JOY_R := 64.0
+const JOY_DEAD := 0.12
 var joy_origin := Vector2.ZERO
 var joy := Vector2.ZERO
 
@@ -291,6 +296,8 @@ func _persist() -> void:
 		"bought": bought.keys(), "partial": partial, "rep": rl, "rep_left": rleft})
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT] and joy_base:
+		_release_joy()
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_persist()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -306,6 +313,10 @@ func _inst(path: String, pos: Vector3, s := 1.0, ry_deg := 0.0) -> Node3D:
 	n.position = pos
 	n.scale = Vector3.ONE * s
 	n.rotation_degrees.y = ry_deg
+	if path.ends_with("windmill.glb") and Look.realistic:
+		mill_wheel = (load(W + "windmill_wheel.glb") as PackedScene).instantiate()
+		mill_wheel.position = Vector3(0, 5.12, 0.36)
+		n.add_child(mill_wheel)
 	add_child(n)
 	if not swapped:
 		Look.stylize(n, {"band_lo": -0.25})
@@ -352,6 +363,7 @@ func _mm_for(parts: Array, count: int) -> Array:
 		mi.set_meta("local", p[1])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(mi)
+		Look.stylize(mi, {"band_lo": -0.25})
 		out.append(mi)
 	return out
 
@@ -409,7 +421,7 @@ func _build_env() -> void:
 	env.tonemap_exposure = 0.78
 	env.tonemap_white = 4.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.28
+	env.adjustment_saturation = 1.17
 	env.adjustment_contrast = 1.12
 	env.adjustment_brightness = 0.9
 	env.glow_enabled = true
@@ -428,13 +440,14 @@ func _build_env() -> void:
 	sun.shadow_opacity = 0.85
 	if Look.realistic:
 		# a real afternoon sky lights the yard; no extra saturation, the photos carry the colour
-		Look.hdri(env, "kloofendal_48d_partly_cloudy_puresky", 0.6)
-		env.adjustment_saturation = 1.15
+		Look.hdri(env, "kloofendal_48d_partly_cloudy_puresky", 0.8)
+		env.adjustment_saturation = 1.08
 		env.adjustment_contrast = 1.06
 		env.adjustment_brightness = 1.0
 		env.glow_bloom = 0.0
-		sun.light_color = Color("#fff0d6")
-		sun.light_energy = 3.0
+		sun.rotation_degrees = Vector3(-44, 48, 0)
+		sun.light_color = Color("#ffe6c0")
+		sun.light_energy = 2.9
 		sun.shadow_blur = 1.6
 		sun.shadow_opacity = 0.9
 	sun.shadow_enabled = true
@@ -452,7 +465,7 @@ func _build_env() -> void:
 	vr.set_anchors_preset(Control.PRESET_FULL_RECT)
 	vr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vs := Shader.new()
-	vs.code = "shader_type canvas_item;\nvoid fragment() {\n\tvec2 d = (UV - vec2(0.5)) * vec2(1.0, 0.75);\n\tCOLOR = vec4(0.06, 0.03, 0.12, smoothstep(0.25, 0.62, length(d)) * 0.5);\n}\n"
+	vs.code = "shader_type canvas_item;\nvoid fragment() {\n\tvec2 d = (UV - vec2(0.5)) * vec2(1.0, 0.75);\n\tCOLOR = vec4(0.06, 0.03, 0.12, smoothstep(0.25, 0.62, length(d)) * 0.3);\n}\n"
 	var vm := ShaderMaterial.new()
 	vm.shader = vs
 	vr.material = vm
@@ -499,7 +512,7 @@ func _build_ground() -> void:
 			"sand":
 				outside.material_override = Look.ground("brown_mud_dry", 4.0, {"tint": Color(1.45, 1.35, 1.15), "saturation": 0.8, "macro": 0.5})
 			_:
-				outside.material_override = Look.ground("leafy_grass", 3.2, {"macro": 0.6, "tint": Color(0.62, 0.78, 0.45), "saturation": 1.25})
+				outside.material_override = _farm_ground()
 	elif theme.outside == "cobble":
 		outside.material_override = _world_mat(_checker_tex(theme.grass[0], theme.grass[1], 8, 3), 6.0)
 	else:
@@ -514,6 +527,7 @@ func _build_ground() -> void:
 	var wcol := {"farm": Color("#c9a46a"), "deli": Color("#a9a39a"), "diner": Color("#7d7469")}
 	walk.material_override = Look.ground("concrete_floor_02", 2.0, {"tint": Look.tint_for("concrete_floor_02", wcol[theme.id], 0.7)}) if Look.realistic else _world_mat(_noise_tex(wcol[theme.id], wcol[theme.id].lightened(0.08), 0.12, 128), 3.0)
 	walk.position = Vector3(1.0, -0.01, 5.6)
+	walk.visible = not _painted()
 	add_child(walk)
 	if theme.outside == "sand":
 		# a desert highway behind the queue
@@ -547,6 +561,8 @@ func _build_ground() -> void:
 		floor.visible = id == "core"
 		add_child(floor)
 		zn.ground = floor
+		if _painted():
+			floor.visible = false
 		if id != "core":
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash(theme.id + id)
@@ -579,31 +595,90 @@ func _build_ground() -> void:
 		zone_nodes[id] = zn
 	# soil beds for the veggie farm
 	if theme.yard == "dirt":
-		var smat: Material = Look.ground("brown_mud_03", 1.8, {"tint": Color(0.95, 0.85, 0.75)}) if Look.realistic else _world_mat(_noise_tex(Color("#4a2a16"), Color("#5e3820"), 0.12, 128), 2.0, 1.0)
-		var rmat := _mat(Color("#57321b"), 1.0)
 		for k in kinds:
 			var bed := Node3D.new()
-			bed.position = Vector3(k.px, 0, k.pz)
 			add_child(bed)
-			var p := MeshInstance3D.new()
-			var pm := BoxMesh.new()
-			pm.size = Vector3(3.6, 0.16, 3.6)
-			p.mesh = pm
-			p.material_override = smat
-			p.position.y = 0.06
-			bed.add_child(p)
-			for r in 6:
-				var row := MeshInstance3D.new()
-				var rmesh := BoxMesh.new()
-				rmesh.size = Vector3(3.4, 0.1, 0.22)
-				row.mesh = rmesh
-				row.material_override = rmat
-				row.position = Vector3(0, 0.16, -1.4 + r * 0.56)
-				bed.add_child(row)
+			var soil := _inst(W + "soil_bed.glb", Vector3.ZERO)
+			soil.reparent(bed, false)
+			bed.position = Vector3(k.px, 0, k.pz)
 			bed.visible = zone_open.has(k.zone)
 			k.bed = bed
 	_build_scatter()
 	_rebuild_fences(false)
+
+# ---------------------------------------------------------------- the painted farm ground
+const MAP_RECT := Rect2(-24, -24, 48, 44)
+const MAP_RES := 5  # pixels per metre
+var ground_mat: ShaderMaterial
+var mill_wheel: Node3D
+
+func _painted() -> bool:
+	return Look.realistic and theme.outside == "grass"
+
+func _farm_ground() -> ShaderMaterial:
+	ground_mat = ShaderMaterial.new()
+	ground_mat.shader = preload("res://scripts/farm_ground.gdshader")
+	var tex := {"grass_tex": "grass_ground_albedo", "dirt_tex": "dry_mud_field_001_albedo", "dirt_normal": "dry_mud_field_001_normal", "path_tex": "withered_grass_albedo"}
+	for t in tex:
+		ground_mat.set_shader_parameter(t, load(Look.TEX_DIR + tex[t] + ".jpg"))
+	ground_mat.set_shader_parameter("map_rect", Vector4(MAP_RECT.position.x, MAP_RECT.position.y, MAP_RECT.size.x, MAP_RECT.size.y))
+	ground_mat.set_shader_parameter("grass_tint", Color(0.72, 0.88, 0.46))
+	ground_mat.set_shader_parameter("dirt_tint", Color(1.0, 0.88, 0.74))
+	ground_mat.set_shader_parameter("path_tint", Color(0.92, 0.83, 0.7))
+	_paint_ground()
+	return ground_mat
+
+## Paints the map of the farm_ground shader: bare earth in the open areas, paths where people walk, and
+## shade under the big things. Painted small and blurred, the shader adds the ragged detail.
+func _paint_ground() -> void:
+	var sz := Vector2i(MAP_RECT.size) * MAP_RES
+	var bare := Image.create(sz.x, sz.y, false, Image.FORMAT_RGB8)
+	bare.fill(Color(0, 1, 0))
+	for id in zone_open:
+		var r: Rect2 = FarmData.ZONES[id]
+		bare.fill_rect(_map_rect(r), Color(0, 0, 0))
+	# the queue's walkway outside the counter
+	bare.fill_rect(_map_rect(Rect2(-9.0, 4.4, 20.0, 2.3)), Color(0.75, 0, 0))
+	var paths := [[Vector2(kinds[0].x, kinds[0].z + 0.6), DROP], [Vector2(-3.0, 0.0), DROP], [Vector2(MONEY.x, MONEY.y), Vector2(-3.4, -3.4)], [Vector2(2.4, 1.4), Vector2(5.4, -3.6)]]
+	if zone_open.has("zone_w"):
+		paths.append([Vector2(-3.0, 0.4), Vector2(-10.0, 0.6)])
+	if zone_open.has("zone_n"):
+		paths.append([Vector2(-1.0, -1.6), Vector2(-4.6, -6.6)])
+		paths.append([Vector2(-4.6, -6.6), Vector2(-10.6, -8.0)])
+	if zone_open.has("zone_e"):
+		paths.append([Vector2(5.4, -3.6), Vector2(10.6, -3.2)])
+	for pt in paths:
+		var a: Vector2 = pt[0]
+		var b: Vector2 = pt[1]
+		var n := int(a.distance_to(b) / 0.35) + 1
+		for i in n + 1:
+			var q := a.lerp(b, i / float(n)) + Vector2(sin(i * 0.7), cos(i * 0.9)) * 0.16
+			bare.fill_rect(_map_rect(Rect2(q - Vector2(0.55, 0.55), Vector2(1.1, 1.1))), Color(0.8, 0, 0))
+	# shade under buildings and trees
+	var shade := Image.create(sz.x, sz.y, false, Image.FORMAT_RGB8)
+	var under := [Rect2(TABLE.x - 1.6, TABLE.y - 0.6, 3.2, 1.2)]
+	for d in theme.decor + (theme.zones.zone_n.decor if zone_open.has("zone_n") else []) + (theme.zones.zone_e.decor if zone_open.has("zone_e") else []) + (theme.zones.zone_w.decor if zone_open.has("zone_w") else []):
+		var h: Vector2 = SHADE_SIZE.get(String(d[0]).get_file(), Vector2.ZERO) * float(d[3])
+		if h != Vector2.ZERO:
+			under.append(Rect2(Vector2(d[1], d[2]) - h, h * 2.0))
+	for r in under:
+		shade.fill_rect(_map_rect(r), Color(0, 0, 0.75))
+	for img in [bare, shade]:
+		img.resize(sz.x / 4, sz.y / 4, Image.INTERPOLATE_BILINEAR)
+		img.resize(sz.x, sz.y, Image.INTERPOLATE_CUBIC)
+	for y in sz.y:
+		for x in sz.x:
+			var c := bare.get_pixel(x, y)
+			c.b = shade.get_pixel(x, y).b
+			bare.set_pixel(x, y, c)
+	ground_mat.set_shader_parameter("map_tex", ImageTexture.create_from_image(bare))
+
+const SHADE_SIZE := {"barn.glb": Vector2(3.1, 2.3), "silo.glb": Vector2(1.2, 1.2), "windmill.glb": Vector2(1.2, 1.2), "tree_round.glb": Vector2(0.7, 0.7),
+	"tree_pine.glb": Vector2(0.7, 0.7), "chicken_coop.glb": Vector2(0.9, 0.7), "well.glb": Vector2(0.75, 0.75), "tractor.glb": Vector2(1.0, 0.7),
+	"hay.glb": Vector2(0.6, 0.4), "bush.glb": Vector2(0.45, 0.45), "pumpkins.glb": Vector2(0.5, 0.3)}
+
+func _map_rect(r: Rect2) -> Rect2i:
+	return Rect2i(Vector2i((r.position - MAP_RECT.position) * MAP_RES), Vector2i(r.size * MAP_RES))
 
 ## Grass, flowers or pebbles: one MultiMesh set for the outside and one per locked area.
 func _build_scatter() -> void:
@@ -629,6 +704,26 @@ func _build_scatter() -> void:
 				if inside or (p.y > 4.2 and p.y < 6.9 and p.x > -12.0 and p.x < 14.0) or (theme.outside == "sand" and p.y > 9.0 and p.y < 14.0):
 					continue
 			pts.append(p)
+		if key == "out" and _painted():
+			# grass grows thickest along the fences, where nobody walks or mows
+			for id in FarmData.ZONES:
+				var q: Rect2 = FarmData.ZONES[id].grow(0.28)
+				var len := (q.size.x + q.size.y) * 2.0
+				for i in int(len * 2.6):
+					var d := rng.randf() * len
+					var e := Vector2(d, 0.0)
+					if d > q.size.x * 2.0 + q.size.y:
+						e = Vector2(0.0, d - q.size.x * 2.0 - q.size.y)
+					elif d > q.size.x + q.size.y:
+						e = Vector2(d - q.size.x - q.size.y, q.size.y)
+					elif d > q.size.x:
+						e = Vector2(q.size.x, d - q.size.x)
+					var p := q.position + e + Vector2(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.2, 0.2))
+					var inside := p.y > 4.0
+					for other in FarmData.ZONES:
+						inside = inside or FarmData.ZONES[other].grow(0.08).has_point(p)
+					if not inside:
+						pts.append(p)
 		var nodes := []
 		for sc in theme.scatter:
 			var list := []
@@ -774,7 +869,7 @@ func _pop_out(n: Node3D, delay: float) -> void:
 	tw.tween_callback(n.queue_free)
 
 func _zoom_goal() -> float:
-	return 1.28 + 0.07 * (zone_open.size() - 1)
+	return 1.17 + 0.07 * (zone_open.size() - 1)
 
 func _open_zone(id: String, anim: bool) -> void:
 	zone_open[id] = true
@@ -801,7 +896,9 @@ func _open_zone(id: String, anim: bool) -> void:
 		else:
 			h.queue_free()
 	zn.scatter.clear()
-	zn.ground.visible = true
+	zn.ground.visible = not _painted()
+	if _painted():
+		_paint_ground()
 	if anim:
 		zn.ground.scale = Vector3(0.02, 1, 0.02)
 		var tw := create_tween()
@@ -897,25 +994,19 @@ func _build_world() -> void:
 			m.visible = prod_on(ki)
 			p.machine = m
 		# production bar
-		var track := MeshInstance3D.new()
-		var tm := BoxMesh.new()
-		tm.size = Vector3(1.4, 0.06, 0.2)
-		track.mesh = tm
-		track.material_override = _mat(Color("#2a2440"))
-		track.position = Vector3(k.x, 0.07, k.z + 1.05)
-		add_child(track)
-		var fill := MeshInstance3D.new()
-		var fm := BoxMesh.new()
-		fm.size = Vector3(1.0, 0.08, 0.14)
-		fill.mesh = fm
-		var fmat := _mat(Color("#6be35a"), 0.6)
-		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		fill.material_override = fmat
-		fill.position = Vector3(k.x - 0.65, 0.09, k.z + 1.05)
-		add_child(fill)
-		p.track = track
-		p.fill = fill
-		p.fmat = fmat
+		var bar := MeshInstance3D.new()
+		var bq := PlaneMesh.new()
+		bq.size = Vector2(1.4, 0.26)
+		bar.mesh = bq
+		p.bar = ShaderMaterial.new()
+		p.bar.shader = preload("res://scripts/bar.gdshader")
+		p.bar.render_priority = -1
+		bar.material_override = p.bar
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bar.position = Vector3(k.x, 0.06, k.z + 1.05)
+		bar.rotation.y = CAM_YAW
+		add_child(bar)
+		p.track = bar
 		prods.append(p)
 	# pads
 	for t in tiles:
@@ -932,27 +1023,21 @@ const PAD_COLORS := {"prod": Color("#5fbf4a"), "tree": Color("#8f6bd8"), "shop":
 func _make_pad(t: Dictionary) -> void:
 	var root := Node3D.new()
 	add_child(root)
-	var base := _inst(W + "pad.glb", Vector3.ZERO, 1.0)
-	remove_child(base)
-	root.add_child(base)
+	root.rotation.y = CAM_YAW  # square to the screen, so the labels read straight
 	var col: Color = PAD_COLORS[t.kind]
-	var fill := MeshInstance3D.new()
-	var fm := BoxMesh.new()
-	fm.size = Vector3(1.84, 0.02, 1.84)
-	fill.mesh = fm
-	var fmat := _mat(col.lightened(0.15), 0.6)
-	fill.material_override = fmat
-	fill.position.y = 0.07
-	root.add_child(fill)
-	var band := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.84, 0.025, 0.5)
-	band.mesh = bm
-	var bmat := _mat(col, 0.6)
-	band.material_override = bmat
-	band.position = Vector3(0, 0.072, -0.67)
-	root.add_child(band)
-	var title := _flat_label(34, col.darkened(0.72), col.darkened(0.45))
+	var quad := MeshInstance3D.new()
+	var qm := PlaneMesh.new()
+	qm.size = Vector2(2.0, 2.0)
+	quad.mesh = qm
+	var pm := ShaderMaterial.new()
+	pm.shader = preload("res://scripts/pad.gdshader")
+	pm.set_shader_parameter("tint", col)
+	pm.render_priority = -1  # under its own labels
+	quad.material_override = pm
+	quad.position.y = 0.07
+	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(quad)
+	var title := _flat_label(36, Color("#fffaf0"), col.darkened(0.6))
 	title.position = Vector3(0, 0.1, -0.68)
 	root.add_child(title)
 	var price := _flat_label(52, Color("#fffbe8"), Color("#1d6b2a"))
@@ -960,10 +1045,9 @@ func _make_pad(t: Dictionary) -> void:
 	root.add_child(price)
 	root.scale = Vector3.ONE * t.size
 	t.node = root
-	t.fill = fill
 	t.title = title
 	t.price = price
-	t.bmat = bmat
+	t.pmat = pm
 	t.col = col
 	t.aff = true
 	root.visible = false
@@ -985,9 +1069,7 @@ func _flat_label(size: int, c: Color, outline: Color) -> Label3D:
 
 func _draw_pad(t: Dictionary) -> void:
 	var f := clampf(1.0 - t.left / float(t.cost), 0.0, 1.0)
-	t.fill.scale = Vector3(1, 1, maxf(0.001, f))
-	t.fill.position.z = 0.92 - 0.92 * f
-	t.fill.visible = f > 0.0
+	t.pmat.set_shader_parameter("fill", f)
 	t.title.text = rep_label(t) if t.rep else t.label
 	# long names shrink to stay on the pad
 	var tw: float = FONT.get_string_size(t.title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.title.font_size).x
@@ -1293,15 +1375,12 @@ func _step(dt: float) -> void:
 		if not prod_on(ki):
 			continue
 		var full: bool = p.pile.size() >= pile_cap(ki)
-		p.fmat.albedo_color = Color("#ff5a6e") if full else Color("#6be35a")
+		p.bar.set_shader_parameter("tint", Color("#e2483c") if full else Color("#6cc644"))
 		if full:
-			p.fill.scale.x = 1.3
-			p.fill.position.x = k.x - 0.65 + 0.65
+			p.bar.set_shader_parameter("fill", 1.0)
 			continue
 		p.grow += dt
-		var f := clampf(p.grow / grow_time(ki), 0.0, 1.0) * 1.3
-		p.fill.scale.x = maxf(0.001, f)
-		p.fill.position.x = k.x - 0.65 + f * 0.5
+		p.bar.set_shader_parameter("fill", clampf(p.grow / grow_time(ki), 0.0, 1.0))
 		if p.grow >= grow_time(ki):
 			p.grow = 0.0
 			var from := Vector3(k.px + randf_range(-0.3, 0.3), 0.3 if k.has("crop") else 1.2, k.pz + (1.6 if k.has("crop") else 0.0))
@@ -1526,7 +1605,7 @@ func _draw(dt: float) -> void:
 	for i in pile_n:
 		var l := i / 4
 		var c := i % 4
-		mats.append(Transform3D(Basis(Vector3.UP, fmod(c * 0.37, 0.3) - 0.15), Vector3(MONEY.x - 0.34 + (c % 2) * 0.68, 0.06 + l * 0.065, MONEY.y - 0.2 + (c / 2) * 0.4)))
+		mats.append(Transform3D(Basis(Vector3.UP, fmod(c * 0.37, 0.3) - 0.15), Vector3(MONEY.x - 0.34 + (c % 2) * 0.68, 0.14 + l * 0.065, MONEY.y - 0.2 + (c / 2) * 0.4)))
 	for bl in bills_fly:
 		var to: Vector3 = Vector3(player.x, 1.2, player.z) if bl.to is String else bl.to
 		var p: Vector3 = bl.from.lerp(to, bl.t)
@@ -1562,9 +1641,9 @@ func _draw(dt: float) -> void:
 			var aff: bool = cash >= t.left or is_same(t, pad_on)
 			if aff != t.aff:
 				t.aff = aff
-				t.bmat.albedo_color = t.col if aff else t.col.lerp(Color("#6d6a78"), 0.7)
-				t.title.modulate = t.col.darkened(0.72) if aff else Color(t.col.darkened(0.72), 0.55)
-				t.price.modulate = Color("#fffbe8") if aff else Color("#ff9b9b")
+				t.pmat.set_shader_parameter("lit", 1.0 if aff else 0.55)
+				t.title.modulate = Color("#fffaf0") if aff else Color("#fffaf0", 0.9)
+				t.price.modulate = Color("#fffbe8") if aff else Color("#f0e8da")
 				t.price.outline_modulate = Color("#1d6b2a") if aff else Color("#5a1d2a")
 			var pe := _ease_back(t.pop)
 			t.node.visible = true
@@ -1574,13 +1653,14 @@ func _draw(dt: float) -> void:
 			t.node.scale = Vector3(s, maxf(pe, 0.01), s)
 	_draw_arrow()
 	_draw_critters(dt)
+	if mill_wheel:
+		mill_wheel.rotation.z += dt * 0.9
 	if dust:
 		dust.emitting = state == "play" and Vector2(player.vx, player.vz).length() > 2.0
 
 	# production bars visibility
 	for ki in prods.size():
 		prods[ki].track.visible = prod_on(ki)
-		prods[ki].fill.visible = prod_on(ki)
 	# MAX over the stack and STALL FULL over the counter
 	var full: bool = player.stack.size() >= cap()
 	max_lbl.visible = full and state == "play"
@@ -1595,18 +1675,28 @@ func _draw(dt: float) -> void:
 func _camera(dt: float) -> void:
 	if player.is_empty():
 		return
+	# follow the player and look a little ahead; near the fences the view leans back into the yard,
+	# but never by more than CAM_LEAN, so the player always stays well inside the screen
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	for r in _zone_rects_open():
 		lo = Vector2(minf(lo.x, r.position.x), minf(lo.y, r.position.y))
 		hi = Vector2(maxf(hi.x, r.end.x), maxf(hi.y, r.end.y))
-	var mx := 5.5 * zoom
-	var cx := clampf(player.x, lo.x + mx, hi.x - mx) if hi.x - lo.x > mx * 2.0 else (lo.x + hi.x) / 2.0 + 0.7
-	var target := Vector3(cx, 0, clampf(player.z, lo.y + 3.0, 1.6) + 0.3)
+	var mid := (lo + hi) / 2.0
+	var room := ((hi - lo) / 2.0 - CAM_VIEW * zoom).max(Vector2.ZERO)
+	var me := Vector2(player.x, player.z)
+	var look := (me + Vector2(player.vx, player.vz) * 0.22).clamp(mid - room, mid + room)
+	look = look.clamp(me - CAM_LEAN, me + CAM_LEAN)
+	var target := Vector3(look.x, 0, look.y)
+	var rate := 5.0
 	if focus_t > 0.0:
 		focus_t -= dt
+		# show the new area, but hand the camera back as soon as the player walks off
+		if joy.length() > 0.2 and focus_t < 1.5:
+			focus_t = 0.0
 		target = focus
-	cam_t = cam_t.lerp(target, minf(1.0, dt * (2.5 if focus_t > 0.0 else 4.0)))
+		rate = 2.5
+	cam_t = cam_t.lerp(target, 1.0 - exp(-rate * dt))
 	var off := Vector3.ZERO
 	var roll := 0.0
 	if trauma > 0.0:
@@ -2220,6 +2310,7 @@ func _on_card_button(kind: String) -> void:
 func _level_done() -> void:
 	finished = true
 	state = "end"
+	_release_joy()
 	_set_anim(player, "cheer")
 	_feel(0.8, 60)
 	Sfx.play("win")
@@ -2233,37 +2324,49 @@ func _level_done() -> void:
 
 func _time_up() -> void:
 	state = "end"
+	_release_joy()
 	_feel(0.7, 80)
 	Sfx.play("lose")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	_show_card("lose")
 
 # ================================================================ input: floating joystick
+## A new touch always takes the joystick over. If the browser swallowed the end of the last touch
+## (a system gesture, a notification), the old finger must not keep steering for ever.
 func _unhandled_input(event: InputEvent) -> void:
-	if state != "play":
+	if state != "play" or not event is InputEventScreenTouch or not event.pressed:
 		return
-	if event is InputEventScreenTouch:
-		var e := event as InputEventScreenTouch
-		if e.pressed and joy_id < 0:
-			joy_id = e.index
-			joy_origin = e.position
-			joy_base.position = e.position - joy_base.size / 2.0
-			joy_knob.position = (joy_base.size - joy_knob.size) / 2.0
-			joy_base.visible = true
-		elif not e.pressed and e.index == joy_id:
-			joy_id = -1
-			joy = Vector2.ZERO
-			joy_base.visible = false
-	elif event is InputEventScreenDrag:
-		var e := event as InputEventScreenDrag
-		if e.index != joy_id:
-			return
-		var d := e.position - joy_origin
-		var R_ := 70.0
-		if d.length() > R_:
-			d = d.normalized() * R_
-		joy = d / R_
-		joy_knob.position = (joy_base.size - joy_knob.size) / 2.0 + d
+	joy_id = event.index
+	joy_origin = event.position
+	joy = Vector2.ZERO
+	joy_base.visible = true
+	_place_joy(Vector2.ZERO)
+
+## Moves and releases are read before the interface sees them: a finger lifted over a button or a card
+## would otherwise never reach the joystick.
+func _input(event: InputEvent) -> void:
+	if joy_id < 0:
+		return
+	if event is InputEventScreenTouch and not event.pressed and event.index == joy_id:
+		_release_joy()
+	elif event is InputEventScreenDrag and event.index == joy_id:
+		var d: Vector2 = event.position - joy_origin
+		if d.length() > JOY_R:
+			# the ring trails the finger, so a turn answers at once however far the finger has travelled
+			joy_origin = event.position - d.normalized() * JOY_R
+			d = d.normalized() * JOY_R
+		var l := d.length() / JOY_R
+		joy = Vector2.ZERO if l < JOY_DEAD else d.normalized() * (l - JOY_DEAD) / (1.0 - JOY_DEAD)
+		_place_joy(d)
+
+func _place_joy(d: Vector2) -> void:
+	joy_base.position = joy_origin - joy_base.size / 2.0
+	joy_knob.position = (joy_base.size - joy_knob.size) / 2.0 + d
+
+func _release_joy() -> void:
+	joy_id = -1
+	joy = Vector2.ZERO
+	joy_base.visible = false
 
 # ================================================================ test hooks
 func debug_state() -> Dictionary:
