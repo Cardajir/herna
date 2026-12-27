@@ -24,6 +24,7 @@ var order := {}
 var order_t := 14.0
 var car: Node3D
 var car_u := 0.0
+var wheels: Array = []
 var spot: Node3D
 var spot_mat: ShaderMaterial
 # the workshop
@@ -114,7 +115,10 @@ func build() -> void:
 	for d in g.theme.vehicle:
 		var n: Node3D = g._inst(d[0], Vector3(d[1], 0, d[2]), d[3], d[4])
 		n.reparent(car, false)
-	Look.contact_shadow(car, Vector2(5.6, 2.2) if g.theme.vehicle.size() > 1 else Vector2(3.8, 2.2), 0.45, 0.015)
+	if g.theme.has("van_paint"):
+		Look.paint_van(car, g.theme.van_paint[0], g.theme.van_paint[1], g.theme.van_paint[2])
+		wheels = car.find_children("wheel_*", "Node3D", true, false)
+	Look.contact_shadow(car, Vector2(5.6, 2.2) if g.theme.vehicle.size() > 1 else Vector2(4.7, 2.3), 0.5, 0.015)
 	car.visible = false
 
 func _marker(at: Vector2, text: String, col: Color, size: float) -> Array:
@@ -299,6 +303,10 @@ func _step_order(dt: float) -> void:
 	var c: Array = FarmData.ROAD_IN if order.st != "out" else FarmData.ROAD_OUT
 	var p: Vector2 = c[0].bezier_interpolate(c[1], c[2], c[3], u)
 	var d: Vector2 = c[0].bezier_derivative(c[1], c[2], c[3], minf(u, 0.985))
+	var went := Vector2(p.x - car.position.x, p.y - car.position.z).length()
+	if went < 2.0:
+		for w in wheels:
+			w.rotate_object_local(Vector3.BACK, went / 0.3)
 	car.position = Vector3(p.x, 0.0, p.y)
 	car.rotation.y = atan2(d.y, -d.x)
 	if order.st != "wait":
@@ -353,7 +361,7 @@ func _order_out(ok: bool) -> void:
 func car_slot(i: int) -> Vector3:
 	# four columns by two rows on the trailer; the van just swallows the goods
 	if g.theme.vehicle.size() < 2:
-		return car.transform * Vector3(1.5, 0.9, 0.0)
+		return car.transform * Vector3(2.0, 0.9, 0.0)
 	return car.transform * Vector3(0.95 + (i / 2 % 4) * 0.52, 0.71 + (i / 8) * g.STEP * 0.8, -0.3 + (i % 2) * 0.6)
 
 ## True while the player stands at a waiting vehicle; the camera then shows both.

@@ -254,7 +254,7 @@ const REAL := {
 	"planter_tree.glb": ["jacaranda_tree", 3.2, 60.0],
 	"rock.glb": ["boulder_01", 0.75, 0.0], "lamp.glb": ["street_lamp_01", 3.6, 0.0],
 	"bench.glb": ["painted_wooden_bench", 0.9, 0.0], "chicken.glb": ["chicken", 0.52, 180.0],
-	"car.glb": ["coupe", 1.2, 90.0],
+	"car.glb": ["coupe", 1.2, 90.0], "van.glb": ["van", 2.05, 0.0],
 }
 static var _real_h := {}
 
@@ -271,6 +271,27 @@ static func car_mat(part: String, paint: Color) -> Material:
 		"head": return pbr(Color("#f2f5ff"), {"grain": false, "emission": Color("#e8f0ff"), "emission_energy": 0.8})
 		"tail": return pbr(Color("#8a0d0d"), {"grain": false, "emission": Color("#ff1a10"), "emission_energy": 0.7})
 	return pbr(Color("#17181b"), {"grain": false})
+
+## Dresses the delivery van (assets/tools/van.py): paint, the colour of its stripe and the lettering.
+static func paint_van(root: Node, paint: Color, stripe: Color, lettering: String) -> void:
+	var sign := StandardMaterial3D.new()
+	sign.albedo_texture = load(TEX_DIR + lettering + ".png")
+	sign.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	sign.alpha_scissor_threshold = 0.5
+	sign.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sign.roughness = 0.4
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var part: String = m.mesh.surface_get_material(i).resource_name
+			var mat: Material
+			match part:
+				"decal": mat = sign
+				"livery": mat = car_mat("body", stripe)
+				"amber": mat = pbr(Color("#d9780f"), {"grain": false, "spec": 0.5})
+				"plate": mat = pbr(Color("#dcdcd4"), {"grain": false})
+				_: mat = car_mat(part, paint)
+			m.set_surface_override_material(i, mat)
 
 ## The photo-scanned stand-in for a Sculta model path, or null when there is none (or in toon mode).
 static func real_for(path: String) -> Node3D:

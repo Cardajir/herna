@@ -48,6 +48,7 @@ Models come from three places, all listed with their licences in `LICENSES.md`:
 - **The farm**: buildings, trees, crops, crates and the tractor of level 1 are built by `assets/tools/farm_models.py` (Blender `bpy`): every board has UVs in metres
   for the photo textures of `Look.SURFACES`, ambient occlusion sits in the vertex colours, and all leaves share one atlas (`assets/tools/leaf_atlas.py`) drawn by
   `scripts/foliage.gdshader`. Run `python3 assets/tools/farm_models.py assets/models/world [name ...]`. The ground is one plane, `scripts/farm_ground.gdshader`, over a map painted by `farm.gd`.
+- **The delivery van** of the deli and the diner: `python3 assets/tools/van.py assets/models/real/van.glb assets/textures` (Blender `bpy`) builds the model and the lettering; paint per business is `van_paint` in `data.gd`.
 - **[Sculta](https://github.com/wrong-nebula/sculta)**: goods, crops, machines and the rest of the scenery, from `assets/sculta/gen_world.py`.
   Run `python3 assets/sculta/gen_world.py assets/models/world` (set `ONLY=<name>` to rebuild one model, `RENDER=1` for previews).
 
