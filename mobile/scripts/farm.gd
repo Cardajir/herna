@@ -870,7 +870,7 @@ func _pop_out(n: Node3D, delay: float) -> void:
 	tw.tween_callback(n.queue_free)
 
 func _zoom_goal() -> float:
-	return 1.17 + 0.07 * (zone_open.size() - 1)
+	return 1.0 + 0.05 * (zone_open.size() - 1)
 
 func _open_zone(id: String, anim: bool) -> void:
 	zone_open[id] = true
