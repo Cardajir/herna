@@ -1,6 +1,6 @@
 ## Farm Rush (mobile). Walk with a floating joystick, goods stack on your back at the fields or
 ## machines, customers buy at the counter, grab the cash and spend it on pads.
-## Goal of every level: serve GOAL customers before the clock runs out.
+## Every level has three goals (scripts/farm_life.gd). The clock never ends a level, it only decides the stars.
 extends Node3D
 
 const FONT := preload("res://assets/fonts/Rubik-ExtraBold.ttf")
@@ -47,6 +47,7 @@ var served := 0
 var t_left := 0.0
 var state := "loading"
 var finished := false
+var life: Node # goals, orders, workshop, events and lasting upgrades
 
 # ---------------------------------------------------------------- world
 var cam: Camera3D
@@ -99,8 +100,6 @@ var ui: CanvasLayer
 var cash_lbl: Label
 var clock_lbl: Label
 var clock_panel: PanelContainer
-var goal_lbl: Label
-var goal_bar: ProgressBar
 var hint_lbl: Label
 var joy_base: Panel
 var joy_knob: Panel
@@ -124,11 +123,17 @@ func _ready() -> void:
 	pay_mul = FarmData.pay_for(lvl)
 	TIME = FarmData.time_for(lvl)
 	GOAL = FarmData.goal_for(lvl)
+	life = preload("res://scripts/farm_life.gd").new()
+	life.g = self
+	add_child(life)
+	life.load_progress(prog)
+	life.setup()
 	_setup_economy()
 	_restore()
 	_build_env()
 	_build_ground()
 	_build_world()
+	life.build()
 	_build_ui()
 	player = _make_char(theme.player)
 	player.x = 1.6
@@ -215,13 +220,13 @@ func rep_label(r: Dictionary) -> String:
 	return "%s Lv %d" % [r.name, r.lv + (2 if r.has("ki") else 1)]
 
 func cap() -> int:
-	return 10 if has("bag") else 5
+	return (10 if has("bag") else 5) + life.perk("basket")
 
 func run_speed() -> float:
-	return 5.6 if has("boots") else 4.3
+	return (5.6 if has("boots") else 4.3) * (1.0 + 0.05 * life.perk("shoes"))
 
 func price_of(ki: int) -> int:
-	return int(round(kinds[ki].price * (1.0 + 0.25 * lv("shop"))))
+	return int(round(kinds[ki].price * (1.0 + 0.25 * lv("shop")) * (1.0 + 0.06 * life.perk("fame")) * (1.5 if life.rush() else 1.0)))
 
 func lanes() -> int:
 	return 2 if has("stall") else 1
@@ -233,7 +238,10 @@ func prod_on(ki: int) -> bool:
 	return zone_open.has(kinds[ki].zone)
 
 func grow_time(ki: int) -> float:
-	return kinds[ki].grow * pow(0.8, lv("p%d" % ki))
+	return kinds[ki].grow * pow(0.8, lv("p%d" % ki)) * pow(0.93, life.perk("water"))
+
+func helper_speed() -> float:
+	return 3.4 * (1.0 + 0.1 * life.perk("crew"))
 
 func pile_cap(ki: int) -> int:
 	return 10 + lv("p%d" % ki) * 2
@@ -261,11 +269,13 @@ func _restore() -> void:
 		r.cost = rep_cost(r)
 		r.left = r.cost
 	if not ok:
+		cash = round(25.0 * cost_mul * life.perk("savings"))
 		return
+	life.restore(s.get("life", {}))
 	cash = float(s.get("cash", 0))
 	earned = float(s.get("earned", 0))
 	served = int(s.get("served", 0))
-	if float(s.get("t_left", 0)) > 5.0:
+	if s.has("t_left"):
 		t_left = float(s.t_left)
 	for id in s.get("bought", []):
 		bought[id] = true
@@ -293,7 +303,7 @@ func _persist() -> void:
 		rl[r.id] = r.lv
 		rleft[r.id] = r.left if r.left < r.cost else 0
 	_save_json(SAVE_PATH, {"ver": 2, "lvl": lvl, "theme": theme.id, "cash": cash, "earned": earned, "served": served, "t_left": t_left,
-		"bought": bought.keys(), "partial": partial, "rep": rl, "rep_left": rleft})
+		"bought": bought.keys(), "partial": partial, "rep": rl, "rep_left": rleft, "life": life.save_state()})
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT] and joy_base:
@@ -596,6 +606,8 @@ func _build_ground() -> void:
 	# soil beds for the veggie farm
 	if theme.yard == "dirt":
 		for k in kinds:
+			if not k.has("crop"):
+				continue
 			var bed := Node3D.new()
 			add_child(bed)
 			var soil := _inst(W + "soil_bed.glb", Vector3.ZERO)
@@ -926,6 +938,7 @@ func _open_zone(id: String, anim: bool) -> void:
 			if p.has("machine"):
 				p.machine.visible = true
 				p.ms = -0.8 if anim else 1.0
+	life.zone_opened(anim)
 	_rebuild_fences(anim)
 	_spawn_critters(id, 5 if theme.critter_kind == "walk" else 6)
 	if anim:
@@ -945,7 +958,7 @@ func _build_world() -> void:
 	decor_crates = [_inst(first_item, Vector3(4.4, 0, 4.0), 0.9, 18), _inst(first_item, Vector3(5.4, 0, 4.1), 0.9, -10),
 		_inst(first_item, Vector3(4.9, 0.32, 4.0), 0.9, 5)]
 	_inst(W + "money_tray.glb", Vector3(MONEY.x, 0.03, MONEY.y), 1.0, 0.0)
-	var sign := _inst(W + "sign_board.glb", Vector3(-3.6, 0, 5.4), 0.8, 0.0)
+	var sign := _inst(W + "sign_board.glb", Vector3(-7.0, 0, 8.6), 0.8, 0.0)
 	var title := Label3D.new()
 	title.text = theme.name
 	title.font = FONT
@@ -989,7 +1002,7 @@ func _build_world() -> void:
 				for c in 6:
 					p.cells.append({"x": k.px - 1.4 + c * 0.56 + randf_range(-0.05, 0.05), "z": k.pz - 1.4 + r * 0.56 + randf_range(-0.05, 0.05), "ry": randf() * TAU,
 						"s": 1.0 if prod_on(ki) else 0.0, "ph": randf() * 6.0})
-		else:
+		elif k.has("machine"):
 			var m := _inst(k.machine, Vector3(k.px, 0, k.pz), 0.9, 0.0)
 			m.visible = prod_on(ki)
 			p.machine = m
@@ -1196,12 +1209,15 @@ func _item_target(it: Dictionary) -> Vector3:
 		"hands": return _hold_slot(w.ch, w.i)
 		"table": return _table_slot(w.i)
 		"cust": return _hold_pos(w.c, w.c.held, w.i)
+		"car": return life.car_slot(w.i)
+		"trough": return Vector3(FarmData.TROUGH.x, 0.7, FarmData.TROUGH.y)
 	return it.pos
 
 func _item_yaw(it: Dictionary) -> float:
 	match it.where.type:
 		"hands": return it.where.ch.yaw
 		"cust": return it.where.c.yaw
+		"car": return life.car.rotation.y
 	return 0.0
 
 func _move_item(it: Dictionary, where: Dictionary) -> void:
@@ -1213,6 +1229,8 @@ func _pick(ch: Dictionary, mx: int) -> bool:
 	for ki in kinds.size():
 		var p: Dictionary = prods[ki]
 		if not prod_on(ki) or p.pile.is_empty() or ch.stack.size() >= mx:
+			continue
+		if ch.has("mode") and p.pile.size() <= life.reserve(ki):
 			continue
 		if not _near(ch, kinds[ki].x, kinds[ki].z, 1.45):
 			continue
@@ -1285,6 +1303,7 @@ func _unlock(t: Dictionary) -> void:
 		t.left = float(t.cost)
 		_draw_pad(t)
 		_feel(0.4, 25)
+		_update_goal()
 		_persist()
 		return
 	bought[t.id] = true
@@ -1376,12 +1395,11 @@ func _step(dt: float) -> void:
 		Sfx.run(0.0)
 		return
 	t_left -= dt
-	clock_lbl.text = "%d:%02d" % [int(maxf(0, t_left)) / 60, int(maxf(0, t_left)) % 60]
-	if t_left < 60.0:
+	_show_clock()
+	if t_left > 0.0 and t_left < 60.0:
 		clock_lbl.add_theme_color_override("font_color", RED if fmod(time, 1.0) < 0.6 else INK)
-	if t_left <= 0.0 and not finished:
-		_time_up()
-		return
+	elif t_left <= 0.0 and t_left + dt > 0.0:
+		_time_over()
 	# produce
 	for ki in kinds.size():
 		var k: Dictionary = kinds[ki]
@@ -1393,15 +1411,21 @@ func _step(dt: float) -> void:
 		if full:
 			p.bar.set_shader_parameter("fill", 1.0)
 			continue
+		if life.blocked(ki) or (k.has("feed") and not life.can_make()):
+			continue
 		p.grow += dt
 		p.bar.set_shader_parameter("fill", clampf(p.grow / grow_time(ki), 0.0, 1.0))
 		if p.grow >= grow_time(ki):
 			p.grow = 0.0
 			var from := Vector3(k.px + randf_range(-0.3, 0.3), 0.3 if k.has("crop") else 1.2, k.pz + (1.6 if k.has("crop") else 0.0))
+			if k.has("feed"):
+				from = Vector3(FarmData.TROUGH.x - 0.6, 1.2, FarmData.TROUGH.y - 0.4)
 			var it := {"k": ki, "pos": from, "from": from, "t": 0.0, "s": 0.0, "where": {"type": "pile", "ki": ki, "i": p.pile.size()}}
 			p.pile.append(it)
 			items.append(it)
 			p.bump = 1.0
+			if k.has("feed"):
+				life.made()
 	# player
 	var rg := Vector2(-FWD.y, FWD.x)
 	var mv := rg * joy.x - FWD * joy.y
@@ -1451,6 +1475,9 @@ func _step(dt: float) -> void:
 		_draw_pad(t)
 		if t.left <= 0.0:
 			_unlock(t)
+	life.step(dt)
+	if state != "play":
+		return
 	# helpers
 	for h in helpers:
 		_helper_ai(h, dt)
@@ -1460,7 +1487,7 @@ func _step(dt: float) -> void:
 	var qmax := mini(14, 5 + lv("ads") * 2)
 	if spawn_t <= 0 and queued.size() < qmax:
 		_spawn_customer()
-		spawn_t = (1.0 + randf() * 0.6) * pow(0.86, lv("ads")) * (0.75 if has("zone_e") else 1.0)
+		spawn_t = (1.0 + randf() * 0.6) * pow(0.86, lv("ads")) * (0.75 if has("zone_e") else 1.0) * (0.5 if life.rush() else 1.0)
 	for i in queued.size():
 		var c: Dictionary = queued[i]
 		var q := _qpos(i)
@@ -1491,15 +1518,13 @@ func _step(dt: float) -> void:
 			Sfx.play("register", 1.0 + (0.12 if c.vip else 0.0))
 			_float_text(Vector3(c.x, 2.4 + c.got * 0.3, c.z), ("VIP +$%d" if c.vip else "+$%d") % c.bought, Color("#ffd23f") if c.vip else Color("#8cff7a"), 28 + mini(10, c.got * 3))
 			_update_goal()
-			if served >= GOAL and not finished:
-				_level_done()
 	for i in range(customers.size() - 1, -1, -1):
 		var c: Dictionary = customers[i]
 		if c.st != "leave":
 			continue
-		if c.leg == 0 and _walk_to(c, -1.2, 5.6, dt, 3.2):
+		if c.leg == 0 and _walk_to(c, 0.7, 6.8, dt, 3.2):
 			c.leg = 1
-		elif c.leg == 1 and _walk_to(c, -10.0, 9.0, dt, 3.2):
+		elif c.leg == 1 and _walk_to(c, 0.2, 13.0, dt, 3.2):
 			for h in c.held:
 				items.erase(h)
 			_free_char(c)
@@ -1537,7 +1562,7 @@ func _step(dt: float) -> void:
 
 func _helper_ai(h: Dictionary, dt: float) -> void:
 	if h.mode == "collect":
-		var ok := func(ki: int) -> bool: return ki >= 0 and prod_on(ki) and not prods[ki].pile.is_empty()
+		var ok := func(ki: int) -> bool: return ki >= 0 and prod_on(ki) and prods[ki].pile.size() > life.reserve(ki)
 		if not ok.call(h.tk):
 			h.tk = -1
 			var best := -1e9
@@ -1557,7 +1582,7 @@ func _helper_ai(h: Dictionary, dt: float) -> void:
 			var tz: float = k.z + 0.8
 			var d := Vector2(tx - h.x, tz - h.z)
 			var l := d.length()
-			_move_char(h, d.x / l if l > 0.2 else 0.0, d.y / l if l > 0.2 else 0.0, 3.4, dt)
+			_move_char(h, d.x / l if l > 0.2 else 0.0, d.y / l if l > 0.2 else 0.0, helper_speed(), dt)
 			h.pt -= dt
 			if h.pt <= 0 and _pick(h, 4):
 				h.pt = 0.15
@@ -1567,7 +1592,7 @@ func _helper_ai(h: Dictionary, dt: float) -> void:
 		var dp := DROP2 if (has("stall") and table_stack.size() >= 24) else DROP
 		var d := Vector2(dp.x + h.off * 0.6 - h.x, dp.y - 0.2 - h.z)
 		var l := d.length()
-		_move_char(h, d.x / l if l > 0.5 else 0.0, d.y / l if l > 0.5 else 0.0, 3.4, dt)
+		_move_char(h, d.x / l if l > 0.5 else 0.0, d.y / l if l > 0.5 else 0.0, helper_speed(), dt)
 		h.pt -= dt
 		if h.pt <= 0 and _drop(h):
 			h.pt = 0.12
@@ -1606,7 +1631,7 @@ func _draw(dt: float) -> void:
 			continue
 		counts[it.k] = n + 1
 		var sc: float = 0.3 + it.s * 0.7 if it.s < 1.0 else 1.0
-		if it.where.type == "hands" or it.where.type == "cust":
+		if it.where.type in ["hands", "cust", "car", "trough"]:
 			sc *= lerpf(1.0, HOLD_SIZE, clampf(it.t, 0.0, 1.0))
 		var tr := Transform3D(Basis(Vector3.UP, _item_yaw(it)).scaled(Vector3.ONE * sc), it.pos)
 		for mi in item_mm[it.k]:
@@ -1627,6 +1652,7 @@ func _draw(dt: float) -> void:
 		var p: Vector3 = bl.from.lerp(to, bl.t)
 		p.y += sin(bl.t * PI) * 1.3
 		mats.append(Transform3D(Basis.from_euler(Vector3(bl.r + bl.t * 6.0, bl.r, 0)).scaled(Vector3.ONE * 0.8), p))
+	mats.append_array(life.note_transforms())
 	for mi in bill_mm:
 		var mm: MultiMesh = mi.multimesh
 		var local: Transform3D = mi.get_meta("local")
@@ -1667,6 +1693,7 @@ func _draw(dt: float) -> void:
 			var on := _near(player, t.x, t.z, 0.95 * t.size)
 			var s: float = (1.06 + sin(time * 12.0) * 0.02 if on else (1.0 + sin(time * 3.0) * 0.025 if t.aff else 0.9)) * t.size * pe
 			t.node.scale = Vector3(s, maxf(pe, 0.01), s)
+	life.draw(dt)
 	_draw_arrow()
 	_draw_critters(dt)
 	if mill_wheel:
@@ -1703,6 +1730,8 @@ func _camera(dt: float) -> void:
 	var me := Vector2(player.x, player.z)
 	var look := (me + Vector2(player.vx, player.vz) * 0.22).clamp(mid - room, mid + room)
 	look = look.clamp(me - CAM_LEAN, me + CAM_LEAN)
+	if life.loading():
+		look = FarmData.LOAD + Vector2(-0.3, 1.5)  # show the vehicle outside the fence, too
 	var target := Vector3(look.x, 0, look.y)
 	var rate := 5.0
 	if focus_t > 0.0:
@@ -1744,6 +1773,11 @@ func _draw_arrow() -> void:
 				h = 2.6
 			elif pile_amount > 0:
 				tgt = MONEY
+		else:
+			var a = life.arrow_target()
+			if a != null:
+				tgt = a[0]
+				h = a[1]
 		if tgt == null:
 			var best = null
 			for t in _active_pads():
@@ -2020,33 +2054,7 @@ func _build_ui() -> void:
 	clock_panel.add_child(clock_box)
 	clock_panel.custom_minimum_size = Vector2(120, 0)
 	row.add_child(clock_panel)
-	# goal: one slim card with a progress bar
-	var gp := _chip()
-	gp.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	gp.offset_left = -200
-	gp.offset_right = 200
-	gp.offset_top = top_pad + 104
-	var gst: StyleBoxFlat = gp.get_theme_stylebox("panel")
-	gst.content_margin_top = 10
-	gst.content_margin_bottom = 14
-	var gb := VBoxContainer.new()
-	gb.add_theme_constant_override("separation", 8)
-	goal_lbl = _label("", 22, INK)
-	goal_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	gb.add_child(goal_lbl)
-	goal_bar = ProgressBar.new()
-	goal_bar.show_percentage = false
-	goal_bar.custom_minimum_size = Vector2(0, 12)
-	var bg := _style(Color("#e8ebf0"), 6, false)
-	bg.content_margin_top = 0
-	bg.content_margin_bottom = 0
-	var fg := _style(GREEN, 6, false)
-	goal_bar.add_theme_stylebox_override("background", bg)
-	goal_bar.add_theme_stylebox_override("fill", fg)
-	goal_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gb.add_child(goal_bar)
-	gp.add_child(gb)
-	root.add_child(gp)
+	life.build_ui(root, top_pad + 104)
 	# hint toast at the bottom
 	var hp := _chip(Color(INK, 0.86))
 	hp.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -2123,10 +2131,21 @@ func _money(v: int) -> String:
 	return s + out
 
 func _update_goal() -> void:
-	goal_lbl.text = "%d of %d customers served" % [mini(served, GOAL), GOAL]
-	goal_bar.max_value = GOAL
-	goal_bar.value = mini(served, GOAL)
-	clock_lbl.text = "%d:%02d" % [int(t_left) / 60, int(t_left) % 60]
+	_show_clock()
+	life.refresh()
+
+## Counts down to zero, then up: extra time costs stars, never the level.
+func _show_clock() -> void:
+	var t := absi(int(t_left))
+	clock_lbl.text = ("+%d:%02d" if t_left < 0.0 else "%d:%02d") % [t / 60, t % 60]
+
+func _time_over() -> void:
+	clock_lbl.add_theme_color_override("font_color", MUTED)
+	Sfx.play("lose")
+	_hint("Time is up. Keep going, you just get fewer stars", 5.0)
+
+func stars_now() -> int:
+	return 3 if t_left > 0.0 else (2 if t_left > -TIME * 0.5 else 1)
 
 func _float_text(world: Vector3, text: String, c: Color, size := 30) -> void:
 	var l := _label(text, size, c, true, true)
@@ -2158,7 +2177,7 @@ func _banner(title: String, sub: String) -> void:
 	ui.add_child(p)
 	p.reset_size()
 	var vw := get_viewport().get_visible_rect().size.x
-	var y := 250.0
+	var y := 372.0
 	p.position = Vector2((vw - p.size.x) / 2.0, y - 30)
 	p.modulate.a = 0.0
 	var tw := create_tween()
@@ -2232,21 +2251,15 @@ func _show_card(kind: String, info := {}) -> void:
 		"ready":
 			cap = "Level %d" % lvl
 			title = theme.name
-			body = "Drag anywhere to walk. Carry goods to the counter, pick up the cash and spend it to grow your business."
-			stats = [["Goal", "%d customers" % GOAL], ["Time", "%d:%02d" % [int(t_left) / 60, int(t_left) % 60]]]
+			body = "Meet all three goals. Finish before the clock runs out for 3 stars."
+			for q in life.goals:
+				stats.append([life.goal_text(q), "%d / %d" % [mini(life.have(q), q.n), q.n]])
 			btn = "Play" if served == 0 else "Continue"
 		"win":
 			cap = "Level %d complete" % lvl
 			title = "Well done!"
-			stats = [["Time used", info.get("used", "")], ["Next", info.get("next", "")]]
+			stats = [["Time used", info.get("used", "")], ["Stars earned", "+%d" % life.stars_won], ["Next", info.get("next", "")]]
 			btn = "Next level"
-		"lose":
-			cap = "Level %d" % lvl
-			title = "Time's up"
-			body = "Hire helpers and upgrade your goods earlier to keep the line moving."
-			stats = [["Served", "%d of %d" % [served, GOAL]], ["Goal", "%d customers" % GOAL]]
-			btn = "Try again"
-			btn_col = INK
 	var cl := _label(cap, 22, MUTED, false)
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	vb.add_child(cl)
@@ -2282,6 +2295,14 @@ func _show_card(kind: String, info := {}) -> void:
 		b.add_theme_stylebox_override(s, bs)
 	b.custom_minimum_size = Vector2(0, 100)
 	b.pressed.connect(_on_card_button.bind(kind))
+	var grow := UI.button("Grow your farm   %d" % life.stars, GOLD, INK, 88)
+	grow.icon = life.star_icon()
+	for c in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+		grow.add_theme_color_override(c, INK)
+	grow.pressed.connect(func() -> void:
+		Sfx.play("click")
+		life.show_perks(func() -> void: grow.text = "Grow your farm   %d" % life.stars))
+	vb.add_child(grow)
 	vb.add_child(b)
 	# dim the game behind the sheet
 	var dim := ColorRect.new()
@@ -2319,7 +2340,8 @@ func _on_card_button(kind: String) -> void:
 		"ready":
 			_close_card()
 			state = "play"
-			_hint("Follow the arrow to start", 5.0)
+			_hint("Drag anywhere to walk, follow the arrow", 5.0)
+			life.refresh()
 		_:
 			get_tree().reload_current_scene()
 
@@ -2327,24 +2349,18 @@ func _level_done() -> void:
 	finished = true
 	state = "end"
 	_release_joy()
+	life.level_over()
 	_set_anim(player, "cheer")
 	_feel(0.8, 60)
 	Sfx.play("win")
 	_confetti(Vector3(player.x, 1.5, player.z), 120)
 	var used := TIME - t_left
-	var stars := 3 if t_left > TIME * 0.35 else (2 if t_left > TIME * 0.12 else 1)
-	_save_json(PROG_PATH, {"lvl": lvl + 1})
+	var stars := stars_now()
+	life.add_stars(stars)
+	life.save_progress(lvl + 1)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	var next_name: String = FarmData.THEMES[lvl % FarmData.THEMES.size()].name
 	_show_card("win", {"stars": stars, "used": "%d:%02d" % [int(used) / 60, int(used) % 60], "next": next_name})
-
-func _time_up() -> void:
-	state = "end"
-	_release_joy()
-	_feel(0.7, 80)
-	Sfx.play("lose")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
-	_show_card("lose")
 
 # ================================================================ input: floating joystick
 ## A new touch always takes the joystick over. If the browser swallowed the end of the last touch

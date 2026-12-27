@@ -18,7 +18,10 @@ MATS = {  # name: colour, roughness, metal
     'dark': ((.03, .025, .02), 1, 0), 'rope': ((.55, .42, .24), .95, 0), 'canvas_red': ((.42, .03, .025), .9, 0),
     'canvas_white': ((.66, .62, .54), .9, 0), 'field_stone': ((.45, .42, .38), .95, 0), 'tree_bark': ((.23, .16, .11), .95, 0),
     'fruit_tomato': ((.62, .035, .02), .22, 0), 'fruit_carrot': ((.78, .24, .03), .5, 0), 'fruit_potato': ((.50, .34, .18), .85, 0),
-    'fruit_stem': ((.12, .24, .05), .7, 0), 'fruit_pumpkin': ((.55, .15, .012), .5, 0), 'iron_dark': ((.05, .05, .055), .5, 0)}
+    'fruit_stem': ((.12, .24, .05), .7, 0), 'fruit_pumpkin': ((.55, .15, .012), .5, 0), 'iron_dark': ((.05, .05, .055), .5, 0),
+    'milk': ((.80, .78, .72), .18, 0), 'bread': ((.60, .33, .11), .8, 0), 'bread_cut': ((.74, .60, .38), .9, 0), 'lettuce': ((.16, .34, .05), .6, 0),
+    'cheese_slice': ((.78, .45, .05), .5, 0), 'ham_slice': ((.62, .22, .19), .5, 0), 'carton_red': ((.55, .05, .04), .7, 0), 'carton_white': ((.76, .73, .66), .7, 0),
+    'crow_black': ((.022, .022, .028), .45, 0), 'crow_beak': ((.05, .048, .045), .4, 0)}
 
 class Model:
     def __init__(s):
@@ -612,7 +615,96 @@ def pumpkins():
         for i in range(3): m.leaf('dock', (x + r * .9 * math.cos(i * 2 + x), y + r * .9 * math.sin(i * 2 + x), .02), i * 2 + x, .5, .3, .24, bend=.7)
     m.save('pumpkins', reach=.4)
 
-BUILD = dict(barn=barn, silo=silo, stall_farm=stall_farm, fence_farm=fence_farm, hay=hay, chicken_coop=chicken_coop, windmill=windmill, windmill_wheel=windmill_wheel, tractor=tractor, scarecrow=scarecrow, sign_board=sign_board, well=well,
+def f_milk(m, W, D):
+    """Glass bottles full of milk, with red foil caps."""
+    for i in range(4):
+        for j in range(3):
+            x, y = -.25 + i * .167, -.165 + j * .165
+            m.lathe([(1e-4, 0), (.062, .004), (.066, .03), (.066, .2), (.05, .255), (.03, .29), (.03, .325)], (x, y, .035), 'milk', seg=10, tone=R.uniform(.95, 1.05))
+            m.lathe([(.034, 0), (.036, .03), (1e-4, .034)], (x, y, .35), 'carton_red', seg=10)
+
+def plate_sandwich():
+    """Four toasted sandwiches, cut corner to corner, on a wooden board."""
+    m = Model(); m.board((.66, .56, .035), (0, 0, .02), 'new_board', bevel=.012)
+    def wedge(x, y, a, z0):
+        M = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(a, 4, 'Z')
+        z = z0
+        for mat, h, k in (('bread', .04, 1), ('lettuce', .012, 1.1), ('cheese_slice', .016, 1.05), ('ham_slice', .022, 1.04), ('bread', .04, 1)):
+            r = .125 * k; q = [(-r, -r), (r, -r), (-r, r)]
+            v = [M @ Vector((x_, y_, zz)) for zz in (z, z + h) for x_, y_ in q]
+            m.add(v, [(3, 4, 5), (2, 1, 0), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], [[(0, 0), (.1, 0), (.1, .1)]] * 2 + [[(0, 0), (.1, 0), (.1, .1), (0, .1)]] * 3, mat, tone=R.uniform(.92, 1.08))
+            if mat == 'bread':   # the crumb shows on the cut side
+                a_, b_ = q[1], q[2]; o = .002
+                m.add([M @ Vector((a_[0] * .9 + o + .005, a_[1] * .9 + o + .005, z + .006)), M @ Vector((b_[0] * .9 + o + .005, b_[1] * .9 + o + .005, z + .006)), M @ Vector((b_[0] * .9 + o + .005, b_[1] * .9 + o + .005, z + h - .006)), M @ Vector((a_[0] * .9 + o + .005, a_[1] * .9 + o + .005, z + h - .006))],
+                      [(0, 1, 2, 3)], [[(0, 0), (.1, 0), (.1, .1), (0, .1)]], 'bread_cut')
+            z += h
+    for i, (x, y) in enumerate(((-.15, -.12), (.15, -.12), (-.15, .13), (.15, .13))):
+        wedge(x - .012, y - .012, i * .3, .04); wedge(x + .02, y + .02, math.pi + i * .3, .04)
+    m.save('plate_sandwich', reach=.2, ao=.7, floor=.45)
+
+def lunch_box():
+    """A striped takeaway carton with a folded top and a handle."""
+    m = Model()
+    for i in range(8):
+        x = -.245 + i * .07; mat = 'carton_red' if i % 2 else 'carton_white'
+        m.board((.07, .42, .3), (x, 0, .16), mat, bevel=0, tone=1)
+    for y in (-1, 1): m.board((.56, .235, .012), (0, y * .105, .345), 'carton_white', rot=(-y * .42, 0, 0), bevel=0, tone=1)
+    m.board((.3, .02, .1), (0, 0, .43), 'carton_red', bevel=.004, tone=1); m.board((.16, .024, .035), (0, 0, .435), 'dark', bevel=0, tone=1)
+    m.lathe([(.075, 0), (.07, .003), (1e-4, .004)], (0, -.211, .17), 'cheese_slice', seg=16, rot=(1.571, 0, 0))
+    m.save('lunch_box', reach=.2, ao=.6, floor=.5)
+
+def trough():
+    """A feeding trough of rough boards on trestles, half full of greens."""
+    m = Model(); L = 1.9
+    for e in (-1, 1):
+        for k in range(2): m.board((L, .03, .17), (0, e * (.17 + k * .055), .42 + k * .15), 'old_board', rot=(-e * .35, 0, 0), cuts=3)
+        m.board((.04, .52, .34), (e * (L / 2 - .02), 0, .47), 'old_board')
+        for y in (-1, 1): m.board((.08, .08, .62), (e * .7, y * .22, .3), 'old_board', rot=(y * .22, 0, 0))
+        m.board((.07, .6, .07), (e * .7, 0, .2), 'old_board')
+    m.board((L, .3, .03), (0, 0, .34), 'old_board', cuts=2)
+    m.board((L - .08, .4, .05), (0, 0, .47), 'straw', bevel=.02)
+    for i in range(46):
+        x, y = R.uniform(-.85, .85), R.uniform(-.15, .15)
+        m.leaf(('dock', 'frond', 'nettle')[i % 3], (x, y, .48), R.random() * 6.28, R.uniform(.2, .9), .22, .16, bend=.7, up=(x, y, 0), tone=R.uniform(.7, 1.1))
+    m.save('trough', reach=.4, ao=.8)
+
+def cart():
+    """A two-wheeled farm trailer; the drawbar points to -x, the load goes on the bed at 0.72 m."""
+    m = Model(); q = (1.571, 0, 0); L, B, H = 2.3, 1.36, .66
+    for i in range(8): m.board((L, B / 8 - .008, .04), (0, -B / 2 + B / 8 * (i + .5), H), 'old_board', cuts=3)
+    for y in (-.4, .4): m.board((L, .09, .11), (0, y, H - .08), 'iron_dark', bevel=.01, tone=1)
+    for e in (-1, 1):
+        for k in range(2): m.board((L, .03, .13), (0, e * B / 2, H + .1 + k * .15), 'paint_green', cuts=3, tone=R.uniform(.9, 1.1)); m.board((.03, B, .13), (e * L / 2, 0, H + .1 + k * .15), 'paint_green', tone=R.uniform(.9, 1.1))
+        for x in (-1.08, 0, 1.08): m.board((.06, .035, .34), (x, e * (B / 2 + .03), H + .15), 'iron_dark', tone=1.2)
+        r, w = .4, .2; y = e * .78
+        m.lathe([(r * .6, -w / 2), (r * .92, -w / 2), (r, -w * .35), (r, w * .35), (r * .92, w / 2), (r * .6, w / 2), (r * .6, -w / 2)], (.25, y, r), 'tyre_rubber', seg=24, rot=q, smooth=False)
+        for s_ in (-1, 1): m.lathe([(r * .6, 0), (r * .5, -.02), (r * .2, -.02), (1e-4, .03)], (.25, y + s_ * w * .38, r), 'paint_yellow', seg=18, rot=(-s_ * 1.571, 0, 0))
+        beam(m, (-1.12, e * .36, H - .08), (-1.95, 0, .56), .07, 'iron_dark')
+    m.lathe([(.045, -.78), (.045, .78)], (.25, 0, .4), 'iron_dark', seg=8, rot=q)
+    m.save('cart', reach=.5, ao=.8)
+
+def crow(name, spread):
+    """A carrion crow facing -y, on the ground or with open wings."""
+    m = Model(); b = 'crow_black'
+    m.lathe([(1e-4, -.2), (.045, -.17), (.085, -.07), (.09, .03), (.065, .12), (.03, .17), (1e-4, .18)], (0, .02, .17), b, seg=12, rot=(1.571 - .25, 0, 0), scale=(.95, .95, 1), tone=1.1)
+    m.lathe(ball(.055, 7), (0, -.17, .245), b, seg=12, tone=1.2)
+    m.lathe([(.024, 0), (.016, .035), (1e-4, .075)], (0, -.212, .242), 'crow_beak', seg=7, rot=(1.571 + .12, 0, 0))
+    for e in (-1, 1):
+        m.lathe(ball(.008, 4), (e * .043, -.2, .262), 'milk', seg=6)
+        m.board((.012, .012, .1), (e * .035, .02, .05), 'crow_beak', bevel=0); m.board((.045, .07, .008), (e * .035, .0, .005), 'crow_beak', bevel=0)
+        if spread:
+            for k in range(6):   # flight feathers fan out from the shoulder
+                a = -.35 + k * .22; ln = .44 - .035 * k
+                M = Matrix.Translation((e * .06, -.03, .22)) @ Matrix.Rotation(e * -.12, 4, 'Y') @ Matrix.Rotation(e * a, 4, 'Z')
+                m.board((ln, .075, .008), M @ Vector((e * ln / 2, 0, 0)), b, rot=M.to_3x3().to_4x4(), bevel=0, tone=R.uniform(.9, 1.3))
+        else:
+            m.lathe([(1e-4, -.17), (.05, -.1), (.055, .02), (.03, .13), (1e-4, .16)], (e * .07, .03, .185), b, seg=8, rot=(1.571 + .18, 0, 0), scale=(.35, 1, 1), tone=1.35)
+    for k in range(-2, 3): m.board((.035, .2, .008), (k * .02, .26, .13), b, rot=(-.2, 0, -k * .09), bevel=0, tone=1.1)
+    m.save(name, ground=False, ao=.4, reach=.1)
+
+BUILD = dict(crate_milk=lambda: crate('crate_milk', f_milk), plate_sandwich=plate_sandwich, lunch_box=lunch_box, trough=trough, cart=cart,
+    crow=lambda: crow('crow', False), crow_fly=lambda: crow('crow_fly', True),
+    barn=barn, silo=silo, stall_farm=stall_farm, fence_farm=fence_farm, hay=hay, chicken_coop=chicken_coop, windmill=windmill, windmill_wheel=windmill_wheel, tractor=tractor, scarecrow=scarecrow, sign_board=sign_board, well=well,
     crate_tomato=lambda: crate('crate_tomato', f_tomato), crate_carrot=lambda: crate('crate_carrot', f_carrot), crate_potato=lambda: crate('crate_potato', f_potato),
     plant_tomato=plant_tomato, plant_carrot=plant_carrot, plant_potato=plant_potato, soil_bed=soil_bed, money_tray=money_tray, bush=bush, grass_tuft=grass_tuft, flowers=flowers, pumpkins=pumpkins,
     tree_round=lambda: tree('tree_round', 1.75, ((0, 0, 3.05, 1.05), (.75, .2, 2.5, .72), (-.7, .3, 2.55, .75), (.05, -.7, 2.45, .72)), 'twig', .85, 62),

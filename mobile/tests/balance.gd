@@ -21,13 +21,14 @@ func _initialize() -> void:
 	main._on_card_button("ready")
 	var log_t := 0.0
 	var bought_log := []
-	while main.state == "play":
+	while main.state == "play" and main.t_left > -900.0:
 		_think()
 		await process_frame
 		log_t += 0.05
 		if log_t >= 20.0:
 			log_t = 0.0
 			print("  t=%3d served=%d cash=%d pile=%d stack=%d table=%d pos=(%.1f,%.1f) mode=%s joy=%s" % [int(main.TIME - main.t_left), main.served, int(main.cash), main.pile_amount, main.player.stack.size(), main.table_stack.size(), main.player.x, main.player.z, mode, main.joy])
+	print("GOALS lvl=%d t=%d/%d stars=%d won=%d %s" % [lvl, int(main.TIME - main.t_left), int(main.TIME), main.stars_now(), main.life.stars_won, main.life.goals.map(func(q): return "%s %d/%d" % [q.type, main.life.have(q), q.n])])
 	print("RESULT lvl=%d state=%s served=%d/%d time_left=%.0f bought=%s reps=%s" % [lvl, main.state, main.served, main.GOAL, main.t_left, main.bought.keys(), main.reps.map(func(r): return "%s:%d" % [r.id, r.lv])])
 	quit(0)
 
@@ -43,9 +44,55 @@ func _go(x: float, z: float) -> void:
 
 var mode := "load"
 
+## Things to do besides the counter: chase birds and the pig, grab cash, load the order, feed the workshop.
+func _side_job() -> bool:
+	var l: Node = main.life
+	var p: Dictionary = main.player
+	if not l.ev.is_empty():
+		if l.ev.id == "birds":
+			_go(l.ev.c.x, l.ev.c.y)
+			return true
+		if l.ev.id == "pig":
+			_go(l.ev.p.x, l.ev.p.y)
+			return true
+		if l.ev.id == "wind" and not l.notes.is_empty():
+			var best: Dictionary = l.notes[0]
+			for n in l.notes:
+				if Vector2(n.at.x - p.x, n.at.z - p.z).length() < Vector2(best.at.x - p.x, best.at.z - p.z).length():
+					best = n
+			_go(best.at.x, best.at.z)
+			return true
+	if not l.order.is_empty() and l.order.st == "wait":
+		var held := 0
+		for it in p.stack:
+			if l.need(it.k) > 0:
+				held += 1
+		var pile := -1
+		for ln in l.order.lines:
+			if ln.got < ln.n and not main.prods[ln.k].pile.is_empty():
+				pile = ln.k
+		if held > 0 and (p.stack.size() >= main.cap() or held >= 4 or pile < 0):
+			_go(FarmData.LOAD.x, FarmData.LOAD.y)
+			return true
+		if p.stack.size() < main.cap() and pile >= 0:
+			_go(main.kinds[pile].x, main.kinds[pile].z + 0.7)
+			return true
+	if l.open() and l.wants("make") and l.feed < 4 and p.stack.size() >= 4 and p.stack.any(func(it): return it.k != l.ki):
+		feeding = true
+	if feeding:
+		_go(FarmData.FEED.x, FarmData.FEED.y)
+		if l.feed >= FarmData.FEED_CAP or not p.stack.any(func(it): return it.k != l.ki):
+			feeding = false
+		return true
+	return false
+
+var feeding := false
+
 func _think() -> void:
 	var p: Dictionary = main.player
 	var has_cashier: bool = main.has("cashier")
+	if _side_job():
+		return
 	if mode == "load":
 		var bk := -1
 		var bn := 0
@@ -68,9 +115,10 @@ func _think() -> void:
 		if main.pile_amount <= 0 and main.bills_fly.is_empty():
 			mode = "shop"
 	elif mode == "shop":
+		var wants_zone: bool = main.life.wants("areas") or main.life.wants("make")
 		var best = null
 		for t in main._active_pads():
-			if t.left <= main.cash and (best == null or t.left < best.left):
+			if t.left <= main.cash and (best == null or t.left < best.left or (t.kind == "zone" and wants_zone)):
 				best = t
 		if best == null:
 			mode = "load"

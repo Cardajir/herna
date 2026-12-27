@@ -1,5 +1,5 @@
 # Plays Farm Rush through real touch events and saves screenshots.
-# xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tests/playtest.gd -- [lvl] [outdir]
+# xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 --script res://tests/playtest.gd -- [lvl] [outdir]
 extends SceneTree
 
 var main: Node
@@ -19,6 +19,7 @@ func _initialize() -> void:
 	f.store_string(JSON.stringify({"lvl": lvl}))
 	f = null
 	root.size = Vector2i(390, 844)
+	RenderingServer.render_loop_enabled = false # only the frames of a screenshot are drawn; this needs --fixed-fps
 	await process_frame
 	main = load("res://farm.tscn").instantiate()
 	root.add_child(main)
@@ -83,10 +84,13 @@ func secs(s: float) -> void:
 		await process_frame
 
 func shot(name: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	await frames(3)
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	if img:
 		img.save_png("%s/%s.png" % [out_dir, name])
+	RenderingServer.render_loop_enabled = false
 
 func touch(pos: Vector2, pressed: bool) -> void:
 	var e := InputEventScreenTouch.new()
