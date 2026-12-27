@@ -1,12 +1,14 @@
 # Balance probe: a greedy bot plays a whole level at fixed 20 fps, headless.
-# godot --headless --fixed-fps 20 --path . --script res://tests/balance.gd -- <lvl>
+# godot --headless --fixed-fps 20 --path . --script res://tests/balance.gd -- <lvl> [walking speed of the bot, 1 = perfect player]
 extends SceneTree
 
 var main: Node
+var pace := 1.0
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var lvl := int(args[0]) if args.size() > 0 else 1
+	pace = float(args[1]) if args.size() > 1 else 1.0
 	if FileAccess.file_exists("user://farm_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://farm_save.json"))
 	var f := FileAccess.open("user://progress.json", FileAccess.WRITE)
@@ -37,7 +39,7 @@ func _go(x: float, z: float) -> void:
 	d = d.normalized()
 	var fwd: Vector2 = main.FWD
 	var rg := Vector2(-fwd.y, fwd.x)
-	main.joy = Vector2(d.dot(rg), -d.dot(fwd))
+	main.joy = Vector2(d.dot(rg), -d.dot(fwd)) * pace
 
 var mode := "load"
 

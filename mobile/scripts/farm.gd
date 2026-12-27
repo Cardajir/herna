@@ -32,7 +32,6 @@ const BILL_MAX := 120
 # ---------------------------------------------------------------- level
 var lvl := 1
 var theme: Dictionary
-var cycle := 0
 var cost_mul := 1.0
 var pay_mul := 1.0
 var TIME := 300.0
@@ -121,9 +120,8 @@ func _ready() -> void:
 	var prog := _load_json(PROG_PATH)
 	lvl = int(prog.get("lvl", 1))
 	theme = FarmData.THEMES[(lvl - 1) % FarmData.THEMES.size()]
-	cycle = (lvl - 1) / FarmData.THEMES.size()
-	cost_mul = pow(1.33, lvl - 1)
-	pay_mul = 1.0 + (lvl - 1) * 0.45
+	cost_mul = FarmData.cost_for(lvl)
+	pay_mul = FarmData.pay_for(lvl)
 	TIME = FarmData.time_for(lvl)
 	GOAL = FarmData.goal_for(lvl)
 	_setup_economy()
@@ -274,13 +272,13 @@ func _restore() -> void:
 	var partial: Dictionary = s.get("partial", {})
 	for t in tiles:
 		if partial.has(t.id):
-			t.left = float(partial[t.id])
+			t.left = minf(float(partial[t.id]), t.cost)
 	var rl: Dictionary = s.get("rep", {})
 	var rleft: Dictionary = s.get("rep_left", {})
 	for r in reps:
 		r.lv = int(rl.get(r.id, 0))
 		r.cost = rep_cost(r)
-		r.left = float(rleft.get(r.id, r.cost)) if float(rleft.get(r.id, 0)) > 0 else float(r.cost)
+		r.left = minf(float(rleft.get(r.id, r.cost)), r.cost) if float(rleft.get(r.id, 0)) > 0 else float(r.cost)
 
 func _persist() -> void:
 	if finished or state == "end":
@@ -1335,7 +1333,7 @@ func _qpos(i: int) -> Vector2:
 
 func _spawn_customer() -> void:
 	var vip := randf() < lv("ads") * 0.06 + (0.12 if has("zone_e") else 0.0)
-	var want := 1 + int(randf() * (1.6 + (1.0 if has("stall") else 0.0) + lv("ads") * 0.35 + mini(2, cycle))) + (2 if vip else 0)
+	var want := 1 + int(randf() * (1.6 + (1.0 if has("stall") else 0.0) + lv("ads") * 0.35 + FarmData.extra_want(lvl))) + (2 if vip else 0)
 	var c := _make_char(theme.customers[randi() % theme.customers.size()], 1.12 if vip else 1.0)
 	c.vip = vip
 	c.want = want
