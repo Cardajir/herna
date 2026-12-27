@@ -27,8 +27,8 @@ const FEED_CAP := 12
 const FEED_PER := 2
 ## Where the delivery vehicle stops is ROAD_IN's last point; the player loads it from LOAD.
 const LOAD := Vector2(-3.0, 2.45)
-const ROAD_IN := [Vector2(22, 10.4), Vector2(-0.5, 10.4), Vector2(1.5, 5.7), Vector2(-3.6, 5.7)]
-const ROAD_OUT := [Vector2(-3.6, 5.7), Vector2(-11, 5.7), Vector2(-16, 9.5), Vector2(-26, 10.4)]
+const ROAD_IN := [Vector2(22, 10.4), Vector2(-0.5, 10.4), Vector2(1.5, 5.7), Vector2(-3.2, 5.7)]
+const ROAD_OUT := [Vector2(-3.2, 5.7), Vector2(-11, 5.7), Vector2(-16, 9.5), Vector2(-26, 10.4)]
 ## Fixed pads. One-off upgrades take the free spots in order.
 const PADS := {"hire": Vector2(-2.4, -4.4), "shop": Vector2(-2.4, -1.9), "ads": Vector2(-2.4, 0.6),
 	"zone_w": Vector2(-4.9, -1.9), "zone_n": Vector2(6.0, -4.8), "zone_e": Vector2(6.0, -8.2)}
@@ -96,6 +96,7 @@ static var THEMES := [
 		"make_goal": "Grill sandwiches", "feed_name": "Grill", "feed_hint": "Bring goods to the grill to make sandwiches",
 		"workshop": [[W + "griddle.glb", 12.2, -1.1, 0.95, 0.0], [W + "planter_tree.glb", 8.2, -1.0, 0.9, 0.0]],
 		"vehicle_name": "van", "vehicle": [[W + "van.glb", 0.0, 0.0, 1.0, 0.0]],
+		"van_paint": [Color("#d9d5c8"), Color("#1d5a3e"), "van_deli"],
 		"zones": {
 			"zone_w": {"name": "Smokehouse", "decor": [[W + "market_tent.glb", -12.4, 2.2, 1.0, 0.0], [W + "lamp.glb", -7.0, 3.2, 1.0, 0.0],
 				[W + "bench.glb", -13.2, -3.6, 1.0, 90.0], [W + "planter_tree.glb", -13.0, -5.0, 1.0, 0.0], [W + "planter_tree.glb", -7.2, -5.0, 1.0, 0.0]]},
@@ -133,6 +134,7 @@ static var THEMES := [
 		"make_goal": "Pack lunch boxes", "feed_name": "Pack", "feed_hint": "Bring food to the table to pack lunch boxes",
 		"workshop": [[W + "butcher_block.glb", 12.2, -1.1, 0.95, 0.0], [W + "cactus.glb", 8.2, -1.0, 0.8, 0.0]],
 		"vehicle_name": "van", "vehicle": [[W + "van.glb", 0.0, 0.0, 1.0, 0.0]],
+		"van_paint": [Color("#8f1d17"), Color("#d8cdb4"), "van_diner"],
 		"zones": {
 			"zone_w": {"name": "Stew kitchen", "decor": [[W + "food_truck.glb", -12.2, 0.6, 1.0, 90.0], [W + "parasol_table.glb", -7.6, -4.6, 1.0, 0.0],
 				[W + "parasol_table.glb", -13.0, -4.4, 1.0, 30.0], [W + "cactus.glb", -13.4, 3.4, 0.9, 0.0]]},
