@@ -9,7 +9,7 @@ from mathutils.bvhtree import BVHTree
 
 OUT, ONLY = sys.argv[1], sys.argv[2:]
 R = random.Random(7)
-CELLS = dict(nettle=0, dock=1, grass=2, grass2=3, frond=4, twig=5, twig2=6, pink=7, yellow=8, tomato=9, grass3=10, twig3=11)
+CELLS = dict(nettle=0, dock=1, grass=2, grass2=3, frond=4, twig=5, twig2=6, pink=7, yellow=8, tomato=9, grass3=10, twig3=11, fir=12, fir2=13)
 MATS = {  # name: colour, roughness, metal
     'barn_board': ((.50, .075, .05), .8, 0), 'trim_board': ((.78, .75, .68), .8, 0), 'old_board': ((.36, .27, .19), .9, 0),
     'new_board': ((.55, .38, .22), .85, 0), 'grey_board': ((.42, .38, .33), .9, 0), 'tin_roof': ((.36, .38, .39), .5, 0),
@@ -178,7 +178,7 @@ class Model:
                 vi = me.loops[l].vertex_index; n = s.n.get(vi, p.normal); q = s.v[vi].lerp(p.center, .06) + n * .012
                 o = 1.0
                 if s.m[pi] not in ('leaf', 'tin_roof') and tree:
-                    M = n.to_track_quat('Z', 'Y').to_matrix(); w = h = 0
+                    M = n.to_track_quat('Z', 'X' if abs(n.y) > .9 else 'Y').to_matrix(); w = h = 0
                     for d in dirs:
                         hit = tree.ray_cast(q, M @ d, reach); w += d.z
                         if hit[0] is not None: h += d.z * (1 - hit[3] / reach)
@@ -271,7 +271,7 @@ def silo():
     m.board((.5, .06, .7), (.72, -.78, .75), 'grey_board', rot=(0, 0, .75))
     m.save('silo', reach=1.1)
 
-def stall_farm():
+def stall_farm(name='stall_farm', stripes=('canvas_red', 'canvas_white')):
     m = Model()
     # counter: planked front and sides, thick worn top. The clerk stands behind it (-y is the customers' side in the file, +y after the turn)
     n = 14
@@ -287,7 +287,7 @@ def stall_farm():
     for y, z in ((1.0, 2.1), (1.72, 1.9)): m.board((3.3, .07, .07), (0, y, z), 'old_board', cuts=2)
     S, K = 8, 5
     for i in range(S):
-        mat = 'canvas_red' if i % 2 == 0 else 'canvas_white'
+        mat = stripes[i % 2]
         vs, fs, us = [], [], []
         for j in range(K + 2):
             t = min(j, K) / K
@@ -300,7 +300,7 @@ def stall_farm():
             for e in range(3): fs.append((j * 4 + e, j * 4 + e + 1, j * 4 + e + 5, j * 4 + e + 4))
         m.add(vs, fs, [[us[k] for k in f] for f in fs], mat, tone=1)
         m.add(vs, [f[::-1] for f in fs], [[us[k] for k in f[::-1]] for f in fs], mat, tone=.62)
-    m.save('stall_farm', reach=.8)
+    m.save(name, reach=.8)
 
 def fence_farm():
     m = Model()
@@ -709,6 +709,10 @@ BUILD = dict(crate_milk=lambda: crate('crate_milk', f_milk), plate_sandwich=plat
     plant_tomato=plant_tomato, plant_carrot=plant_carrot, plant_potato=plant_potato, soil_bed=soil_bed, money_tray=money_tray, bush=bush, grass_tuft=grass_tuft, flowers=flowers, pumpkins=pumpkins,
     tree_round=lambda: tree('tree_round', 1.75, ((0, 0, 3.05, 1.05), (.75, .2, 2.5, .72), (-.7, .3, 2.55, .75), (.05, -.7, 2.45, .72)), 'twig', .85, 62),
     tree_pine=lambda: tree('tree_pine', 2.3, ((0, 0, 3.9, .95), (.55, -.3, 3.1, .8), (-.55, -.1, 3.2, .8), (.1, .6, 3.0, .75)), 'twig2', .8, 58))
-os.makedirs(OUT, exist_ok=True)
-for k, f in BUILD.items():
-    if not ONLY or k in ONLY: R.seed(k); f()
+
+def build(models):
+    os.makedirs(OUT, exist_ok=True)
+    for k, f in models.items():
+        if not ONLY or k in ONLY: R.seed(k); f()
+
+if __name__ == '__main__': build(BUILD)

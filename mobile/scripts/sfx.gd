@@ -16,6 +16,8 @@ const CUES := {
 	"win": {"files": ["win", "applause"], "db": -3.0, "vary": 0.0, "layer": true},
 	"lose": {"files": ["lose"], "db": -5.0, "vary": 0.0},
 	"click": {"files": ["click"], "db": -6.0, "vary": 0.0},
+	"chop": {"files": ["chop"], "db": -5.0, "vary": 0.08},
+	"splash": {"files": ["splash"], "db": -10.0, "vary": 0.1},
 }
 ## Gaps (ms) so rapid repeats stay crisp instead of smearing into noise.
 const GAP := {"pick": 55, "drop": 60, "coin": 70, "cash": 85, "pay": 70, "register": 150}
@@ -43,7 +45,7 @@ func _ready() -> void:
 	steps.volume_db = -80.0
 	add_child(steps)
 
-func play(name: String, pitch := 1.0) -> void:
+func play(name: String, pitch := 1.0, gain := 0.0) -> void:
 	if not bank.has(name):
 		return
 	var now := Time.get_ticks_msec()
@@ -57,7 +59,7 @@ func play(name: String, pitch := 1.0) -> void:
 		var p := players[next]
 		next = (next + 1) % players.size()
 		p.stream = stream
-		p.volume_db = cue.db
+		p.volume_db = cue.db + gain
 		p.pitch_scale = clampf(pitch * (1.0 + randf_range(-cue.vary, cue.vary)), 0.5, 2.0)
 		p.play()
 

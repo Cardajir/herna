@@ -14,7 +14,7 @@ var g: Node3D  # farm.gd
 var ki := 3    # the workshop's goods
 
 var goals: Array = []
-var done := {"order": 0, "make": 0, "birds": 0}
+var done := {"order": 0, "make": 0, "birds": 0, "work": 0, "proc": 0}
 var stars := 0          # in the bank
 var stars_won := 0      # earned in this level, for the win card
 var perks := {}
@@ -63,7 +63,7 @@ func perk(id: String) -> int:
 	return int(perks.get(id, 0))
 
 func save_progress(lvl: int) -> void:
-	g._save_json(g.PROG_PATH, {"lvl": lvl, "stars": stars, "perks": perks})
+	g._save_json(g.PROG_PATH, {"lvl": lvl, "stars": stars, "perks": perks, "theme": g.seen.back(), "seen": g.seen})
 
 func add_stars(n: int) -> void:
 	stars += n
@@ -79,7 +79,7 @@ func buy_perk(id: String) -> bool:
 
 # ================================================================ set-up and saving
 func setup() -> void:
-	goals = FarmData.goals_for(g.lvl)
+	goals = FarmData.goals_for(g.lvl, g.theme)
 	for q in goals:
 		if q.type == "serve":
 			g.GOAL = q.n
@@ -154,6 +154,7 @@ func open() -> bool:
 	return g.zone_open.has(g.kinds[ki].zone)
 
 func zone_opened(anim: bool) -> void:
+	g.work.zone_opened(anim)
 	if not open() or feed_spot.visible:
 		return
 	feed_spot.visible = true
@@ -184,6 +185,8 @@ func goal_text(q: Dictionary) -> String:
 		"serve": return "Serve customers"
 		"order": return "Deliver orders"
 		"make": return g.theme.make_goal
+		"work": return g.theme.work_goal
+		"proc": return g.theme.proc_goal
 		"birds": return "Chase off crows"
 		"areas": return "Open new areas"
 	return "Hire helpers"
@@ -231,7 +234,7 @@ func step(dt: float) -> void:
 func _new_order() -> void:
 	var avail := []
 	for i in g.kinds.size():
-		if g.prod_on(i) and (i != ki or feed > 0 or not g.prods[i].pile.is_empty()):
+		if g.prod_on(i) and (not g.prods[i].pile.is_empty() or (feed > 0 if i == ki else g.work.has_raw(i))):
 			avail.append(i)
 	avail.shuffle()
 	avail = avail.slice(0, 3)
@@ -374,7 +377,7 @@ func level_over() -> void:
 		_end_event("")
 
 func swallows(it: Dictionary) -> bool:
-	return it.t >= 1.0 and (it.where.type == "trough" or (it.where.type == "car" and g.theme.vehicle.size() < 2))
+	return it.t >= 1.0 and (it.where.type in ["trough", "machine"] or (it.where.type == "car" and g.theme.vehicle.size() < 2))
 
 # ---------------------------------------------------------------- the workshop
 func _step_feed(dt: float) -> void:
@@ -454,7 +457,7 @@ func start_event(id: String) -> void:
 			for i in FLOCK:
 				var to: Vector2 = ev.c + Vector2(randf_range(-1.2, 1.2), randf_range(-0.9, 0.9 if k.has("crop") else 0.6))
 				_add_bird(to, i)
-			ev.text = "Crows on the %s!" % k.label
+			ev.text = "%s on the %s!" % ["Gulls" if g.theme.has("bird") else "Crows", k.label.to_lower()]
 		"pig":
 			pig = g._inst(FarmData.R + "pig.glb", Vector3(-4.5, 0, -5.0), 1.0)
 			ev.p = Vector2(-4.5, -5.0)
@@ -490,8 +493,8 @@ func _end_event(praise: String) -> void:
 	pill.visible = false
 
 func _add_bird(to: Vector2, i: int) -> void:
-	var a: Node3D = g._inst(FarmData.W + "crow.glb", Vector3.ZERO, 1.25)
-	var b: Node3D = g._inst(FarmData.W + "crow_fly.glb", Vector3.ZERO, 1.25)
+	var a: Node3D = g._inst(FarmData.W + g.theme.get("bird", "crow.glb"), Vector3.ZERO, 1.25)
+	var b: Node3D = g._inst(FarmData.W + g.theme.get("bird", "crow_fly.glb"), Vector3.ZERO, 1.25)
 	a.visible = false
 	var from := Vector3(to.x - 9.0 - i, 6.5 + i * 0.4, to.y - 7.0)
 	birds.append({"sit": a, "fly": b, "pos": from, "to": Vector3(to.x, 0.3 if g.kinds[ev.k].has("crop") else 0.06, to.y), "away": false, "yaw": 0.0, "ph": randf() * 6.0, "wait": i * 0.16})
@@ -698,7 +701,7 @@ func build_ui(root: Control, top: float) -> void:
 	pill = g._chip(g.INK)
 	pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	pill.offset_top = top + 150
+	pill.offset_top = top + 60 + 30 * goals.size()
 	pill_lbl = g._label("", 25, Color.WHITE)
 	pill.add_child(pill_lbl)
 	pill.visible = false

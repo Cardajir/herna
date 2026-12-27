@@ -191,8 +191,8 @@ for x in AXLES:
 print('tris', sum(len(p.vertices) - 2 for o in bpy.data.objects for p in o.data.polygons))
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_apply=True)
 
-# lettering for the two businesses
-for name, a, b, col, icon in (('deli', 'DELI MARKET', 'Fresh from the counter', (31, 92, 64), 'cheese'), ('diner', 'BURGER DINER', 'Hot off the grill', (250, 240, 220), 'burger')):
+# lettering for the businesses that use the van
+for name, a, b, col, icon in (('harbor', 'FISH HARBOUR', 'Caught this morning', (23, 69, 107), 'fish'), ('deli', 'DELI MARKET', 'Fresh from the counter', (31, 92, 64), 'cheese'), ('diner', 'BURGER DINER', 'Hot off the grill', (250, 240, 220), 'burger')):
     im = Image.new('RGBA', (1080, 272), (*col, 0)); d = ImageDraw.Draw(im); F1 = ImageFont.truetype(f'{ROOT}/fonts/Rubik-ExtraBold.ttf', 104); F2 = ImageFont.truetype(f'{ROOT}/fonts/Rubik-SemiBold.ttf', 50)
     d.text((262, 132), a, font=F1, fill=(*col, 255), anchor='ls'); d.text((266, 212), b, font=F2, fill=(*col, 255), anchor='ls')
     ic = Image.open(f'{ROOT}/icons/{icon}.png').convert('RGBA'); k = 236 / ic.width; ic = ic.resize((236, int(ic.height * k)), Image.LANCZOS); im.alpha_composite(ic, (10, (272 - ic.height) // 2))
