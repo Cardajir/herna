@@ -168,12 +168,27 @@ static func tree_defs() -> Array:
 ## Repeatable upgrades and when their pads appear.
 const REP_NEED := {"hire": 2, "shop": 3, "ads": 4}
 
-## Goal and time for a level, tuned with tests/balance.gd.
+## Goal, time and prices for a level, tuned with tests/balance.gd. The levels never end, so everything
+## that makes them harder has to level off: a level must stay winnable however far the player gets.
 static func goal_for(lvl: int) -> int:
-	return int(round(100.0 * pow(1.27, mini(lvl, 4) - 1) * pow(1.12, maxi(0, lvl - 4)) / 5.0)) * 5
+	var early := 100.0 * pow(1.27, mini(lvl, 4) - 1) * pow(1.12, clampi(lvl - 4, 0, 2))
+	return int(round(early / 5.0)) * 5 + 5 * clampi(lvl - 6, 0, 6)
 
 static func time_for(lvl: int) -> float:
-	return 240.0 + 25.0 * min(lvl - 1, 8)
+	return 240.0 + 25.0 * min(lvl - 1, 7)
+
+## How much more the goods earn than in level 1.
+static func pay_for(lvl: int) -> float:
+	return 1.0 + (lvl - 1) * 0.45
+
+## How much more upgrades cost than in level 1: at most MAX_SQUEEZE times ahead of what the goods earn.
+const MAX_SQUEEZE := 1.15
+static func cost_for(lvl: int) -> float:
+	return minf(pow(1.33, lvl - 1), pay_for(lvl) * MAX_SQUEEZE)
+
+## Extra goods customers may ask for, once the player has been through all three businesses.
+static func extra_want(lvl: int) -> int:
+	return mini(1, (lvl - 1) / THEMES.size())
 
 ## The three goals of a level: customers, delivery orders and one that keeps changing.
 static func goals_for(lvl: int) -> Array:
