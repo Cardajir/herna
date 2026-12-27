@@ -108,7 +108,8 @@ var joy_knob: Panel
 var max_lbl: Control
 var full_lbl: Control
 var card: PanelContainer
-var joy_id := -1
+var joy_on := false
+var joy_id := 0 # any number: Safari on iPhone also hands out negative touch ids
 const JOY_R := 64.0
 const JOY_DEAD := 0.12
 var joy_origin := Vector2.ZERO
@@ -2353,6 +2354,7 @@ func _time_up() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if state != "play" or not event is InputEventScreenTouch or not event.pressed:
 		return
+	joy_on = true
 	joy_id = event.index
 	joy_origin = event.position
 	joy = Vector2.ZERO
@@ -2362,7 +2364,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Moves and releases are read before the interface sees them: a finger lifted over a button or a card
 ## would otherwise never reach the joystick.
 func _input(event: InputEvent) -> void:
-	if joy_id < 0:
+	if not joy_on:
 		return
 	if event is InputEventScreenTouch and not event.pressed and event.index == joy_id:
 		_release_joy()
@@ -2381,7 +2383,7 @@ func _place_joy(d: Vector2) -> void:
 	joy_knob.position = (joy_base.size - joy_knob.size) / 2.0 + d
 
 func _release_joy() -> void:
-	joy_id = -1
+	joy_on = false
 	joy = Vector2.ZERO
 	joy_base.visible = false
 

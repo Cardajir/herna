@@ -59,6 +59,15 @@ func _initialize() -> void:
 	await frames(2)
 	check(g.joy.x > 0.6, "a new finger steers after a lost release %s" % g.joy)
 	touch(false, Vector2(460, 1100), 6)
+	# Safari on iPhone numbers touches with any 32-bit value, negative ones too
+	for id in [-1, -1234567, 2147483647]:
+		touch(true, Vector2(360, 1100), id)
+		drag(Vector2(460, 1100), id)
+		await frames(2)
+		var moved: bool = g.joy.x > 0.6
+		touch(false, Vector2(460, 1100), id)
+		await frames(2)
+		check(moved and g.joy == Vector2.ZERO, "touch id %d steers and stops" % id)
 	# walking left and right on the screen moves the farmer left and right on the screen
 	for side in [-1.0, 1.0]:
 		g.player.x = 0.0
