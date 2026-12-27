@@ -33,6 +33,7 @@ func _initialize() -> void:
 	var f := FileAccess.open("user://progress.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify({"lvl": 1}))
 	f = null
+	RenderingServer.render_loop_enabled = false # nothing here looks at pixels; this needs --fixed-fps
 	root.size = Vector2i(390, 844)
 	g = load("res://farm.tscn").instantiate()
 	root.add_child(g)

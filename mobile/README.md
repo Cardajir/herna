@@ -8,7 +8,7 @@ The games people saw in ads and never got, made for real: no ads, works offline.
 
 The app opens on a menu (`hub.tscn`, `scripts/hub.gd`) with one card per game; card pictures are real game frames in `assets/cards/`.
 
-- **Farm Rush** (`farm.tscn`, `scripts/farm.gd`): carry goods, fill the stall, buy pads, grow the map. Every level is a business (Veggie Farm, Deli Market, Burger Diner, then round again, harder).
+- **Farm Rush** (`farm.tscn`, `scripts/farm.gd`): carry goods, fill the stall, buy pads, grow the map. Every level is a business (Veggie Farm, Deli Market, Burger Diner, then round again, harder). A level has three goals (`FarmData.goals_for`): customers, delivery orders and one that changes. Goals, orders, the workshop (cows, grill, packing table), events (crows, runaway pig, rush hour, cash in the wind) and the lasting upgrades for stars live in `scripts/farm_life.gd`. The clock never ends a level, it only decides the stars.
 - **Zombie Squad** (`squad.tscn`, `scripts/squad.gd`): the "Last War" ad game. Steer a squad up a city street, shoot gates to make them better, crack weapon crates (Pistol, Rifle, Shotgun, Minigun), blow up barrels in the horde, beat the boss. Coins buy upgrades between runs.
 - **Car Out** (`cars.tscn`): tap a car, it drives out, round the ring road and under the exit barrier. Bumps cost stars.
 - **Water Sort** (`water.tscn`): pour to sort colours; every third level hides the colours under the top one until you pour them free. Finished tubes get a cork.
@@ -26,8 +26,10 @@ The smaller games extend `scripts/game_base.gd`. The shared look lives in `scrip
 ```bash
 godot --path mobile                         # open in the editor
 godot --headless --path mobile --import     # fresh checkout
-xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/playtest.gd -- 1 /tmp/shots   # touch playtest + screenshots
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/playtest.gd -- 1 /tmp/shots   # touch playtest + screenshots
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/farm_controls.gd   # joystick and camera
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/life_shots.gd -- 1 /tmp/life   # Farm Rush goals, orders, events, upgrades
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://assets/tools/icons.gd               # redraw the goods icons
 godot --headless --fixed-fps 20 --path mobile --script res://tests/balance.gd -- 3                         # balance bot for level 3
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/shots.gd -- 2 /tmp/shots      # quick look with every area open
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/games_test.gd -- /tmp/g   # play the other games
