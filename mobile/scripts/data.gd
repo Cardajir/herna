@@ -1,4 +1,4 @@
-## Level data for Farm Rush: three businesses that rotate. Every business shares one map
+## Level data for Farm Rush: five businesses that rotate (see pick_theme). Every business shares one map
 ## template (a core yard plus west, north and east areas you buy during a level) and fills it
 ## with its own goods, people, counter, fence, ground and buildings. The people are Microsoft
 ## Rocketbox avatars, most of the props are made with Sculta (assets/sculta/gen_world.py).
@@ -152,7 +152,127 @@ static var THEMES := [
 		"shop_props": [[W + "parasol_table.glb", -1.6, 6.2, 0.9, 0.0], [W + "cactus.glb", 7.6, 6.8, 0.7, 0.0]],
 		"ads_props": [[W + "road_sign.glb", 12.0, 7.2, 1.0, -20.0], [W + "tree_palm.glb", 13.4, 8.4, 1.0, 0.0]],
 	},
+	{
+		"id": "harbor", "name": "Fish Harbour",
+		"sky": Color("#9fc4dc"), "grass": [Color("#3d6f7c"), Color("#4d8290")], "yard": "deck", "outside": "sea",
+		"scatter": [], "critter": W + "gull.glb", "critter_kind": "fly", "bird": "gull.glb",
+		"clutter": [W + "rock.glb", W + "buoy.glb", W + "rock.glb", W + "rowboat.glb", W + "rock.glb"], "clutter_gap": 13.0,
+		"player": P + "gardener.glb", "player_skin": "skin_fisher", "player_hat": "hat_sou",
+		"helper": P + "waiter.glb", "helper_skin": "skin_deckhand", "worker": P + "waiter.glb", "worker_skin": "skin_deckhand", "worker_hat": "hat_sou",
+		"cashier": P + "farm_clerk.glb", "customers": people(6),
+		"stall": W + "stall_harbor.glb", "fence": W + "fence_harbor.glb", "fence_len": 1.4,
+		"products": [
+			{"id": "fish", "label": "Fish", "price": 5, "grow": 1.5, "item": W + "crate_fish.glb", "work": "fish", "work_name": "Fish here"},
+			{"id": "fillet", "label": "Fillets", "price": 13, "grow": 1.7, "item": W + "tray_fillet.glb", "machine": W + "fillet_table.glb", "from": 0, "raw_name": "Raw fish"},
+			{"id": "smoked", "label": "Smoked fish", "price": 18, "grow": 2.2, "item": W + "board_smoked.glb", "machine": W + "smokehouse.glb", "from": 0, "raw_name": "Raw fish"},
+			{"id": "tins", "label": "Tinned fish", "price": 36, "grow": 3.0, "item": W + "tins.glb", "feed": true},
+		],
+		"work_goal": "Catch fish", "proc_goal": "Process fish",
+		"make_goal": "Fill tins", "feed_name": "Tin fish", "feed_hint": "Bring any goods to the press to fill tins",
+		"workshop": [[W + "cannery.glb", 12.0, -1.3, 0.95, 0.0], [W + "barrel.glb", 8.2, -1.2, 1.0, 0.0]],
+		"vehicle_name": "van", "vehicle": [[W + "van.glb", 0.0, 0.0, 1.0, 0.0]],
+		"van_paint": [Color("#c9d3d8"), Color("#17456b"), "van_harbor"],
+		"zones": {
+			"zone_w": {"name": "Fillet bench", "decor": [[W + "net_rack.glb", -12.0, -4.9, 1.0, 0.0], [W + "lobster_pot.glb", -7.3, -4.6, 1.0, 30.0],
+				[W + "barrel.glb", -13.2, 2.6, 1.0, 0.0], [W + "barrel.glb", -12.4, 3.0, 1.0, 40.0], [W + "box.glb", -7.2, 2.8, 1.0, 20.0]]},
+			"zone_n": {"name": "Smokehouse", "decor": [[W + "boathouse.glb", -10.6, -11.6, 1.0, 0.0], [W + "boathouse.glb", 2.6, -11.8, 1.0, 0.0],
+				[W + "log_pile.glb", -1.4, -12.0, 0.7, 90.0], [W + "lobster_pot.glb", 5.6, -8.0, 1.0, -40.0], [W + "net_rack.glb", -0.8, -9.6, 0.9, 10.0],
+				[W + "barrel.glb", -7.6, -11.0, 1.0, 0.0]]},
+			"zone_e": {"name": "Cannery", "decor": [[W + "boathouse.glb", 11.0, -11.6, 1.0, 0.0], [W + "net_rack.glb", 10.6, -6.4, 1.0, -12.0],
+				[W + "box.glb", 8.2, -8.6, 1.0, 10.0], [W + "box.glb", 8.4, -8.1, 1.0, 80.0], [W + "lobster_pot.glb", 12.8, -4.0, 1.0, 70.0], [W + "barrel.glb", 8.0, -4.0, 1.0, 0.0]]},
+		},
+		"decor": [
+			[W + "lighthouse.glb", 11.0, -20.5, 1.1, 0.0], [W + "fishing_boat.glb", 1.5, -18.2, 1.0, 12.0], [W + "fishing_boat.glb", 18.5, -7.0, 0.9, 100.0],
+			[W + "fishing_boat.glb", -18.5, -3.0, 1.0, 82.0], [W + "rowboat.glb", -9.0, -16.6, 1.0, 30.0], [W + "rowboat.glb", 16.2, 0.4, 1.0, 75.0],
+			[W + "buoy.glb", -4.5, -17.0, 1.0, 0.0], [W + "buoy.glb", 16.0, -13.0, 1.0, 0.0], [W + "buoy.glb", -17.0, -11.0, 1.0, 0.0],
+			[W + "rock.glb", -15.6, 2.0, 1.8, 0.0], [W + "rock.glb", -16.6, 0.8, 1.2, 80.0], [W + "rock.glb", 16.6, 3.0, 1.6, 140.0], [W + "rock.glb", -13.0, -18.0, 2.2, 10.0],
+			[W + "rock.glb", 6.0, -17.6, 1.5, 200.0], [W + "rock.glb", -1.8, -20.6, 2.0, 60.0],
+			[W + "rowboat.glb", -11.6, 9.2, 1.0, 20.0], [W + "net_rack.glb", -14.5, 7.4, 1.0, 15.0], [W + "lobster_pot.glb", -4.6, 8.4, 1.0, 20.0],
+			[W + "boathouse.glb", 15.6, 9.6, 1.0, -20.0], [W + "rock.glb", -17.5, 6.4, 1.4, 0.0],
+		],
+		"shop_props": [[W + "barrel.glb", 7.2, 6.9, 1.0, 0.0], [W + "box.glb", 7.0, 7.9, 1.0, 20.0]],
+		"ads_props": [[W + "rowboat.glb", 11.6, 7.8, 0.9, -25.0], [W + "lobster_pot.glb", 13.6, 6.4, 0.9, 0.0]],
+	},
+	{
+		"id": "sawmill", "name": "Sawmill",
+		"sky": Color("#8fc0e0"), "grass": [Color("#3f7a2a"), Color("#4f8f3a")], "yard": "dirt", "outside": "grass",
+		"ground_tex": {"path_tex": "wood_chip_path_albedo"},
+		"ground_tint": {"grass_tint": Color(0.52, 0.72, 0.38), "dirt_tint": Color(0.92, 0.8, 0.66), "path_tint": Color(1.12, 1.0, 0.82)},
+		"scatter": [[W + "grass_tuft.glb", 1.0], [W + "flowers.glb", 0.03]], "critter": W + "chicken.glb", "critter_kind": "walk",
+		"clutter": [W + "spruce.glb", W + "spruce_young.glb", W + "rock.glb", W + "spruce.glb", W + "big_stump.glb", W + "bush.glb"],
+		"player": P + "gardener.glb", "player_skin": "skin_lumber", "player_hat": "hat_hard",
+		"helper": P + "waiter.glb", "helper_skin": "skin_sawyer", "worker": P + "waiter.glb", "worker_skin": "skin_sawyer", "worker_hat": "hat_hard",
+		"cashier": P + "farm_clerk.glb", "customers": people(6),
+		"stall": W + "stall_lumber.glb", "fence": W + "fence_lumber.glb", "fence_len": 1.4,
+		"products": [
+			{"id": "logs", "label": "Logs", "price": 5, "grow": 1.5, "item": W + "bundle_logs.glb", "work": "chop", "work_name": "Chop here"},
+			{"id": "planks", "label": "Planks", "price": 13, "grow": 1.6, "item": W + "stack_planks.glb", "machine": W + "saw_bench.glb", "from": 0, "raw_name": "Logs"},
+			{"id": "chair", "label": "Chairs", "price": 27, "grow": 2.3, "item": W + "chair.glb", "machine": W + "carpenter_bench.glb", "from": 1, "raw_name": "Planks"},
+			{"id": "birdhouse", "label": "Birdhouses", "price": 40, "grow": 3.0, "item": W + "birdhouse.glb", "feed": true},
+		],
+		"work_goal": "Chop trees", "proc_goal": "Process wood",
+		"make_goal": "Build birdhouses", "feed_name": "Build", "feed_hint": "Bring any wood to the bench to build birdhouses",
+		"workshop": [[W + "birdhouse_bench.glb", 12.0, -1.3, 0.95, 0.0], [W + "lumber_stack.glb", 8.4, -3.0, 0.6, 90.0]],
+		"vehicle_name": "trailer", "vehicle": [[W + "tractor.glb", -1.5, 0.0, 1.0, 0.0], [W + "cart.glb", 1.75, 0.0, 1.0, 0.0]],
+		"zones": {
+			"zone_w": {"name": "Saw", "decor": [[W + "log_pile.glb", -12.2, 2.0, 0.75, 90.0], [W + "lumber_stack.glb", -7.4, -4.4, 0.8, 10.0],
+				[W + "sawdust_pile.glb", -12.6, -3.8, 1.0, 0.0], [W + "big_stump.glb", -7.4, 2.9, 1.0, 0.0]]},
+			"zone_n": {"name": "Workshop", "decor": [[W + "log_cabin.glb", -10.8, -11.4, 1.0, 0.0], [W + "log_pile.glb", 0.4, -11.6, 0.9, 80.0],
+				[W + "lumber_stack.glb", 3.8, -11.6, 1.0, 0.0], [W + "lumber_stack.glb", 5.6, -11.4, 0.9, 5.0], [W + "tractor.glb", 2.6, -8.6, 1.0, -60.0],
+				[W + "sawdust_pile.glb", -1.0, -9.6, 0.8, 90.0], [W + "spruce.glb", -6.4, -13.0, 1.0, 0.0]]},
+			"zone_e": {"name": "Birdhouses", "decor": [[W + "spruce.glb", 9.0, -12.4, 1.0, 0.0], [W + "spruce.glb", 12.4, -12.0, 1.15, 90.0], [W + "spruce.glb", 12.8, -8.6, 0.95, 40.0],
+				[W + "log_pile.glb", 9.6, -8.6, 0.8, 20.0], [W + "big_stump.glb", 11.6, -5.8, 1.0, 40.0], [W + "spruce_young.glb", 8.2, -5.6, 1.0, 0.0]]},
+		},
+		"decor": [
+			[W + "spruce.glb", -18.0, -17.0, 1.3, 0.0], [W + "spruce.glb", -14.6, -17.4, 1.1, 50.0], [W + "spruce.glb", -11.0, -17.0, 1.35, 20.0], [W + "spruce.glb", -7.4, -17.8, 1.15, 80.0],
+			[W + "spruce.glb", -3.6, -16.8, 1.3, 10.0], [W + "spruce.glb", 0.0, -17.6, 1.1, 130.0], [W + "spruce.glb", 3.6, -16.9, 1.35, 60.0], [W + "spruce.glb", 7.2, -17.6, 1.15, 0.0],
+			[W + "spruce.glb", 11.0, -17.0, 1.3, 200.0], [W + "spruce.glb", 15.0, -17.2, 1.2, 20.0], [W + "spruce.glb", -5.6, -20.6, 1.5, 0.0], [W + "spruce.glb", 5.4, -20.6, 1.5, 90.0],
+			[W + "spruce.glb", -17.6, -12.6, 1.2, 0.0], [W + "spruce.glb", -18.4, -8.4, 1.35, 30.0], [W + "spruce.glb", -17.2, -4.2, 1.1, 60.0], [W + "spruce.glb", -18.2, 0.4, 1.3, 90.0], [W + "spruce.glb", -17.0, 5.0, 1.15, 0.0],
+			[W + "spruce.glb", 17.4, -12.0, 1.3, 0.0], [W + "spruce.glb", 18.0, -7.4, 1.15, 30.0], [W + "spruce.glb", 17.2, -2.8, 1.3, 60.0], [W + "spruce.glb", 18.0, 1.8, 1.1, 90.0], [W + "spruce.glb", 17.0, 8.6, 1.25, 0.0],
+			[W + "big_stump.glb", -9.6, 8.6, 1.0, 0.0], [W + "log_pile.glb", -13.4, 8.8, 0.8, 80.0], [W + "bush.glb", -4.2, 8.4, 1.0, 40.0], [W + "rock.glb", 13.0, 8.6, 1.0, 30.0],
+		],
+		"shop_props": [[W + "birdhouse.glb", 7.4, 7.9, 1.6, 20.0], [W + "chair.glb", 7.3, 6.8, 1.0, -30.0]],
+		"ads_props": [[W + "lumber_stack.glb", 11.2, 7.8, 0.8, 70.0], [W + "big_stump.glb", 13.2, 6.8, 1.0, 0.0]],
+	},
 ]
+
+## Hats for the outfits: place above the head bone in metres (left, up, forward), size and colour.
+const HATS := {"hat_sou": [Vector3(0, 0.17, 0.012), 1.08, Color("#d9a514")], "hat_hard": [Vector3(0, 0.17, 0.012), 1.08, Color("#e06a10")]}
+
+## Which business a level is, and the ones the player has been through: [theme, ids]. New businesses come first,
+## then they go round. Players from before the harbour have no list yet: they finish the level they are in, or,
+## with nothing started, go straight to the first business they have never seen.
+static func pick_theme(prog: Dictionary, save: Dictionary) -> Array:
+	var ids: Array = THEMES.map(func(t): return t.id)
+	var seen := []
+	for id in prog.get("seen", []):
+		if id in ids:
+			seen.append(id)
+	if prog.get("theme", "") in ids:
+		var i := ids.find(prog.theme)
+		seen.erase(prog.theme)
+		seen.append(prog.theme)
+		return [THEMES[i], seen]
+	var lvl := maxi(1, int(prog.get("lvl", 1)))
+	for i in mini(lvl, 3):
+		seen.append(ids[i])
+	var old: String = ids[(lvl - 1) % 3]
+	seen.erase(old)
+	if lvl > 3 and not (int(save.get("lvl", -1)) == lvl and int(save.get("served", 0)) > 0):
+		seen.append(old)
+		old = next_theme(old, seen).id
+	seen.append(old)
+	return [THEMES[ids.find(old)], seen]
+
+static func next_theme(now: String, seen: Array) -> Dictionary:
+	for t in THEMES:
+		if not t.id in seen:
+			return t
+	var i := 0
+	for j in THEMES.size():
+		if THEMES[j].id == now:
+			i = j
+	return THEMES[(i + 1) % THEMES.size()]
 
 ## One-off upgrades. need = purchases made before the pad shows up, req = pads that must be
 ## bought first. Zones open new areas: zone_w and zone_n bring the second and third goods.
@@ -190,14 +310,21 @@ static func cost_for(lvl: int) -> float:
 
 ## Extra goods customers may ask for, once the player has been through all three businesses.
 static func extra_want(lvl: int) -> int:
-	return mini(1, (lvl - 1) / THEMES.size())
+	return mini(1, (lvl - 1) / 3)
 
-## The three goals of a level: customers, delivery orders and one that keeps changing.
-static func goals_for(lvl: int) -> Array:
+## The goals of a level: customers, delivery orders and one that keeps changing. The harbour and the sawmill ask
+## for raw goods the player has got by hand and for processed ones instead.
+static func goals_for(lvl: int, theme := {}) -> Array:
 	var out := [
 		{"type": "serve", "n": int(round(goal_for(lvl) * 0.6 / 5.0)) * 5},
 		{"type": "order", "n": mini(1 + (lvl + 1) / 2, 5)},
 	]
+	if theme.has("work_goal"):
+		out[0].n = int(round(goal_for(lvl) * 0.36 / 5.0)) * 5
+		out[1].n = mini(out[1].n, 3)
+		out.append({"type": "work", "n": mini(10 + lvl, 20)})
+		out.append({"type": "proc", "n": mini(20 + lvl * 3, 50)})
+		return out
 	match lvl:
 		1: out.append({"type": "areas", "n": 1})
 		2: out.append({"type": "birds", "n": 2})

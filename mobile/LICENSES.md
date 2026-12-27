@@ -4,7 +4,10 @@
 |---|---|---|
 | Goods, crops, machines, counters, fences, buildings, plants, pads and money (`assets/models/world`) | Made for this game with the Sculta CLI. Regenerate with `python3 assets/sculta/gen_world.py assets/models/world`. | Our own work. Sculta itself is GPL-3.0, but its output is not covered. |
 | The farm in `assets/models/world` (barn, silo, stall, fence, hay, coop, wind pump, tractor, scarecrow, sign board, well, crates, crops, soil bed, pallet, bush, grass, flowers, pumpkins, trees) | Made for this game with `assets/tools/farm_models.py`; surfaces are the Poly Haven textures below. | Our own work, textures CC0. |
-| Sound effects (`assets/sounds`): pick, coin, register, cash, pay, unlock, newpad, zone_pop, zone_sting, win, applause, lose, click | SFX Kit by Wyzowl, from the npm package `@fastmotion/sfx` 0.7.0 | CC0 1.0 |
+| The harbour and the sawmill in `assets/models/world` (goods, machines, buildings, boats, fences, spruces, stumps, tools, hats) | Made for this game with `assets/tools/work_models.py`; surfaces are the Poly Haven textures below. | Our own work, textures CC0. |
+| Work clothes (`assets/textures/skin_*.jpg`) | The gardener and the waiter of Microsoft Rocketbox (below), recoloured by `assets/tools/outfits.py` | MIT |
+| Water ripples (`assets/textures/water_normal.png`), van lettering (`van_*.png`) | Generated for this game | Our own work |
+| Sound effects (`assets/sounds`): pick, coin, register, cash, pay, unlock, newpad, zone_pop, zone_sting, win, applause, lose, click, chop, splash | SFX Kit by Wyzowl, from the npm package `@fastmotion/sfx` 0.7.0 | CC0 1.0 |
 | Sound effects (`assets/sounds`): drop_a–d | Kenney (kenney.nl), Starter Kit City Builder on GitHub | MIT, `assets/sounds/LICENSE-Kenney-Starter-Kit-City-Builder.md` |
 | Sound effect (`assets/sounds`): steps | Kenney (kenney.nl), Starter Kit 3D Platformer on GitHub | CC0 1.0 |
 | Rubik font (`assets/fonts`, also inlined in `web/shell.html`) | The Rubik Project Authors, via Fontsource | SIL Open Font License 1.1, `assets/fonts/OFL-Rubik.txt` |
@@ -18,11 +21,11 @@ Sounds were trimmed, made mono and peak-normalised with ffmpeg.
 Textures: asphalt_02, asphalt_04, brown_mud_03, brown_mud_dry, concrete_floor_02, concrete_pavement, floor_tiles_06, leafy_grass, oak_veneer_01, painted_plaster_wall, red_brick_03, rough_linen, weathered_brown_planks.
 HDRIs: belfast_sunset_puresky, brown_photostudio_02, kloofendal_48d_partly_cloudy_puresky.
 
-Added for the farm: rough_wood, corrugated_iron_02, reed_roof_04, farm_soil, grass_ground, dry_mud_field_001, withered_grass. The leaf atlas `farm_leaves.png` is cut by `assets/tools/leaf_atlas.py` from the textures of nettle_plant, weed_plant_02, periwinkle_plant, celandine_01, grass_medium_01 and jacaranda_tree (all Poly Haven, CC0).
+Added for the farm: rough_wood, corrugated_iron_02, reed_roof_04, farm_soil, grass_ground, dry_mud_field_001, withered_grass. Added for the harbour and the sawmill: coast_sand_01, old_planks_02, pine_bark, wood_chip_path. The leaf atlas `farm_leaves.png` is cut by `assets/tools/leaf_atlas.py` from the textures of nettle_plant, weed_plant_02, periwinkle_plant, celandine_01, grass_medium_01 and jacaranda_tree (all Poly Haven, CC0); `assets/tools/fir_atlas.py` adds fir branches cut from fir_sapling (Poly Haven, CC0).
 
 ## Scenery models (Poly Haven, CC0)
 
-`assets/models/real/` holds photo-scanned models from [Poly Haven](https://polyhaven.com), CC0: jacaranda_tree, fern_02, boulder_01, street_lamp_01, painted_wooden_bench, Barrel_01, covered_car. They were decimated with gltfpack and their textures resized to 512 px WebP with glTF Transform. They stand in for the blocky Sculta scenery (see `Look.REAL`); the rest of the scenery is still made with Sculta.
+`assets/models/real/` holds photo-scanned models from [Poly Haven](https://polyhaven.com), CC0: jacaranda_tree, fern_02, boulder_01, street_lamp_01, painted_wooden_bench, Barrel_01, covered_car, ocean_buoy, tree_stump_01, wine_barrel_01, wooden_crate_02. They were decimated with gltfpack and their textures resized to 512 px WebP with glTF Transform. They stand in for the blocky Sculta scenery (see `Look.REAL`); the rest of the scenery is still made with Sculta.
 
 Also from Poly Haven, CC0: modular_urban_apartments_facade (`house_a`, `house_b`), modular_factory_facade (`house_c`), concrete_road_barrier_02 (`barrier`), wooden_military_crate (`mil_crate`), metal_trash_can (`trash_can`), fire_hydrant (`hydrant`) and bolt_action_rifle_7_62 (the soldiers' rifle).
 

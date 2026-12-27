@@ -101,6 +101,10 @@ const TEX_AVG := {
 	"grass_ground": Color(0.431, 0.378, 0.243),
 	"dry_mud_field_001": Color(0.397, 0.346, 0.272),
 	"withered_grass": Color(0.676, 0.578, 0.476),
+	"coast_sand_01": Color(0.509, 0.449, 0.359),
+	"old_planks_02": Color(0.383, 0.332, 0.277),
+	"pine_bark": Color(0.402, 0.325, 0.252),
+	"wood_chip_path": Color(0.501, 0.357, 0.239),
 }
 
 ## Which real surface a Sculta material name stands for: [texture set, metres per tile, colour mode].
@@ -136,6 +140,11 @@ const SURFACES := {
 	"paint_green": ["painted_plaster_wall", 1.2, "tint", true], "paint_yellow": ["painted_plaster_wall", 1.2, "tint", true], "plaid": ["rough_linen", 0.3, "tint", true],
 	"tree_bark": ["weathered_brown_planks", 0.5, "tint", true], "canvas_red": ["rough_linen", 0.7, "tint", true],
 	"canvas_white": ["rough_linen", 0.7, "tint", true], "rope": ["rough_linen", 0.1, "tint", true],
+	# models of assets/tools/work_models.py
+	"canvas_blue": ["rough_linen", 0.7, "tint", true], "canvas_green": ["rough_linen", 0.7, "tint", true], "canvas_sail": ["rough_linen", 0.7, "tint", true],
+	"hull_white": ["rough_wood", 1.1, "tint", true], "hull_blue": ["rough_wood", 1.1, "tint", true], "hull_red": ["rough_wood", 1.1, "tint", true],
+	"pier_pole": ["rough_wood", 0.7, "tint", true], "plank_new": ["rough_wood", 0.9, "tint", true], "log_bark": ["pine_bark", 0.7, "tint", true],
+	"sawdust": ["wood_chip_path", 0.8, "tint", true], "machine_green": ["painted_plaster_wall", 1.2, "tint", true],
 }
 
 ## Tint that turns a texture set's average colour into c, toned down from the old candy palette.
@@ -255,6 +264,8 @@ const REAL := {
 	"rock.glb": ["boulder_01", 0.75, 0.0], "lamp.glb": ["street_lamp_01", 3.6, 0.0],
 	"bench.glb": ["painted_wooden_bench", 0.9, 0.0], "chicken.glb": ["chicken", 0.52, 180.0],
 	"car.glb": ["coupe", 1.2, 90.0], "van.glb": ["van", 2.05, 0.0],
+	"buoy.glb": ["ocean_buoy", 1.7, 0.0], "barrel.glb": ["wine_barrel_01", 0.85, 0.0],
+	"big_stump.glb": ["tree_stump_01", 0.36, 0.0], "box.glb": ["wooden_crate_02", 0.42, 0.0],
 }
 static var _real_h := {}
 

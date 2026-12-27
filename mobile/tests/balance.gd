@@ -1,5 +1,5 @@
 # Balance probe: a greedy bot plays a whole level at fixed 20 fps, headless.
-# godot --headless --fixed-fps 20 --path . --script res://tests/balance.gd -- <lvl> [walking speed of the bot, 1 = perfect player]
+# godot --headless --fixed-fps 20 --path . --script res://tests/balance.gd -- <lvl> [walking speed of the bot, 1 = perfect player] [business, e.g. harbor]
 extends SceneTree
 
 var main: Node
@@ -12,7 +12,8 @@ func _initialize() -> void:
 	if FileAccess.file_exists("user://farm_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://farm_save.json"))
 	var f := FileAccess.open("user://progress.json", FileAccess.WRITE)
-	f.store_string(JSON.stringify({"lvl": lvl}))
+	var prog := {"lvl": lvl, "theme": args[2] if args.size() > 2 else FarmData.THEMES[(lvl - 1) % 3].id}
+	f.store_string(JSON.stringify(prog))
 	f = null
 	await process_frame
 	main = load("res://farm.tscn").instantiate()
@@ -27,7 +28,7 @@ func _initialize() -> void:
 		log_t += 0.05
 		if log_t >= 20.0:
 			log_t = 0.0
-			print("  t=%3d served=%d cash=%d pile=%d stack=%d table=%d pos=(%.1f,%.1f) mode=%s joy=%s" % [int(main.TIME - main.t_left), main.served, int(main.cash), main.pile_amount, main.player.stack.size(), main.table_stack.size(), main.player.x, main.player.z, mode, main.joy])
+			print("  t=%3d served=%d cash=%d pile=%d stack=%d raw=%d table=%d pos=(%.1f,%.1f) mode=%s joy=%s" % [int(main.TIME - main.t_left), main.served, int(main.cash), main.pile_amount, main.player.stack.size(), main.prods[0].pile.size(), main.table_stack.size(), main.player.x, main.player.z, mode, main.joy])
 	print("GOALS lvl=%d t=%d/%d stars=%d won=%d %s" % [lvl, int(main.TIME - main.t_left), int(main.TIME), main.stars_now(), main.life.stars_won, main.life.goals.map(func(q): return "%s %d/%d" % [q.type, main.life.have(q), q.n])])
 	print("RESULT lvl=%d state=%s served=%d/%d time_left=%.0f bought=%s reps=%s" % [lvl, main.state, main.served, main.GOAL, main.t_left, main.bought.keys(), main.reps.map(func(r): return "%s:%d" % [r.id, r.lv])])
 	quit(0)
@@ -77,6 +78,20 @@ func _side_job() -> bool:
 		if p.stack.size() < main.cap() and pile >= 0:
 			_go(main.kinds[pile].x, main.kinds[pile].z + 0.7)
 			return true
+	# raw goods go to the machines, and now and then the bot fishes or fells trees itself
+	var w: Node = main.work
+	if feeding_raw >= 0 or (not sell_first and w.wants(p, 5) >= 0 and p.stack.size() >= mini(main.cap(), 5)):
+		feeding_raw = w.wants(p, 12)
+		if feeding_raw >= 0:
+			_go(w.input_pos(feeding_raw).x, w.input_pos(feeding_raw).y)
+			return true
+		sell_first = true     # after the machines the counter gets its turn
+	if w.active() and l.wants("work") and main.served >= 10 and work_t <= 0.0:
+		work_t = 12.0
+	work_t -= 0.05
+	if work_t > 5.0 and p.stack.size() < 5 and l.wants("work"):
+		_go(w.work_pos().x, w.work_pos().y)
+		return true
 	if l.open() and l.wants("make") and l.feed < 4 and p.stack.size() >= 4 and p.stack.any(func(it): return it.k != l.ki):
 		feeding = true
 	if feeding:
@@ -87,6 +102,9 @@ func _side_job() -> bool:
 	return false
 
 var feeding := false
+var feeding_raw := -1
+var sell_first := false
+var work_t := 0.0     # counts down through 7 s of walking and working and a 5 s break
 
 func _think() -> void:
 	var p: Dictionary = main.player
@@ -97,8 +115,10 @@ func _think() -> void:
 		var bk := -1
 		var bn := 0
 		for ki in main.kinds.size():
-			if main.prod_on(ki) and main.prods[ki].pile.size() > bn:
-				bn = main.prods[ki].pile.size()
+			# where goods are processed, the dearer ones are worth the walk
+			var worth: int = main.prods[ki].pile.size() * (1 if main.work.src < 0 else int(main.kinds[ki].price))
+			if main.prod_on(ki) and worth > bn:
+				bn = worth
 				bk = ki
 		if p.stack.size() >= main.cap() or (bk < 0 and not p.stack.is_empty()):
 			mode = "unload"
@@ -110,12 +130,13 @@ func _think() -> void:
 		_go(main.DROP.x, main.DROP.y)
 		if p.stack.is_empty() or main.table_stack.size() >= main.table_cap():
 			mode = "cash" if not has_cashier else "shop"
+			sell_first = false
 	elif mode == "cash":
 		_go(main.MONEY.x, main.MONEY.y - 0.2)
 		if main.pile_amount <= 0 and main.bills_fly.is_empty():
 			mode = "shop"
 	elif mode == "shop":
-		var wants_zone: bool = main.life.wants("areas") or main.life.wants("make")
+		var wants_zone: bool = main.life.wants("areas") or main.life.wants("make") or main.life.wants("proc")
 		var best = null
 		for t in main._active_pads():
 			if t.left <= main.cash and (best == null or t.left < best.left or (t.kind == "zone" and wants_zone)):

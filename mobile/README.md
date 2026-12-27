@@ -8,7 +8,7 @@ The games people saw in ads and never got, made for real: no ads, works offline.
 
 The app opens on a menu (`hub.tscn`, `scripts/hub.gd`) with one card per game; card pictures are real game frames in `assets/cards/`.
 
-- **Farm Rush** (`farm.tscn`, `scripts/farm.gd`): carry goods, fill the stall, buy pads, grow the map. Every level is a business (Veggie Farm, Deli Market, Burger Diner, then round again, harder). A level has three goals (`FarmData.goals_for`): customers, delivery orders and one that changes. Goals, orders, the workshop (cows, grill, packing table), events (crows, runaway pig, rush hour, cash in the wind) and the lasting upgrades for stars live in `scripts/farm_life.gd`. The clock never ends a level, it only decides the stars.
+- **Farm Rush** (`farm.tscn`, `scripts/farm.gd`): carry goods, fill the stall, buy pads, grow the map. Every level is a business (Veggie Farm, Deli Market, Burger Diner, Fish Harbour, Sawmill, then round again, harder). A level has three goals (`FarmData.goals_for`): customers, delivery orders and one that changes. Goals, orders, the workshop (cows, grill, packing table), events (crows, runaway pig, rush hour, cash in the wind) and the lasting upgrades for stars live in `scripts/farm_life.gd`. The harbour and the sawmill (`scripts/farm_work.gd`) add work by hand: a worker fishes or fells trees slowly, the player standing at the spot does it much faster, and raw goods are carried to machines (`from` in `data.gd`) that turn them into dearer ones. `FarmData.pick_theme` decides which business comes next; ones the player has not seen come first. The clock never ends a level, it only decides the stars.
 - **Zombie Squad** (`squad.tscn`, `scripts/squad.gd`): the "Last War" ad game. Steer a squad up a city street, shoot gates to make them better, crack weapon crates (Pistol, Rifle, Shotgun, Minigun), blow up barrels in the horde, beat the boss. Coins buy upgrades between runs.
 - **Car Out** (`cars.tscn`): tap a car, it drives out, round the ring road and under the exit barrier. Bumps cost stars.
 - **Water Sort** (`water.tscn`): pour to sort colours; every third level hides the colours under the top one until you pour them free. Finished tubes get a cork.
@@ -29,8 +29,9 @@ godot --headless --path mobile --import     # fresh checkout
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/playtest.gd -- 1 /tmp/shots   # touch playtest + screenshots
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/farm_controls.gd   # joystick and camera
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/life_shots.gd -- 1 /tmp/life   # Farm Rush goals, orders, events, upgrades
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/work_shots.gd -- harbor /tmp/work   # harbour (or sawmill): checks + screenshots
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://assets/tools/icons.gd               # redraw the goods icons
-godot --headless --fixed-fps 20 --path mobile --script res://tests/balance.gd -- 3                         # balance bot for level 3
+godot --headless --fixed-fps 20 --path mobile --script res://tests/balance.gd -- 4 1 harbor                 # balance bot: level, pace, business
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/shots.gd -- 2 /tmp/shots      # quick look with every area open
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/games_test.gd -- /tmp/g   # play the other games
 godot --headless --fixed-fps 30 --path mobile --script res://tests/squad_balance.gd -- 4 2   # Zombie Squad bot: level 4, upgrades at 2
@@ -48,6 +49,8 @@ Models come from three places, all listed with their licences in `LICENSES.md`:
 - **The farm**: buildings, trees, crops, crates and the tractor of level 1 are built by `assets/tools/farm_models.py` (Blender `bpy`): every board has UVs in metres
   for the photo textures of `Look.SURFACES`, ambient occlusion sits in the vertex colours, and all leaves share one atlas (`assets/tools/leaf_atlas.py`) drawn by
   `scripts/foliage.gdshader`. Run `python3 assets/tools/farm_models.py assets/models/world [name ...]`. The ground is one plane, `scripts/farm_ground.gdshader`, over a map painted by `farm.gd`.
+- **The harbour and the sawmill**: `python3 assets/tools/work_models.py assets/models/world [name ...]`, with the same helpers as the farm; clothes come from
+  `assets/tools/outfits.py`, the fir branches in the leaf atlas from `assets/tools/fir_atlas.py`. The poses with the rod and the axe are inverse kinematics on top of the idle clip (`scripts/work_pose.gd`).
 - **The delivery van** of the deli and the diner: `python3 assets/tools/van.py assets/models/real/van.glb assets/textures` (Blender `bpy`) builds the model and the lettering; paint per business is `van_paint` in `data.gd`.
 - **[Sculta](https://github.com/wrong-nebula/sculta)**: goods, crops, machines and the rest of the scenery, from `assets/sculta/gen_world.py`.
   Run `python3 assets/sculta/gen_world.py assets/models/world` (set `ONLY=<name>` to rebuild one model, `RENDER=1` for previews).

@@ -47,6 +47,9 @@ var served := 0
 var t_left := 0.0
 var state := "loading"
 var finished := false
+var work: Node # fishing, felling and the machines that need raw goods
+var give_raw_t := 0.0
+var seen: Array = [] # ids of the businesses already played
 var life: Node # goals, orders, workshop, events and lasting upgrades
 
 # ---------------------------------------------------------------- world
@@ -118,10 +121,12 @@ func _ready() -> void:
 	randomize()
 	var prog := _load_json(PROG_PATH)
 	lvl = int(prog.get("lvl", 1))
-	theme = FarmData.THEMES[(lvl - 1) % FarmData.THEMES.size()]
+	var pick := FarmData.pick_theme(prog, _load_json(SAVE_PATH))
+	theme = pick[0]
+	seen = pick[1]
 	cost_mul = FarmData.cost_for(lvl)
 	pay_mul = FarmData.pay_for(lvl)
-	TIME = FarmData.time_for(lvl)
+	TIME = FarmData.time_for(lvl) * (1.2 if theme.has("work_goal") else 1.0)     # working and processing take longer
 	GOAL = FarmData.goal_for(lvl)
 	life = preload("res://scripts/farm_life.gd").new()
 	life.g = self
@@ -129,13 +134,19 @@ func _ready() -> void:
 	life.load_progress(prog)
 	life.setup()
 	_setup_economy()
+	work = preload("res://scripts/farm_work.gd").new()
+	work.g = self
+	add_child(work)
+	work.setup()
 	_restore()
 	_build_env()
 	_build_ground()
 	_build_world()
 	life.build()
+	work.build()
 	_build_ui()
-	player = _make_char(theme.player)
+	player = _make_char(theme.player, 1.0, theme.get("player_skin", ""), theme.get("player_hat", ""))
+	work.equip_player()
 	player.x = 1.6
 	player.z = 1.0
 	_make_dust()
@@ -164,7 +175,7 @@ func _setup_economy() -> void:
 		k.x = pile.x
 		k.z = pile.y
 		k.px = pile.x
-		k.pz = pile.y - (2.9 if k.has("crop") else 1.8)
+		k.pz = pile.y - (2.9 if k.has("crop") or k.has("work") else 1.8)
 		k.zone = FarmData.PROD_ZONE[i]
 		kinds.append(k)
 	for d in FarmData.tree_defs():
@@ -272,6 +283,7 @@ func _restore() -> void:
 		cash = round(25.0 * cost_mul * life.perk("savings"))
 		return
 	life.restore(s.get("life", {}))
+	work.restore(s.get("raw", {}))
 	cash = float(s.get("cash", 0))
 	earned = float(s.get("earned", 0))
 	served = int(s.get("served", 0))
@@ -303,7 +315,7 @@ func _persist() -> void:
 		rl[r.id] = r.lv
 		rleft[r.id] = r.left if r.left < r.cost else 0
 	_save_json(SAVE_PATH, {"ver": 2, "lvl": lvl, "theme": theme.id, "cash": cash, "earned": earned, "served": served, "t_left": t_left,
-		"bought": bought.keys(), "partial": partial, "rep": rl, "rep_left": rleft, "life": life.save_state()})
+		"bought": bought.keys(), "partial": partial, "rep": rl, "rep_left": rleft, "life": life.save_state(), "raw": work.save_state()})
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT] and joy_base:
@@ -493,6 +505,8 @@ func _world_mat(tex: Texture2D, repeat_m: float, rough := 0.95) -> StandardMater
 func _yard_mat(zone_id := "core") -> Material:
 	if Look.realistic:
 		match theme.yard:
+			"deck":
+				return Look.ground("old_planks_02", 2.9, {"tint": Color(1.28, 1.2, 1.1) if zone_id == "core" else Color(1.12, 1.08, 1.04), "macro": 0.3, "normal": 1.6})
 			"dirt":
 				return Look.ground("brown_mud_dry", 3.0, {"tint": Color(1.05, 1.0, 0.95)})
 			"tiles":
@@ -519,6 +533,8 @@ func _build_ground() -> void:
 		match theme.outside:
 			"cobble":
 				outside.material_override = Look.ground("concrete_pavement", 3.0, {"macro": 0.5})
+			"sea":
+				outside.material_override = _build_sea()
 			"sand":
 				outside.material_override = Look.ground("brown_mud_dry", 4.0, {"tint": Color(1.45, 1.35, 1.15), "saturation": 0.8, "macro": 0.5})
 			_:
@@ -527,14 +543,14 @@ func _build_ground() -> void:
 		outside.material_override = _world_mat(_checker_tex(theme.grass[0], theme.grass[1], 8, 3), 6.0)
 	else:
 		outside.material_override = _world_mat(_noise_tex(theme.grass[0], theme.grass[1], 0.04), 7.0)
-	outside.position.y = -0.03
+	outside.position.y = farm_work.WATER_Y if theme.outside == "sea" else -0.03
 	add_child(outside)
 	# a walkway under the queue
 	var walk := MeshInstance3D.new()
 	var wm := BoxMesh.new()
 	wm.size = Vector3(26, 0.04, 2.2)
 	walk.mesh = wm
-	var wcol := {"farm": Color("#c9a46a"), "deli": Color("#a9a39a"), "diner": Color("#7d7469")}
+	var wcol := {"farm": Color("#c9a46a"), "deli": Color("#a9a39a"), "diner": Color("#7d7469"), "harbor": Color("#8f8a80"), "sawmill": Color("#c9a46a")}
 	walk.material_override = Look.ground("concrete_floor_02", 2.0, {"tint": Look.tint_for("concrete_floor_02", wcol[theme.id], 0.7)}) if Look.realistic else _world_mat(_noise_tex(wcol[theme.id], wcol[theme.id].lightened(0.08), 0.12, 128), 3.0)
 	walk.position = Vector3(1.0, -0.01, 5.6)
 	walk.visible = not _painted()
@@ -570,20 +586,25 @@ func _build_ground() -> void:
 		floor.position = Vector3(r.get_center().x, 0, r.get_center().y)
 		floor.visible = id == "core"
 		add_child(floor)
+		if id == "core" and theme.outside == "sea":
+			_cut_pen(floor)
 		zn.ground = floor
 		if _painted():
 			floor.visible = false
 		if id != "core":
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash(theme.id + id)
-			var n := int(r.get_area() / 7.0)
+			var n := int(r.get_area() / float(theme.get("clutter_gap", 7.0)))
 			for i in n:
 				var path: String = theme.clutter[rng.randi() % theme.clutter.size()]
 				var pos := Vector3(rng.randf_range(r.position.x + 0.8, r.end.x - 0.8), 0, rng.randf_range(r.position.y + 0.8, r.end.y - 0.8))
 				var c := _inst(path, pos, rng.randf_range(0.75, 1.1), rng.randf() * 360.0)
+				c.position.y = _level(pos.x, pos.z, path, true)
 				c.set_meta("s0", c.scale)
+				_float(c, path)
 				zn.clutter.append(c)
 			var sign := _inst(W + "sign_board.glb", Vector3(r.get_center().x, 0, r.get_center().y + 1.0), 0.75, 0.0)
+			sign.position.y = _level(sign.position.x, sign.position.z, "", true)
 			var lt := Label3D.new()
 			lt.text = "%s\nBuy to expand" % zn.name
 			lt.font = FONT
@@ -618,6 +639,74 @@ func _build_ground() -> void:
 	_build_scatter()
 	_rebuild_fences(false)
 
+# ---------------------------------------------------------------- the harbour
+const farm_work := preload("res://scripts/farm_work.gd")
+## How deep things sit in the water; everything else stands on the bottom or on its own rocks.
+const DRAFT := {"rowboat.glb": 0.14, "fishing_boat.glb": 0.36, "buoy.glb": 0.35, "rock.glb": 0.25, "lighthouse.glb": 0.1}
+
+## Height of the ground at a place outside the areas (or in one that is still locked): land, or the sea.
+func _level(x: float, z: float, path: String, locked := false) -> float:
+	if theme.outside != "sea" or z > 3.9:
+		return 0.0
+	if not locked:
+		for id in FarmData.ZONES:
+			if FarmData.ZONES[id].has_point(Vector2(x, z)):
+				return 0.0
+	return farm_work.WATER_Y - DRAFT.get(path.get_file(), 0.0)
+
+## Boats and buoys rock on the water.
+func _float(n: Node3D, path: String) -> void:
+	if theme.outside == "sea" and n.position.y < -0.1 and path.get_file() in ["rowboat.glb", "fishing_boat.glb", "buoy.glb"]:
+		work.floaters.append({"node": n, "y": n.position.y, "ph": randf() * 6.0})
+
+func _build_sea() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/water.gdshader")
+	m.set_shader_parameter("waves", load(Look.TEX_DIR + "water_normal.png"))
+	var c: Vector2 = work.center() - Vector2.ONE * farm_work.HALF
+	m.set_shader_parameter("hole", Vector4(c.x, c.y, farm_work.HALF * 2.0, farm_work.HALF * 2.0))
+	# the beach: flat land that slopes into the sea along a wavy line
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := [Vector2(90.0, -0.03), Vector2(4.5, -0.03), Vector2(3.9, -0.12), Vector2(3.1, -0.5), Vector2(1.4, -1.4)]
+	var n := 81
+	for r in rows:
+		for i in n:
+			var x := -60.0 + i * 1.5
+			var bend := (0.35 * sin(x * 0.45) + 0.2 * sin(x * 1.1 + 1.0)) * clampf((4.2 - r.x) * 3.0, 0.0, 1.0)
+			st.set_uv(Vector2(x, r.x))
+			st.set_tangent(Plane(1, 0, 0, 1))
+			st.set_normal(Vector3.UP if r.x > 4.0 else Vector3(0, 0.93, -0.37))
+			st.add_vertex(Vector3(x, r.y, r.x + bend))
+	for j in rows.size() - 1:
+		for i in n - 1:
+			var a := j * n + i
+			for k in [a, a + n + 1, a + 1, a, a + n, a + n + 1]:
+				st.add_index(k)
+	var land := MeshInstance3D.new()
+	land.mesh = st.commit()
+	land.material_override = Look.ground("coast_sand_01", 3.2, {"tint": Color(1.25, 1.15, 1.0), "macro": 0.35})
+	add_child(land)
+	return m
+
+## The deck of the yard goes round the fish pen in four pieces.
+func _cut_pen(floor: MeshInstance3D) -> void:
+	var r: Rect2 = FarmData.ZONES.core
+	var c: Vector2 = work.center()
+	var h: float = farm_work.HALF
+	for q in [Rect2(r.position, Vector2(c.x - h - r.position.x, r.size.y)), Rect2(c.x + h, r.position.y, r.end.x - c.x - h, r.size.y),
+			Rect2(c.x - h, r.position.y, h * 2.0, c.y - h - r.position.y), Rect2(c.x - h, c.y + h, h * 2.0, r.end.y - c.y - h)]:
+		if q.size.x <= 0.0 or q.size.y <= 0.0:
+			continue
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(q.size.x, 0.06, q.size.y)
+		m.mesh = b
+		m.material_override = floor.material_override
+		m.position = Vector3(q.get_center().x, 0, q.get_center().y)
+		add_child(m)
+	floor.mesh = null
+
 # ---------------------------------------------------------------- the painted farm ground
 const MAP_RECT := Rect2(-24, -24, 48, 44)
 const MAP_RES := 5  # pixels per metre
@@ -631,12 +720,16 @@ func _farm_ground() -> ShaderMaterial:
 	ground_mat = ShaderMaterial.new()
 	ground_mat.shader = preload("res://scripts/farm_ground.gdshader")
 	var tex := {"grass_tex": "grass_ground_albedo", "dirt_tex": "dry_mud_field_001_albedo", "dirt_normal": "dry_mud_field_001_normal", "path_tex": "withered_grass_albedo"}
+	tex.merge(theme.get("ground_tex", {}), true)
 	for t in tex:
 		ground_mat.set_shader_parameter(t, load(Look.TEX_DIR + tex[t] + ".jpg"))
 	ground_mat.set_shader_parameter("map_rect", Vector4(MAP_RECT.position.x, MAP_RECT.position.y, MAP_RECT.size.x, MAP_RECT.size.y))
 	ground_mat.set_shader_parameter("grass_tint", Color(0.72, 0.88, 0.46))
 	ground_mat.set_shader_parameter("dirt_tint", Color(1.0, 0.88, 0.74))
 	ground_mat.set_shader_parameter("path_tint", Color(0.92, 0.83, 0.7))
+	var tint: Dictionary = theme.get("ground_tint", {})
+	for t in tint:
+		ground_mat.set_shader_parameter(t, tint[t])
 	_paint_ground()
 	return ground_mat
 
@@ -649,6 +742,8 @@ func _paint_ground() -> void:
 	for id in zone_open:
 		var r: Rect2 = FarmData.ZONES[id]
 		bare.fill_rect(_map_rect(r), Color(0, 0, 0))
+	if work.active(): # the grove stands on grass
+		bare.fill_rect(_map_rect(Rect2(work.center() - Vector2.ONE * 1.75, Vector2.ONE * 3.5)), Color(0, 1, 0))
 	# the queue's walkway outside the counter
 	bare.fill_rect(_map_rect(Rect2(-9.0, 4.4, 20.0, 2.3)), Color(0.75, 0, 0))
 	var paths := [[Vector2(kinds[0].x, kinds[0].z + 0.6), DROP], [Vector2(-3.0, 0.0), DROP], [Vector2(MONEY.x, MONEY.y), Vector2(-3.4, -3.4)], [Vector2(2.4, 1.4), Vector2(5.4, -3.6)]]
@@ -685,7 +780,8 @@ func _paint_ground() -> void:
 			bare.set_pixel(x, y, c)
 	ground_mat.set_shader_parameter("map_tex", ImageTexture.create_from_image(bare))
 
-const SHADE_SIZE := {"barn.glb": Vector2(3.1, 2.3), "silo.glb": Vector2(1.2, 1.2), "windmill.glb": Vector2(1.2, 1.2), "tree_round.glb": Vector2(0.7, 0.7),
+const SHADE_SIZE := {"log_cabin.glb": Vector2(2.3, 1.8), "log_pile.glb": Vector2(1.3, 1.5), "lumber_stack.glb": Vector2(0.8, 1.3), "spruce.glb": Vector2(1.0, 1.0),
+	"barn.glb": Vector2(3.1, 2.3), "silo.glb": Vector2(1.2, 1.2), "windmill.glb": Vector2(1.2, 1.2), "tree_round.glb": Vector2(0.7, 0.7),
 	"tree_pine.glb": Vector2(0.7, 0.7), "chicken_coop.glb": Vector2(0.9, 0.7), "well.glb": Vector2(0.75, 0.75), "tractor.glb": Vector2(1.0, 0.7),
 	"hay.glb": Vector2(0.6, 0.4), "bush.glb": Vector2(0.45, 0.45), "pumpkins.glb": Vector2(0.5, 0.3)}
 
@@ -797,7 +893,7 @@ func _clamp_pos(x: float, z: float) -> Vector2:
 		if d < bd:
 			bd = d
 			best = p
-	return best
+	return work.keep_out(best)
 
 func _cell_open(cx: int, cz: int) -> bool:
 	var p := Vector2(cx + 0.5, cz + 0.5)
@@ -970,7 +1066,7 @@ func _build_world() -> void:
 	title.position = Vector3(0, 2.05, 0.12)
 	sign.add_child(title)
 	for d in theme.decor:
-		_inst(d[0], Vector3(d[1], 0, d[2]), d[3], d[4])
+		_float(_inst(d[0], Vector3(d[1], _level(d[1], d[2], d[0]), d[2]), d[3], d[4]), d[0])
 	# goods: one MultiMesh per mesh part, normalised to a common footprint
 	heights.clear()
 	for k in kinds:
@@ -1004,6 +1100,7 @@ func _build_world() -> void:
 						"s": 1.0 if prod_on(ki) else 0.0, "ph": randf() * 6.0})
 		elif k.has("machine"):
 			var m := _inst(k.machine, Vector3(k.px, 0, k.pz), 0.9, 0.0)
+			m.set_meta("path", k.machine)
 			m.visible = prod_on(ki)
 			p.machine = m
 		# production bar
@@ -1092,7 +1189,7 @@ func _draw_pad(t: Dictionary) -> void:
 # ================================================================ characters
 ## People are Microsoft Rocketbox avatars (MIT) cut down for phones, with their own skeleton and the
 ## clips idle, walk and run, each also as "_carry" (arms in front, holding the stack), and cheer.
-func _make_char(path: String, s := 1.0) -> Dictionary:
+func _make_char(path: String, s := 1.0, skin := "", hat := "") -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
 	var model: Node3D = (load(path) as PackedScene).instantiate()
@@ -1101,6 +1198,10 @@ func _make_char(path: String, s := 1.0) -> Dictionary:
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		var mat := mi.mesh.surface_get_material(0) as BaseMaterial3D
+		if mat and skin != "":
+			mat = mat.duplicate()
+			mat.albedo_texture = load(Look.TEX_DIR + skin + ".jpg")
+			mi.set_surface_override_material(0, mat)
 		if mat:
 			mat.metallic_specular = 0.3
 			mat.albedo_color = Color(1.12, 1.12, 1.12)
@@ -1114,10 +1215,30 @@ func _make_char(path: String, s := 1.0) -> Dictionary:
 		ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	var ch := {"root": root, "model": model, "ap": ap, "anim": "idle", "aspeed": 1.0, "t0": randf() * 10.0,
 		"x": 0.0, "z": 0.0, "yaw": 0.0, "stack": [], "lx": 0.0, "lz": 0.0, "vx": 0.0, "vz": 0.0, "tk": -1}
+	if hat != "":
+		_put_hat(model, hat)
 	ap.play("idle")
 	ap.seek(ch.t0, true)
 	chars.append(ch)
 	return ch
+
+## A hat follows the head bone; it is placed on the crown of the head as the person stands in the rest pose.
+func _put_hat(model: Node3D, hat: String) -> void:
+	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var bone := sk.find_bone("Bip01 Head")
+	if bone < 0:
+		bone = sk.find_bone("Bip01_Head")
+	var at := BoneAttachment3D.new()
+	at.bone_idx = bone
+	sk.add_child(at)
+	var rest := sk.global_transform * sk.get_bone_global_rest(bone)
+	var spec: Array = FarmData.HATS[hat]
+	var h: Node3D = (load(W + hat + ".glb") as PackedScene).instantiate()
+	var on_head := model.global_transform * Transform3D(Basis().scaled(Vector3.ONE * float(spec[1])), model.global_transform.affine_inverse() * rest.origin + (spec[0] as Vector3))
+	at.add_child(h)
+	h.transform = rest.affine_inverse() * on_head
+	for m in h.find_children("*", "MeshInstance3D", true, false) + ([h] if h is MeshInstance3D else []):
+		(m as MeshInstance3D).material_override = Look.pbr(spec[2], {"grain": false, "spec": 0.35})
 
 func _free_char(ch: Dictionary) -> void:
 	chars.erase(ch)
@@ -1141,7 +1262,7 @@ func _animate(ch: Dictionary, _dt: float) -> void:
 		ap.play(clip, 0.18)
 
 func _add_helper(i: int) -> void:
-	var h := _make_char(theme.helper)
+	var h := _make_char(theme.helper, 1.0, theme.get("helper_skin", ""), theme.get("helper_hat", ""))
 	h.x = R.hire.x
 	h.z = R.hire.z
 	h.mode = "collect"
@@ -1210,6 +1331,8 @@ func _item_target(it: Dictionary) -> Vector3:
 		"table": return _table_slot(w.i)
 		"cust": return _hold_pos(w.c, w.c.held, w.i)
 		"car": return life.car_slot(w.i)
+		"raw": return work.raw_slot(w.ki, w.i)
+		"machine": return work.machine_pos(w.ki)
 		"trough": return Vector3(FarmData.TROUGH.x, 0.7, FarmData.TROUGH.y)
 	return it.pos
 
@@ -1411,7 +1534,7 @@ func _step(dt: float) -> void:
 		if full:
 			p.bar.set_shader_parameter("fill", 1.0)
 			continue
-		if life.blocked(ki) or (k.has("feed") and not life.can_make()):
+		if life.blocked(ki) or (k.has("feed") and not life.can_make()) or (k.has("from") and not work.take_raw(ki)):
 			continue
 		p.grow += dt
 		p.bar.set_shader_parameter("fill", clampf(p.grow / grow_time(ki), 0.0, 1.0))
@@ -1420,12 +1543,13 @@ func _step(dt: float) -> void:
 			var from := Vector3(k.px + randf_range(-0.3, 0.3), 0.3 if k.has("crop") else 1.2, k.pz + (1.6 if k.has("crop") else 0.0))
 			if k.has("feed"):
 				from = Vector3(FarmData.TROUGH.x - 0.6, 1.2, FarmData.TROUGH.y - 0.4)
-			var it := {"k": ki, "pos": from, "from": from, "t": 0.0, "s": 0.0, "where": {"type": "pile", "ki": ki, "i": p.pile.size()}}
-			p.pile.append(it)
-			items.append(it)
-			p.bump = 1.0
+			elif k.has("work"):
+				from = work.harvest(work.worker)
+			make_unit(ki, from)
 			if k.has("feed"):
 				life.made()
+			elif k.has("from"):
+				work.processed(ki)
 	# player
 	var rg := Vector2(-FWD.y, FWD.x)
 	var mv := rg * joy.x - FWD * joy.y
@@ -1476,6 +1600,7 @@ func _step(dt: float) -> void:
 		if t.left <= 0.0:
 			_unlock(t)
 	life.step(dt)
+	work.step(dt)
 	if state != "play":
 		return
 	# helpers
@@ -1560,6 +1685,14 @@ func _step(dt: float) -> void:
 		save_t = 3.0
 		_persist()
 
+## Puts one more unit of a kind on its pile.
+func make_unit(ki: int, from: Vector3) -> void:
+	var p: Dictionary = prods[ki]
+	var it := {"k": ki, "pos": from, "from": from, "t": 0.0, "s": 0.0, "where": {"type": "pile", "ki": ki, "i": p.pile.size()}}
+	p.pile.append(it)
+	items.append(it)
+	p.bump = 1.0
+
 func _helper_ai(h: Dictionary, dt: float) -> void:
 	if h.mode == "collect":
 		var ok := func(ki: int) -> bool: return ki >= 0 and prod_on(ki) and prods[ki].pile.size() > life.reserve(ki)
@@ -1588,6 +1721,17 @@ func _helper_ai(h: Dictionary, dt: float) -> void:
 				h.pt = 0.15
 		else:
 			_move_char(h, 0, 0, 0, dt)
+	elif work.wants(h, 7) >= 0:
+		# a machine runs low on what the helper carries: it goes there before the counter
+		var ip: Vector2 = work.input_pos(work.wants(h, 7))
+		var d := Vector2(ip.x + h.off * 0.4 - h.x, ip.y - h.z)
+		var l := d.length()
+		_move_char(h, d.x / l if l > 0.4 else 0.0, d.y / l if l > 0.4 else 0.0, helper_speed(), dt)
+		h.pt -= dt
+		if h.pt <= 0 and work.put(h):
+			h.pt = 0.12
+		if h.stack.is_empty():
+			h.mode = "collect"
 	else:
 		var dp := DROP2 if (has("stall") and table_stack.size() >= 24) else DROP
 		var d := Vector2(dp.x + h.off * 0.6 - h.x, dp.y - 0.2 - h.z)
@@ -1631,7 +1775,7 @@ func _draw(dt: float) -> void:
 			continue
 		counts[it.k] = n + 1
 		var sc: float = 0.3 + it.s * 0.7 if it.s < 1.0 else 1.0
-		if it.where.type in ["hands", "cust", "car", "trough"]:
+		if it.where.type in ["hands", "cust", "car", "trough", "machine"]:
 			sc *= lerpf(1.0, HOLD_SIZE, clampf(it.t, 0.0, 1.0))
 		var tr := Transform3D(Basis(Vector3.UP, _item_yaw(it)).scaled(Vector3.ONE * sc), it.pos)
 		for mi in item_mm[it.k]:
@@ -1694,6 +1838,7 @@ func _draw(dt: float) -> void:
 			var s: float = (1.06 + sin(time * 12.0) * 0.02 if on else (1.0 + sin(time * 3.0) * 0.025 if t.aff else 0.9)) * t.size * pe
 			t.node.scale = Vector3(s, maxf(pe, 0.01), s)
 	life.draw(dt)
+	work.draw(dt)
 	_draw_arrow()
 	_draw_critters(dt)
 	if mill_wheel:
@@ -1775,6 +1920,8 @@ func _draw_arrow() -> void:
 				tgt = MONEY
 		else:
 			var a = life.arrow_target()
+			if a == null:
+				a = work.arrow_target()
 			if a != null:
 				tgt = a[0]
 				h = a[1]
@@ -1875,7 +2022,7 @@ func _make_dust() -> void:
 	curve.add_point(Vector2(1, 0.0))
 	dust.scale_amount_curve = curve
 	var g := Gradient.new()
-	var dc: Color = {"farm": Color("#d9b68a"), "deli": Color("#e0d8cc"), "diner": Color("#efe2c4")}[theme.id]
+	var dc: Color = {"farm": Color("#d9b68a"), "deli": Color("#e0d8cc"), "diner": Color("#efe2c4"), "harbor": Color("#d8d2c4"), "sawmill": Color("#d2ab78")}[theme.id]
 	g.set_color(0, Color(dc, 0.75))
 	g.set_color(1, Color(dc, 0.0))
 	dust.color_ramp = g
@@ -2251,7 +2398,7 @@ func _show_card(kind: String, info := {}) -> void:
 		"ready":
 			cap = "Level %d" % lvl
 			title = theme.name
-			body = "Meet all three goals. Finish before the clock runs out for 3 stars."
+			body = "Meet all the goals. Finish before the clock runs out for 3 stars."
 			for q in life.goals:
 				stats.append([life.goal_text(q), "%d / %d" % [mini(life.have(q), q.n), q.n]])
 			btn = "Play" if served == 0 else "Continue"
@@ -2274,8 +2421,10 @@ func _show_card(kind: String, info := {}) -> void:
 		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bl.custom_minimum_size = Vector2(600, 0)
 		vb.add_child(bl)
-	var sr := HBoxContainer.new()
-	sr.add_theme_constant_override("separation", 12)
+	var sr := GridContainer.new()
+	sr.columns = 2 if stats.size() == 4 else 3
+	sr.add_theme_constant_override("h_separation", 12)
+	sr.add_theme_constant_override("v_separation", 12)
 	for s in stats:
 		sr.add_child(_stat(s[0], s[1]))
 	vb.add_child(sr)
@@ -2357,10 +2506,11 @@ func _level_done() -> void:
 	var used := TIME - t_left
 	var stars := stars_now()
 	life.add_stars(stars)
+	var next: Dictionary = FarmData.next_theme(theme.id, seen)
+	seen.append(next.id)
 	life.save_progress(lvl + 1)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
-	var next_name: String = FarmData.THEMES[lvl % FarmData.THEMES.size()].name
-	_show_card("win", {"stars": stars, "used": "%d:%02d" % [int(used) / 60, int(used) % 60], "next": next_name})
+	_show_card("win", {"stars": stars, "used": "%d:%02d" % [int(used) / 60, int(used) % 60], "next": next.name})
 
 # ================================================================ input: floating joystick
 ## A new touch always takes the joystick over. If the browser swallowed the end of the last touch
