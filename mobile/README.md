@@ -33,6 +33,7 @@ xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --scri
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/map_shots.gd -- /tmp/map            # map of businesses, by real taps
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/place_shots.gd -- all             # repaints the pictures on the map (assets/places)
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/place_perf.gd -- mine            # draw calls, primitives and textures of one business
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/perf_check.gd                    # rules that keep the web build smooth
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://assets/tools/icons.gd               # redraw the goods icons
 godot --headless --fixed-fps 20 --path mobile --script res://tests/balance.gd -- 4 1 harbor                 # balance bot: level, pace, business
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/shots.gd -- 2 /tmp/shots      # quick look with every area open
