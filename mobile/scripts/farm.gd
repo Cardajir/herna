@@ -92,6 +92,8 @@ var heights: Array[float] = [] # of one unit of each kind of goods
 var zone_open := {"core": true}
 var zone_nodes := {}
 var fence_nodes := {}
+var fence_joined: Array[MeshInstance3D] = [] # all fences drawn as one, while none of them is moving
+var fence_round := 0
 var zoom := 1.17
 var focus := Vector3.ZERO
 var focus_t := 0.0
@@ -165,6 +167,8 @@ func _ready() -> void:
 	state = "ready"
 	_update_goal()
 	_show_card("ready")
+	_camera(0.0)
+	Look.warm_up(self, cam_t + Vector3(0, -0.6, 0), [Look.confetti_mat()] + life.later_materials())
 
 # ================================================================ economy
 func _setup_economy() -> void:
@@ -478,7 +482,8 @@ func _build_env() -> void:
 		sun.shadow_blur = 1.6
 		sun.shadow_opacity = 0.9
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 45.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # one shadow map, not four
+	sun.directional_shadow_max_distance = 36.0
 	add_child(sun)
 	cam = Camera3D.new()
 	cam.fov = 45.0
@@ -947,6 +952,12 @@ func _fence_pieces() -> Array:
 	return out
 
 func _rebuild_fences(anim: bool) -> void:
+	for m in fence_joined:
+		m.queue_free()
+	fence_joined.clear()
+	for n in fence_nodes.values():
+		for m in n.find_children("*", "MeshInstance3D", true, false):
+			m.visible = true
 	var want := {}
 	for f in _fence_pieces():
 		want[f.key] = f
@@ -969,6 +980,15 @@ func _rebuild_fences(anim: bool) -> void:
 		if anim:
 			_pop_in(n, 0.5 + i * 0.015, n.scale)
 			i += 1
+	fence_round += 1
+	if anim:
+		create_tween().tween_callback(_join_fences.bind(fence_round)).set_delay(1.2 + i * 0.015)
+	else:
+		_join_fences(fence_round)
+
+func _join_fences(round: int) -> void:
+	if round == fence_round:
+		fence_joined = Look.join(self, fence_nodes.values())
 
 func _pop_in(n: Node3D, delay: float, target := Vector3.ZERO) -> void:
 	if target == Vector3.ZERO:
@@ -1959,6 +1979,11 @@ func _spawn_critters(zone_id: String, n: int) -> void:
 		var node := _inst(theme.critter, Vector3.ZERO, 1.0, 0.0)
 		var c := {"node": node, "home": r, "x": randf_range(r.position.x + 0.5, r.end.x - 0.5), "z": randf_range(r.position.y + 0.5, r.end.y - 0.5),
 			"y": 0.0, "st": "idle", "t": randf() * 3.0, "tx": 0.0, "tz": 0.0, "yaw": randf() * TAU, "ph": randf() * 10.0, "d0": 1.0}
+		if theme.critter_kind == "fly":
+			# small birds of many parts: a soft spot on the ground instead of a real shadow
+			for m in node.find_children("*", "GeometryInstance3D", true, false):
+				(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			c.spot = Look.contact_shadow(self, Vector2(0.42, 0.42), 0.5)
 		critters.append(c)
 
 func _draw_critters(dt: float) -> void:
@@ -2002,6 +2027,8 @@ func _draw_critters(dt: float) -> void:
 				else:
 					c.y = absf(sin(c.ph)) * 0.06
 		c.node.position = Vector3(c.x, c.y, c.z)
+		if c.has("spot"):
+			c.spot.position = Vector3(c.x, 0.04, c.z)
 		c.node.rotation.y = c.yaw
 
 func _make_dust() -> void:
@@ -2043,10 +2070,7 @@ func _confetti(at: Vector3, n: int) -> void:
 	var p := CPUParticles3D.new()
 	var m := BoxMesh.new()
 	m.size = Vector3(0.12, 0.02, 0.18)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	m.material = mat
+	m.material = Look.confetti_mat()
 	p.mesh = m
 	p.amount = n
 	p.lifetime = 2.2

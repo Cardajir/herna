@@ -100,6 +100,7 @@ func _ready() -> void:
 	hud_chip("Level", str(lvl), 110)
 	coin_lbl = hud_chip("Coins", str(coins), 130)
 	_build_city()
+	Look.join(self, find_children("*", "Node3D", false, false))
 	_build_course()
 	squad_crowd = Crowd.make(self, "soldier", MAXN, Color(1.25, 1.25, 1.2))
 	for z in ZOMBIES:

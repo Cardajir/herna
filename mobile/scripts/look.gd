@@ -546,6 +546,113 @@ static func contact_shadow(parent: Node3D, size: Vector2, strength := 0.55, y :=
 	parent.add_child(q)
 	return q
 
+## Joins scenery that never moves: all pieces with the same material become one mesh, so a street of houses
+## costs a few draw calls instead of hundreds. It looks the same. Pieces that cannot be joined stay as they are.
+## The originals are only hidden, so they can be shown again when the scenery changes. Returns the joined meshes.
+static func join(parent: Node3D, roots: Array) -> Array[MeshInstance3D]:
+	var groups := {}
+	var made: Array[MeshInstance3D] = []
+	var inv := parent.global_transform.affine_inverse()
+	for r in roots:
+		var list: Array = (r as Node).find_children("*", "MeshInstance3D", true, false)
+		if r is MeshInstance3D:
+			list.append(r)
+		for n in list:
+			var mi := n as MeshInstance3D
+			if mi.mesh == null or not mi.is_visible_in_tree() or not _joinable(mi):
+				continue
+			for i in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(i)
+				var fmt: int = mi.mesh.surface_get_format(i) if mi.mesh is ArrayMesh else 0
+				var key := "%d|%d|%d" % [m.get_instance_id(), mi.cast_shadow, fmt]
+				if not groups.has(key):
+					groups[key] = {"mat": m, "shadow": mi.cast_shadow, "parts": []}
+				groups[key].parts.append([mi, i])
+			mi.visible = false
+	for g in groups.values():
+		var st := SurfaceTool.new()
+		for p in g.parts:
+			st.append_from(p[0].mesh, p[1], inv * p[0].global_transform)
+		var out := MeshInstance3D.new()
+		out.mesh = st.commit()
+		out.material_override = g.mat
+		out.cast_shadow = g.shadow
+		parent.add_child(out)
+		made.append(out)
+	return made
+
+static func _joinable(mi: MeshInstance3D) -> bool:
+	if mi.skin != null:
+		return false
+	for i in mi.mesh.get_surface_count():
+		var m := mi.get_active_material(i)
+		if m == null:
+			return false
+		if m is BaseMaterial3D:
+			var b := m as BaseMaterial3D
+			# see-through parts need sorting, and a texture projected in the model's own space would shift
+			if b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA or (b.uv1_triplanar and not b.uv1_world_triplanar):
+				return false
+	return true
+
+## Unlit paper bits; one shared material for every shower of confetti.
+static func confetti_mat() -> StandardMaterial3D:
+	if not cache.has("confetti"):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		cache["confetti"] = m
+	return cache["confetti"]
+
+## Draws every material of the scene once, also of things that are still hidden, on tiny boxes under the
+## ground at `at` (a place the camera sees). The browser then builds its shaders while the scene opens and
+## not in the middle of play, where each one is a visible hitch. extra: materials of things made later.
+static func warm_up(scene: Node3D, at: Vector3, extra: Array = []) -> void:
+	var mats := {}
+	for m in extra:
+		mats[m] = true
+	for n in scene.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if g.material_override:
+			mats[g.material_override] = true
+			continue
+		var mesh: Mesh = null
+		if g is MeshInstance3D:
+			mesh = g.mesh
+		elif g is MultiMeshInstance3D and g.multimesh:
+			mesh = g.multimesh.mesh
+		elif g is CPUParticles3D:
+			mesh = g.mesh
+		if mesh:
+			for i in mesh.get_surface_count():
+				var own: Material = (g as MeshInstance3D).get_active_material(i) if g is MeshInstance3D else mesh.surface_get_material(i)
+				if own:
+					mats[own] = true
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * 0.02
+	var root := Node3D.new()
+	root.position = at
+	scene.add_child(root)
+	var many := MultiMesh.new() # particles and stacked goods use another version of each shader
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = box
+	many.instance_count = 1
+	many.set_instance_transform(0, Transform3D.IDENTITY)
+	for m in mats:
+		var one := MeshInstance3D.new()
+		one.mesh = box
+		one.material_override = m
+		root.add_child(one)
+		var mm := MultiMeshInstance3D.new()
+		mm.multimesh = many
+		mm.material_override = m
+		root.add_child(mm)
+	for i in 3:
+		await scene.get_tree().process_frame
+		if not is_instance_valid(root):
+			return
+	root.queue_free()
+
 ## Soft dark corners between the 3D view and the HUD.
 static func vignette(parent: Node, strength := 0.45) -> void:
 	var vl := CanvasLayer.new()
@@ -572,6 +679,8 @@ static func light_rig(parent: Node, energy := 1.0, color := Color("#fff1dc"), ro
 	sun.shadow_enabled = true
 	sun.shadow_blur = 2.4 if realistic else 1.6
 	sun.shadow_opacity = 0.88 if realistic else 1.0
+	# one shadow map for the whole view: the default four draw most objects several times
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 60.0
 	parent.add_child(sun)
 	return sun

@@ -35,6 +35,7 @@ func setup(bg: Color, cam_pos: Vector3, look: Vector3, fov := 45.0, keep_width :
 	add_child(cam)
 	cam.look_at(look, Vector3.UP)
 	cam.current = true
+	_warm_up.call_deferred()
 	ui = CanvasLayer.new()
 	add_child(ui)
 	hud_row = HBoxContainer.new()
@@ -50,6 +51,10 @@ func setup(bg: Color, cam_pos: Vector3, look: Vector3, fov := 45.0, keep_width :
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_row.add_child(sp)
+
+## Runs once the game has built its scene.
+func _warm_up() -> void:
+	Look.warm_up(self, cam_look + Vector3(0, -0.6, 0), [Look.confetti_mat(), mat(Color.WHITE)])
 
 ## Adds a "caption / value" chip to the right of the HUD row and returns its value label.
 func hud_chip(caption: String, value: String, w := 130.0) -> Label:
@@ -158,10 +163,7 @@ func confetti(at: Vector3, n := 90) -> void:
 	var p := CPUParticles3D.new()
 	var m := BoxMesh.new()
 	m.size = Vector3(0.12, 0.02, 0.18)
-	var mt := StandardMaterial3D.new()
-	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mt.vertex_color_use_as_albedo = true
-	m.material = mt
+	m.material = Look.confetti_mat()
 	p.mesh = m
 	p.amount = n
 	p.lifetime = 2.2
