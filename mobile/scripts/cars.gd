@@ -30,12 +30,14 @@ func _ready() -> void:
 	hud_chip("Level", str(lvl), 110)
 	left_lbl = hud_chip("Cars", "0", 110)
 	_lot()
+	Look.join(self, find_children("*", "Node3D", false, false).filter(func(c: Node) -> bool: return c != barrier))
 	_gen()
 	var dist := (n / 2.0 + 1.75) / tan(deg_to_rad(cam.fov / 2.0))
 	cam_look = Vector3(0, 0, 0.75)
 	cam_base = cam_look + Vector3(0, 1, 0.5).normalized() * dist
 	cam.position = cam_base
 	cam.look_at(cam_look, Vector3.UP)
+	sun.directional_shadow_max_distance = dist * 1.6  # just past the lot, so thin things keep a crisp shadow
 
 func _cell(r: int, c: int) -> Vector3:
 	return Vector3(c - (n - 1) / 2.0, 0, r - (n - 1) / 2.0)
@@ -86,6 +88,7 @@ func _lot() -> void:
 		dm.size = Vector3(0.42, 0.02, 0.07)
 		m.mesh = dm
 		m.material_override = dash
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.position = d[0]
 		m.rotation_degrees.y = d[1]
 		add_child(m)
@@ -129,6 +132,7 @@ func _lot() -> void:
 			lm.size = Vector3(0.05, 0.02, n) if vertical else Vector3(n, 0.02, 0.05)
 			l.mesh = lm
 			l.material_override = line
+			l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			l.position = Vector3(i - n / 2.0, 0.04, 0) if vertical else Vector3(0, 0.04, i - n / 2.0)
 			add_child(l)
 	var curb: Material = Look.surface("concrete_floor_02", 1.2, {"tint": Color(1.15, 1.12, 1.05)}) if Look.realistic else mat(Color("#f2c94c"), 0.6)

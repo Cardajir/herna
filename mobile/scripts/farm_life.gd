@@ -121,6 +121,28 @@ func build() -> void:
 	Look.contact_shadow(car, Vector2(5.6, 2.2) if g.theme.vehicle.size() > 1 else Vector2(4.7, 2.3), 0.5, 0.015)
 	car.visible = false
 
+## Materials of everyone who only comes during play, see Look.warm_up. Their models are loaded here, too,
+## and stay loaded, so the first customer does not stop the game.
+var later: Array = []
+func later_materials() -> Array:
+	var out := []
+	for path in g.theme.customers + [g.theme.helper]:
+		later.append(load(path))
+		var ch: Dictionary = g._make_char(path)
+		for m in ch.model.find_children("*", "MeshInstance3D", true, false):
+			for i in m.mesh.get_surface_count():
+				out.append(m.get_active_material(i))
+		g.chars.erase(ch)
+		ch.root.free()
+	for path in [FarmData.R + "pig.glb", FarmData.W + g.theme.get("bird", "crow.glb"), FarmData.W + g.theme.get("bird", "crow_fly.glb")]:
+		later.append(load(path))
+		var n: Node3D = g._inst(path, Vector3.ZERO)
+		for m in n.find_children("*", "MeshInstance3D", true, false):
+			for i in m.mesh.get_surface_count():
+				out.append(m.get_active_material(i))
+		n.free()
+	return out
+
 func _marker(at: Vector2, text: String, col: Color, size: float) -> Array:
 	var root := Node3D.new()
 	g.add_child(root)
