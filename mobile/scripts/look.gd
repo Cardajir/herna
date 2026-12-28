@@ -145,6 +145,10 @@ const SURFACES := {
 	"hull_white": ["rough_wood", 1.1, "tint", true], "hull_blue": ["rough_wood", 1.1, "tint", true], "hull_red": ["rough_wood", 1.1, "tint", true],
 	"pier_pole": ["rough_wood", 0.7, "tint", true], "plank_new": ["rough_wood", 0.9, "tint", true], "log_bark": ["pine_bark", 0.7, "tint", true],
 	"sawdust": ["wood_chip_path", 0.8, "tint", true], "machine_green": ["painted_plaster_wall", 1.2, "tint", true],
+	# models of assets/tools/mine_mill_models.py
+	"rock_red": ["concrete_floor_02", 1.1, "tint", true], "rock_ore": ["concrete_floor_02", 0.8, "tint", true], "brick_red": ["red_brick_03", 1.1, "tint", true],
+	"canvas_ochre": ["rough_linen", 0.7, "tint", true], "canvas_brown": ["rough_linen", 0.7, "tint", true], "sack_cloth": ["rough_linen", 0.25, "tint", true],
+	"plaster": ["painted_plaster_wall", 1.6, "tint", true], "roof_tile": ["corrugated_iron_02", 0.7, "tint", true], "millstone": ["concrete_floor_02", 0.6, "tint", true],
 }
 
 ## Tint that turns a texture set's average colour into c, toned down from the old candy palette.
@@ -265,6 +269,7 @@ const REAL := {
 	"bench.glb": ["painted_wooden_bench", 0.9, 0.0], "chicken.glb": ["chicken", 0.52, 180.0],
 	"car.glb": ["coupe", 1.2, 90.0], "van.glb": ["van", 2.05, 0.0],
 	"buoy.glb": ["ocean_buoy", 1.7, 0.0], "barrel.glb": ["wine_barrel_01", 0.85, 0.0],
+	"canyon_cliff.glb": ["canyon_cliff", 4.6, 0.0], "canyon_boulder.glb": ["canyon_boulder", 1.0, 0.0], "quiver_tree.glb": ["quiver_tree", 3.0, 0.0],
 	"big_stump.glb": ["tree_stump_01", 0.36, 0.0], "box.glb": ["wooden_crate_02", 0.42, 0.0],
 }
 static var _real_h := {}
@@ -351,6 +356,8 @@ static func real(name: String, height: float, turn := 0.0) -> Node3D:
 				mat.normal_enabled = false
 				# scanned leaves are dark; lift them to what foliage looks like in sunlight from far away
 				mat.albedo_color = Color(2.0, 2.1, 1.7)
+			elif name in ["canyon_cliff", "canyon_boulder"]:
+				mat.albedo_color = Color(1.35, 0.78, 0.52) # grey scans, red like the ground of the mine
 			elif name == "covered_car":
 				mat.albedo_color = Color(1.6, 1.6, 1.6)
 	var k: float = height / _real_h[name][0]

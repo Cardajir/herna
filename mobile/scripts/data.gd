@@ -1,4 +1,4 @@
-## Level data for Farm Rush: five businesses that rotate (see pick_theme). Every business shares one map
+## Level data for Farm Rush: seven businesses that rotate (see pick_theme); the player may also choose on the map. Every business shares one map
 ## template (a core yard plus west, north and east areas you buy during a level) and fills it
 ## with its own goods, people, counter, fence, ground and buildings. The people are Microsoft
 ## Rocketbox avatars, most of the props are made with Sculta (assets/sculta/gen_world.py).
@@ -234,10 +234,87 @@ static var THEMES := [
 		"shop_props": [[W + "birdhouse.glb", 7.4, 7.9, 1.6, 20.0], [W + "chair.glb", 7.3, 6.8, 1.0, -30.0]],
 		"ads_props": [[W + "lumber_stack.glb", 11.2, 7.8, 0.8, 70.0], [W + "big_stump.glb", 13.2, 6.8, 1.0, 0.0]],
 	},
+	{
+		"id": "mine", "name": "Gold Mine",
+		"sky": Color("#e0b184"), "grass": [Color("#a8623a"), Color("#b97247")], "yard": "dirt", "outside": "canyon",
+		"yard_tint": Color(1.32, 0.98, 0.78), "outside_tint": Color(1.5, 0.95, 0.66), "walk": Color("#a98a6a"), "dust": Color("#d9a57a"),
+		"scatter": [[W + "dry_tuft.glb", 0.55], [W + "rubble.glb", 0.06]], "critter": W + "crow.glb", "critter_kind": "fly",
+		"clutter": [W + "canyon_boulder.glb", W + "ore_heap.glb", W + "canyon_boulder.glb", W + "quiver_tree.glb"], "clutter_gap": 12.0,
+		"player": P + "gardener.glb", "player_skin": "skin_miner", "player_hat": "hat_lamp",
+		"helper": P + "waiter.glb", "helper_skin": "skin_digger", "worker": P + "waiter.glb", "worker_skin": "skin_digger", "worker_hat": "hat_lamp",
+		"cashier": P + "farm_clerk.glb", "customers": people(6),
+		"stall": W + "stall_mine.glb", "fence": W + "fence_mine.glb", "fence_len": 1.4,
+		"products": [
+			{"id": "ore", "label": "Gold ore", "price": 5, "grow": 1.5, "item": W + "crate_ore.glb", "work": "mine", "work_name": "Dig here"},
+			{"id": "bars", "label": "Gold bars", "price": 13, "grow": 1.6, "item": W + "gold_bars.glb", "machine": W + "smelter.glb", "from": 0, "raw_name": "Gold ore"},
+			{"id": "crown", "label": "Crowns", "price": 27, "grow": 2.3, "item": W + "crown.glb", "machine": W + "jewel_bench.glb", "from": 1, "raw_name": "Gold bars"},
+			{"id": "chest", "label": "Treasure chests", "price": 40, "grow": 3.0, "item": R + "treasure_chest.glb", "feed": true},
+		],
+		"work_goal": "Dig for gold", "proc_goal": "Work the gold",
+		"make_goal": "Fill treasure chests", "feed_name": "Pack chest", "feed_hint": "Bring any gold to the table to fill treasure chests",
+		"workshop": [[W + "chest_bench.glb", 12.0, -1.3, 0.95, 0.0], [W + "mine_cart.glb", 8.6, -3.4, 0.8, 80.0]],
+		"vehicle_name": "van", "vehicle": [[W + "van.glb", 0.0, 0.0, 1.0, 0.0]],
+		"van_paint": [Color("#23262b"), Color("#c8902a"), "van_mine"],
+		"zones": {
+			"zone_w": {"name": "Smelter", "decor": [[W + "ore_heap.glb", -12.6, 2.2, 0.9, 0.0], [W + "barrel.glb", -7.3, 2.9, 1.0, 0.0],
+				[W + "mine_cart.glb", -12.4, -4.6, 0.9, 90.0], [W + "box.glb", -7.2, -4.8, 1.0, 20.0]]},
+			"zone_n": {"name": "Goldsmith", "decor": [[W + "headframe.glb", -10.8, -11.6, 1.0, 180.0], [W + "mine_portal.glb", 2.2, -12.4, 0.95, 0.0],
+				[W + "ore_heap.glb", -1.6, -11.8, 0.8, 90.0], [W + "barrel.glb", -7.6, -11.4, 1.0, 0.0]]},
+			"zone_e": {"name": "Treasury", "decor": [[W + "water_tower.glb", 11.6, -11.4, 1.0, 20.0], [W + "ore_heap.glb", 8.6, -9.4, 0.8, 0.0],
+				[W + "mine_cart.glb", 11.6, -6.6, 0.9, 70.0], [W + "box.glb", 13.1, -4.2, 1.0, 10.0], [W + "barrel.glb", 13.2, -5.0, 1.0, 0.0]]},
+		},
+		"decor": [
+			[W + "canyon_cliff.glb", -10.0, -20.6, 1.0, 4.0], [W + "canyon_cliff.glb", 7.0, -21.4, 1.1, -6.0], [W + "canyon_cliff.glb", -21.0, -6.0, 0.95, 88.0], [W + "canyon_cliff.glb", 21.0, -7.0, 0.95, -86.0],
+			[W + "canyon_boulder.glb", -16.6, -14.0, 1.7, 20.0], [W + "canyon_boulder.glb", 15.8, -14.6, 1.8, 120.0], [W + "canyon_boulder.glb", -16.2, 3.0, 1.4, 60.0], [W + "canyon_boulder.glb", 16.4, 3.6, 1.6, 200.0],
+			[W + "quiver_tree.glb", -15.8, -7.6, 1.0, 0.0], [W + "quiver_tree.glb", 16.0, -2.0, 1.1, 90.0], [W + "quiver_tree.glb", -15.6, 8.4, 1.1, 40.0], [W + "quiver_tree.glb", 14.6, 9.4, 1.0, 160.0],
+			[W + "quiver_tree.glb", -2.0, -16.2, 0.9, 0.0], [W + "canyon_boulder.glb", -9.8, 9.0, 0.9, 10.0], [W + "barrel.glb", -4.4, 8.4, 1.0, 0.0], [W + "mine_cart.glb", -11.8, 11.6, 1.0, 70.0],
+		],
+		"shop_props": [[W + "mine_cart.glb", 7.6, 7.4, 0.7, 20.0]],
+		"ads_props": [[W + "ore_heap.glb", 11.6, 7.6, 0.8, 0.0], [W + "barrel.glb", 13.2, 6.6, 1.0, 0.0]],
+	},
+	{
+		"id": "mill", "name": "Mill Bakery",
+		"sky": Color("#9cc4e0"), "grass": [Color("#a08a45"), Color("#b39a52")], "yard": "dirt", "outside": "grass",
+		"ground_tint": {"grass_tint": Color(1.02, 0.86, 0.46), "dirt_tint": Color(1.05, 0.93, 0.76), "path_tint": Color(1.05, 0.96, 0.78)}, "walk": Color("#c9a46a"), "dust": Color("#dcc08a"),
+		"scatter": [[W + "wheat_field.glb", 0.95, 3.9], [W + "grass_tuft.glb", 0.22], [W + "flowers.glb", 0.03]], "scatter_more": 2.0, "critter": W + "chicken.glb", "critter_kind": "walk", "pig": true,
+		"clutter": [W + "round_bale.glb", W + "bush.glb", W + "round_bale.glb"], "clutter_gap": 26.0,
+		"player": P + "gardener.glb", "player_skin": "skin_miller", "player_hat": "hat_straw",
+		"helper": P + "chef.glb", "worker": P + "waiter.glb", "worker_skin": "skin_sawyer", "worker_hat": "hat_straw",
+		"cashier": P + "farm_clerk.glb", "customers": people(6),
+		"stall": W + "stall_mill.glb", "fence": W + "fence_farm.glb", "fence_len": 1.4,
+		"products": [
+			{"id": "wheat", "label": "Wheat", "price": 5, "grow": 1.5, "item": W + "wheat_sheaf.glb", "work": "reap", "work_name": "Reap here"},
+			{"id": "flour", "label": "Flour", "price": 13, "grow": 1.6, "item": W + "sacks_flour.glb", "machine": W + "millstones.glb", "from": 0, "raw_name": "Wheat"},
+			{"id": "bread", "label": "Bread", "price": 27, "grow": 2.3, "item": W + "crate_bread.glb", "machine": W + "bread_oven.glb", "from": 1, "raw_name": "Flour"},
+			{"id": "cake", "label": "Cakes", "price": 40, "grow": 3.0, "item": R + "cake.glb", "feed": true},
+		],
+		"work_goal": "Reap wheat", "proc_goal": "Mill and bake",
+		"make_goal": "Decorate cakes", "feed_name": "Bake cakes", "feed_hint": "Bring anything from the mill to the table to make cakes",
+		"workshop": [[W + "cake_table.glb", 12.0, -1.3, 0.95, 0.0], [W + "flour_stack.glb", 8.6, -3.2, 0.8, 90.0]],
+		"vehicle_name": "van", "vehicle": [[W + "van.glb", 0.0, 0.0, 1.0, 0.0]],
+		"van_paint": [Color("#d8cfb8"), Color("#7a3f1c"), "van_mill"],
+		"zones": {
+			"zone_w": {"name": "Millstones", "decor": [[W + "flour_stack.glb", -12.4, 2.4, 0.9, 80.0], [W + "round_bale.glb", -12.6, -4.6, 1.0, 20.0],
+				[W + "hay.glb", -7.3, 2.9, 0.8, 15.0], [W + "well.glb", -7.4, -4.8, 0.9, 0.0]]},
+			"zone_n": {"name": "Bread oven", "decor": [[W + "bakery_house.glb", -10.6, -11.6, 1.0, 0.0], [W + "tower_mill.glb", 2.4, -11.8, 1.0, 0.0],
+				[W + "flour_stack.glb", -1.4, -11.2, 0.9, 10.0], [W + "round_bale.glb", 5.9, -9.0, 0.9, 60.0]]},
+			"zone_e": {"name": "Cake kitchen", "decor": [[W + "tree_round.glb", 9.0, -12.2, 1.1, 0.0], [W + "tree_round.glb", 12.4, -11.6, 1.2, 90.0], [W + "round_bale.glb", 12.4, -8.0, 1.0, 30.0],
+				[W + "cart.glb", 9.6, -7.8, 1.0, 20.0], [W + "bush.glb", 12.8, -4.6, 1.0, 0.0]]},
+		},
+		"decor": [
+			[W + "tree_round.glb", -18.0, -17.0, 1.5, 0.0], [W + "tree_round.glb", -8.0, -19.0, 1.5, 60.0], [W + "tree_round.glb", 9.0, -18.6, 1.5, 120.0], [W + "tree_round.glb", 17.0, -17.0, 1.4, 0.0],
+			[W + "tree_round.glb", -18.4, 3.0, 1.4, 30.0], [W + "tree_round.glb", 18.0, 2.0, 1.4, 0.0], [W + "round_bale.glb", -16.4, -8.0, 1.0, 20.0], [W + "round_bale.glb", -16.8, -3.4, 1.0, 80.0],
+			[W + "round_bale.glb", 16.4, -9.6, 1.0, 40.0], [W + "round_bale.glb", 16.6, -4.6, 1.0, 100.0], [W + "round_bale.glb", -4.0, -16.6, 1.0, 10.0], [W + "round_bale.glb", 3.4, -17.0, 1.0, 60.0],
+			[W + "bush.glb", -9.6, 9.0, 1.0, 0.0], [W + "round_bale.glb", -12.6, 9.6, 1.0, 40.0], [W + "bush.glb", -4.2, 8.4, 0.9, 50.0], [W + "round_bale.glb", 13.6, 9.0, 1.0, 120.0],
+		],
+		"shop_props": [[W + "flour_stack.glb", 7.6, 7.2, 0.8, 80.0]],
+		"ads_props": [[W + "round_bale.glb", 11.6, 7.8, 1.0, -20.0], [W + "hay.glb", 13.2, 6.6, 0.8, 30.0]],
+	},
 ]
 
 ## Hats for the outfits: place above the head bone in metres (left, up, forward), size and colour.
-const HATS := {"hat_sou": [Vector3(0, 0.17, 0.012), 1.08, Color("#d9a514")], "hat_hard": [Vector3(0, 0.17, 0.012), 1.08, Color("#e06a10")]}
+const HATS := {"hat_sou": [Vector3(0, 0.17, 0.012), 1.08, Color("#d9a514")], "hat_hard": [Vector3(0, 0.17, 0.012), 1.08, Color("#e06a10")],
+	"hat_lamp": [Vector3(0, 0.17, 0.012), 1.08, Color("#d8a416")], "hat_straw": [Vector3(0, 0.17, 0.012), 1.08, Color("#c9a45c")]}
 
 ## Which business a level is, and the ones the player has been through: [theme, ids]. New businesses come first,
 ## then they go round. Players from before the harbour have no list yet: they finish the level they are in, or,
@@ -273,6 +350,23 @@ static func next_theme(now: String, seen: Array) -> Dictionary:
 		if THEMES[j].id == now:
 			i = j
 	return THEMES[(i + 1) % THEMES.size()]
+
+## The map: how many times a business has been finished is its rank, and every rank makes its goods dearer.
+const RANK_MAX := 5
+const RANK_PAY := 0.05
+## From this level on the player has seen the first three businesses and may go anywhere.
+const MAP_FROM := 4
+
+## Players from before the map get rank 1 for every business they have left behind.
+static func ranks_from(prog: Dictionary, seen: Array) -> Dictionary:
+	var out := {}
+	var saved = prog.get("ranks")
+	for t in THEMES:
+		if saved is Dictionary:
+			out[t.id] = clampi(int(saved.get(t.id, 0)), 0, RANK_MAX)
+		else:
+			out[t.id] = 1 if t.id in seen and t.id != seen.back() else 0
+	return out
 
 ## One-off upgrades. need = purchases made before the pad shows up, req = pads that must be
 ## bought first. Zones open new areas: zone_w and zone_n bring the second and third goods.

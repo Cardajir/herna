@@ -32,3 +32,7 @@ w = load('waiter'); r, gg, b = w[..., 0], w[..., 1], w[..., 2]; l = w.mean(2)
 shirt = half & (l > .03) & (l < .42) & (np.abs(r - b) < .09) & (b < r * 1.02) & (((x > 160) & (x < 352)) | ((y > 224) & (y < 312)))
 a = w.copy(); paint(a, shirt, stripes, .5); save(a, 'skin_deckhand')
 a = w.copy(); paint(a, shirt, plaid((.10, .30, .12), (.03, .045, .05)), .5); save(a, 'skin_sawyer')
+# the gold mine and the mill
+a = g.copy(); paint(a, brown & ~legs, (.42, .30, .19), .85); paint(a, legs, (.13, .15, .19), .8); paint(a, yellow, (.10, .07, .05), .8); save(a, 'skin_miner')
+a = g.copy(); paint(a, brown & ~legs, (.74, .69, .58), .75); paint(a, legs, (.20, .28, .38), .8); paint(a, yellow, (.36, .22, .10), .8); save(a, 'skin_miller')
+a = w.copy(); paint(a, shirt, (.45, .12, .07), .5); save(a, 'skin_digger')

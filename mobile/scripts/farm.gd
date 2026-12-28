@@ -50,6 +50,7 @@ var finished := false
 var work: Node # fishing, felling and the machines that need raw goods
 var give_raw_t := 0.0
 var seen: Array = [] # ids of the businesses already played
+var came_from: Array = [] # the same list before the next one was added
 var life: Node # goals, orders, workshop, events and lasting upgrades
 
 # ---------------------------------------------------------------- world
@@ -241,7 +242,7 @@ func run_speed() -> float:
 	return (5.6 if has("boots") else 4.3) * (1.0 + 0.05 * life.perk("shoes"))
 
 func price_of(ki: int) -> int:
-	return int(round(kinds[ki].price * (1.0 + 0.25 * lv("shop")) * (1.0 + 0.06 * life.perk("fame")) * (1.5 if life.rush() else 1.0)))
+	return int(round(kinds[ki].price * (1.0 + 0.25 * lv("shop")) * (1.0 + 0.06 * life.perk("fame")) * (1.0 + FarmData.RANK_PAY * life.rank(theme.id)) * (1.5 if life.rush() else 1.0)))
 
 func lanes() -> int:
 	return 2 if has("stall") else 1
@@ -342,6 +343,10 @@ func _inst(path: String, pos: Vector3, s := 1.0, ry_deg := 0.0) -> Node3D:
 	if path.ends_with("windmill.glb") and Look.realistic:
 		mill_wheel = (load(W + "windmill_wheel.glb") as PackedScene).instantiate()
 		mill_wheel.position = Vector3(0, 5.12, 0.36)
+		n.add_child(mill_wheel)
+	if path.ends_with("tower_mill.glb"):
+		mill_wheel = (load(W + "mill_sails.glb") as PackedScene).instantiate()
+		mill_wheel.position = Vector3(0, 5.25, 1.62)
 		n.add_child(mill_wheel)
 	add_child(n)
 	if not swapped:
@@ -513,7 +518,7 @@ func _yard_mat(zone_id := "core") -> Material:
 			"deck":
 				return Look.ground("old_planks_02", 2.9, {"tint": Color(1.28, 1.2, 1.1) if zone_id == "core" else Color(1.12, 1.08, 1.04), "macro": 0.3, "normal": 1.6})
 			"dirt":
-				return Look.ground("brown_mud_dry", 3.0, {"tint": Color(1.05, 1.0, 0.95)})
+				return Look.ground("brown_mud_dry", 3.0, {"tint": theme.get("yard_tint", Color(1.05, 1.0, 0.95))})
 			"tiles":
 				return Look.ground("floor_tiles_06", 2.4, {"tint": Color(1.1, 1.05, 1.0) if zone_id == "core" else Color(0.95, 0.95, 0.95), "rough": 0.8})
 		return Look.ground("floor_tiles_06", 2.4, {"rough": 0.6}) if zone_id == "core" else Look.ground("asphalt_04", 3.0, {"tint": Color(0.7, 0.7, 0.72)})
@@ -540,6 +545,8 @@ func _build_ground() -> void:
 				outside.material_override = Look.ground("concrete_pavement", 3.0, {"macro": 0.5})
 			"sea":
 				outside.material_override = _build_sea()
+			"canyon":
+				outside.material_override = Look.ground("brown_mud_dry", 4.5, {"tint": theme.outside_tint, "saturation": 0.95, "macro": 0.55})
 			"sand":
 				outside.material_override = Look.ground("brown_mud_dry", 4.0, {"tint": Color(1.45, 1.35, 1.15), "saturation": 0.8, "macro": 0.5})
 			_:
@@ -556,7 +563,8 @@ func _build_ground() -> void:
 	wm.size = Vector3(26, 0.04, 2.2)
 	walk.mesh = wm
 	var wcol := {"farm": Color("#c9a46a"), "deli": Color("#a9a39a"), "diner": Color("#7d7469"), "harbor": Color("#8f8a80"), "sawmill": Color("#c9a46a")}
-	walk.material_override = Look.ground("concrete_floor_02", 2.0, {"tint": Look.tint_for("concrete_floor_02", wcol[theme.id], 0.7)}) if Look.realistic else _world_mat(_noise_tex(wcol[theme.id], wcol[theme.id].lightened(0.08), 0.12, 128), 3.0)
+	var walk_col: Color = theme.get("walk", wcol.get(theme.id, Color.GRAY))
+	walk.material_override = Look.ground("concrete_floor_02", 2.0, {"tint": Look.tint_for("concrete_floor_02", walk_col, 0.7)}) if Look.realistic else _world_mat(_noise_tex(walk_col, walk_col.lightened(0.08), 0.12, 128), 3.0)
 	walk.position = Vector3(1.0, -0.01, 5.6)
 	walk.visible = not _painted()
 	add_child(walk)
@@ -788,7 +796,7 @@ func _paint_ground() -> void:
 const SHADE_SIZE := {"log_cabin.glb": Vector2(2.3, 1.8), "log_pile.glb": Vector2(1.3, 1.5), "lumber_stack.glb": Vector2(0.8, 1.3), "spruce.glb": Vector2(1.0, 1.0),
 	"barn.glb": Vector2(3.1, 2.3), "silo.glb": Vector2(1.2, 1.2), "windmill.glb": Vector2(1.2, 1.2), "tree_round.glb": Vector2(0.7, 0.7),
 	"tree_pine.glb": Vector2(0.7, 0.7), "chicken_coop.glb": Vector2(0.9, 0.7), "well.glb": Vector2(0.75, 0.75), "tractor.glb": Vector2(1.0, 0.7),
-	"hay.glb": Vector2(0.6, 0.4), "bush.glb": Vector2(0.45, 0.45), "pumpkins.glb": Vector2(0.5, 0.3)}
+	"hay.glb": Vector2(0.6, 0.4), "tower_mill.glb": Vector2(1.9, 1.9), "bakery_house.glb": Vector2(2.3, 1.8), "round_bale.glb": Vector2(0.6, 0.6), "flour_stack.glb": Vector2(0.7, 0.5), "bush.glb": Vector2(0.45, 0.45), "pumpkins.glb": Vector2(0.5, 0.3)}
 
 func _map_rect(r: Rect2) -> Rect2i:
 	return Rect2i(Vector2i((r.position - MAP_RECT.position) * MAP_RES), Vector2i(r.size * MAP_RES))
@@ -806,7 +814,7 @@ func _build_scatter() -> void:
 	for key in regions:
 		var r: Rect2 = regions[key]
 		var pts := []
-		var n := int(r.get_area() * (0.35 if key == "out" else 0.6))
+		var n := int(r.get_area() * (0.35 if key == "out" else 0.6) * float(theme.get("scatter_more", 1.0)))
 		for i in n:
 			var p := Vector2(rng.randf_range(r.position.x, r.end.x), rng.randf_range(r.position.y, r.end.y))
 			if key == "out":
@@ -841,6 +849,8 @@ func _build_scatter() -> void:
 		for sc in theme.scatter:
 			var list := []
 			for p in pts:
+				if sc.size() > 2 and p.y > float(sc[2]): # crops stay behind the counter, not on the customers' side
+					continue
 				if rng.randf() < sc[1]:
 					list.append(p)
 			if list.is_empty():
@@ -1862,7 +1872,7 @@ func _draw(dt: float) -> void:
 	_draw_arrow()
 	_draw_critters(dt)
 	if mill_wheel:
-		mill_wheel.rotation.z += dt * 0.9
+		mill_wheel.rotation.z += dt * (0.9 if theme.id == "farm" else 0.45)
 	if dust:
 		dust.emitting = state == "play" and Vector2(player.vx, player.vz).length() > 2.0
 
@@ -2049,7 +2059,7 @@ func _make_dust() -> void:
 	curve.add_point(Vector2(1, 0.0))
 	dust.scale_amount_curve = curve
 	var g := Gradient.new()
-	var dc: Color = {"farm": Color("#d9b68a"), "deli": Color("#e0d8cc"), "diner": Color("#efe2c4"), "harbor": Color("#d8d2c4"), "sawmill": Color("#d2ab78")}[theme.id]
+	var dc: Color = {"farm": Color("#d9b68a"), "deli": Color("#e0d8cc"), "diner": Color("#efe2c4"), "harbor": Color("#d8d2c4"), "sawmill": Color("#d2ab78")}.get(theme.id, theme.get("dust", Color("#d9b68a")))
 	g.set_color(0, Color(dc, 0.75))
 	g.set_color(1, Color(dc, 0.0))
 	dust.color_ramp = g
@@ -2430,7 +2440,7 @@ func _show_card(kind: String, info := {}) -> void:
 			cap = "Level %d complete" % lvl
 			title = "Well done!"
 			stats = [["Time used", info.get("used", "")], ["Stars earned", "+%d" % life.stars_won], ["Next", info.get("next", "")]]
-			btn = "Next level"
+			btn = "Choose where to go" if lvl + 1 >= FarmData.MAP_FROM else "Next level"
 	var cl := _label(cap, 22, MUTED, false)
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	vb.add_child(cl)
@@ -2476,6 +2486,12 @@ func _show_card(kind: String, info := {}) -> void:
 		Sfx.play("click")
 		life.show_perks(func() -> void: grow.text = "Grow your farm   %d" % life.stars))
 	vb.add_child(grow)
+	if kind == "ready" and lvl >= FarmData.MAP_FROM and served == 0 and nbuy() == 0:
+		var other := UI.button("Choose another business", Color("#e4e8ef"), INK, 88)
+		other.pressed.connect(func() -> void:
+			Sfx.play("click")
+			life.show_map(theme.id, _go_to))
+		vb.add_child(other)
 	vb.add_child(b)
 	# dim the game behind the sheet
 	var dim := ColorRect.new()
@@ -2510,6 +2526,8 @@ func _close_card() -> void:
 func _on_card_button(kind: String) -> void:
 	Sfx.play("click")
 	match kind:
+		"win" when lvl + 1 >= FarmData.MAP_FROM:
+			life.show_map(seen.back(), _go_to)
 		"ready":
 			_close_card()
 			state = "play"
@@ -2517,6 +2535,22 @@ func _on_card_button(kind: String) -> void:
 			life.refresh()
 		_:
 			get_tree().reload_current_scene()
+
+## The player picked a business on the map: it becomes the next level (or this one, when nothing is sold yet).
+func _go_to(id: String) -> void:
+	if state != "end":
+		came_from = seen.filter(func(s): return s != theme.id or life.rank(s) > 0)
+		if id == theme.id: # stay here
+			get_tree().reload_current_scene()
+			return
+	seen = came_from
+	seen.erase(id)
+	seen.append(id)
+	life.save_progress(lvl + 1 if finished else lvl)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	finished = true # nothing of this level is saved any more
+	get_tree().reload_current_scene()
 
 func _level_done() -> void:
 	finished = true
@@ -2530,6 +2564,8 @@ func _level_done() -> void:
 	var used := TIME - t_left
 	var stars := stars_now()
 	life.add_stars(stars)
+	life.rank_up(theme.id)
+	came_from = seen.duplicate()
 	var next: Dictionary = FarmData.next_theme(theme.id, seen)
 	seen.append(next.id)
 	life.save_progress(lvl + 1)

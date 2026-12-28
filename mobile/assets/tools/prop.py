@@ -1,3 +1,4 @@
+# Cuts a Poly Haven model down for phones: prop.py [lite] name:out:triangles:texture size[:part] ...
 import bpy,sys,os
 from mathutils import Matrix
 def go(n,out,tris,res,only=None,q=75):
@@ -12,9 +13,16 @@ def go(n,out,tris,res,only=None,q=75):
     o=bpy.context.view_layer.objects.active; f=len(o.data.polygons)
     if f>tris: m=o.modifiers.new('d','DECIMATE'); m.ratio=tris/f; bpy.ops.object.modifier_apply(modifier='d')
     c=[v.co for v in o.data.vertices]; mx=(min(v.x for v in c)+max(v.x for v in c))/2; my=(min(v.y for v in c)+max(v.y for v in c))/2; o.data.transform(Matrix.Translation((-mx,-my,-min(v.z for v in c))))
+    if LITE:   # colour and relief only: a third less texture memory
+        for m in o.data.materials:
+            b=[k for k in m.node_tree.nodes if k.type=='BSDF_PRINCIPLED'][0]
+            for i,v in (('Roughness',.85),('Metallic',0)):
+                for l in list(b.inputs[i].links): m.node_tree.links.remove(l)
+                b.inputs[i].default_value=v
     for im in bpy.data.images:
         if im.size[0]>res: im.scale(res,res)
     bpy.ops.export_scene.gltf(filepath=f'/tmp/out/props/{out}.glb',export_format='GLB',export_image_format='WEBP',export_image_quality=q,export_animations=False); print('->',out,len(o.data.polygons),[round(x,2) for x in o.dimensions],os.path.getsize(f'/tmp/out/props/{out}.glb')//1024,'KB')
 os.makedirs('/tmp/out/props',exist_ok=True)
-for a in sys.argv[1:]:
+LITE='lite' in sys.argv
+for a in [x for x in sys.argv[1:] if x!='lite']:
     p=a.split(':'); go(p[0],p[1],int(p[2]),int(p[3]),p[4] if len(p)>4 else None)

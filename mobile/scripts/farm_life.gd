@@ -18,6 +18,7 @@ var done := {"order": 0, "make": 0, "birds": 0, "work": 0, "proc": 0}
 var stars := 0          # in the bank
 var stars_won := 0      # earned in this level, for the win card
 var perks := {}
+var ranks := {}         # business: how many times it has been finished
 
 # the order on the road: st = "in" | "wait" | "out"
 var order := {}
@@ -59,11 +60,19 @@ func load_progress(prog: Dictionary) -> void:
 		for d in FarmData.PERKS:
 			perks[d.id] = clampi(int(p.get(d.id, 0)), 0, FarmData.PERK_MAX)
 
+	ranks = FarmData.ranks_from(prog, g.seen)
+
+func rank(id: String) -> int:
+	return int(ranks.get(id, 0))
+
+func rank_up(id: String) -> void:
+	ranks[id] = mini(rank(id) + 1, FarmData.RANK_MAX)
+
 func perk(id: String) -> int:
 	return int(perks.get(id, 0))
 
 func save_progress(lvl: int) -> void:
-	g._save_json(g.PROG_PATH, {"lvl": lvl, "stars": stars, "perks": perks, "theme": g.seen.back(), "seen": g.seen})
+	g._save_json(g.PROG_PATH, {"lvl": lvl, "stars": stars, "perks": perks, "ranks": ranks, "theme": g.seen.back(), "seen": g.seen})
 
 func add_stars(n: int) -> void:
 	stars += n
@@ -457,7 +466,7 @@ func _pick_event() -> String:
 	if wants("birds") and ev_last != "birds":
 		return "birds"
 	var list := ["birds", "rush", "wind"]
-	if g.theme.id == "farm":
+	if g.theme.id == "farm" or g.theme.has("pig"):
 		list.append("pig")
 	list.erase(ev_last)
 	return list[randi() % list.size()]
@@ -845,6 +854,99 @@ func _perk_rows(p: PanelContainer, dim: Control, closed: Callable) -> void:
 		dim.queue_free()
 		closed.call())
 	vb.add_child(back)
+
+## The map: every business with a picture and its rank. go is called with the id of the one the player taps.
+func show_map(suggested: String, go: Callable) -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0.05, 0.07, 0.1, 0.45)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	g.ui.add_child(dim)
+	var p := PanelContainer.new()
+	var st: StyleBoxFlat = g._style(g.SURFACE_SOLID, 36)
+	st.set_content_margin_all(24)
+	p.add_theme_stylebox_override("panel", st)
+	p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	p.offset_left = 20
+	p.offset_right = -20
+	p.offset_bottom = -28
+	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	dim.add_child(p)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	p.add_child(vb)
+	var t: Label = g._label("Where to next?", 42, g.INK)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	vb.add_child(t)
+	var sub: Label = g._label("Finish a business again and it sells for %d%% more." % int(FarmData.RANK_PAY * 100), 23, g.MUTED, false)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	vb.add_child(sub)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	for th in FarmData.THEMES:
+		if th.id == suggested:
+			vb.add_child(_place(th, Vector2(632, 236), true, go))
+		else:
+			grid.add_child(_place(th, Vector2(310, 190), false, go))
+	vb.add_child(grid)
+	if g.state != "end":
+		var back: Button = UI.button("Back", g.INK, Color.WHITE, 84)
+		back.pressed.connect(func() -> void:
+			Sfx.play("click")
+			dim.queue_free())
+		vb.add_child(back)
+	p.modulate.a = 0.0
+	create_tween().tween_property(p, "modulate:a", 1.0, 0.2)
+
+func _place(th: Dictionary, size: Vector2, big: bool, go: Callable) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = size
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_contents = true
+	b.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	b.set_meta("place", th.id)
+	for s in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(s, g._style(Color("#c3cad6"), 24, false))
+	var pic := TextureRect.new()
+	pic.texture = load("res://assets/places/%s.jpg" % th.id)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(pic)
+	# a dark foot under the name
+	var foot := Panel.new()
+	var fs := StyleBoxFlat.new()
+	fs.bg_color = Color(0.05, 0.07, 0.1, 0.62)
+	foot.add_theme_stylebox_override("panel", fs)
+	foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	foot.offset_top = -70
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(foot)
+	var n: Label = g._label(th.name, 34 if big else 26, Color.WHITE)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	n.position = Vector2(16, 0 if big else 4)
+	foot.add_child(n)
+	var l := rank(th.id)
+	var info := "+%d%% prices" % int(round(l * FarmData.RANK_PAY * 100)) if l > 0 else "Not finished yet"
+	var i: Label = g._label(info, 19, Color(1, 1, 1, 0.85), false)
+	i.position = Vector2(16, 40 if big else 36)
+	foot.add_child(i)
+	foot.draw.connect(func() -> void:
+		var stars_at := foot.size.x - 16.0 - FarmData.RANK_MAX * 22.0
+		for k in FarmData.RANK_MAX:
+			foot.draw_colored_polygon(star_points(Vector2(stars_at + 11 + k * 22, 50), 10.0), g.GOLD if k < l else Color(1, 1, 1, 0.28)))
+	if l == 0:
+		var tag: Control = g._tag("New", g.GREEN)
+		tag.visible = true
+		tag.position = Vector2(12, 12)
+		b.add_child(tag)
+	b.pressed.connect(func() -> void:
+		Sfx.play("unlock")
+		go.call(th.id))
+	return b
 
 static var _icon: ImageTexture
 
