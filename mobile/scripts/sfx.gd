@@ -17,6 +17,8 @@ const CUES := {
 	"lose": {"files": ["lose"], "db": -5.0, "vary": 0.0},
 	"click": {"files": ["click"], "db": -6.0, "vary": 0.0},
 	"chop": {"files": ["chop"], "db": -5.0, "vary": 0.08},
+	"dig": {"files": ["dig"], "db": -8.0, "vary": 0.1},
+	"reap": {"files": ["reap"], "db": -9.0, "vary": 0.1},
 	"splash": {"files": ["splash"], "db": -10.0, "vary": 0.1},
 }
 ## Gaps (ms) so rapid repeats stay crisp instead of smearing into noise.

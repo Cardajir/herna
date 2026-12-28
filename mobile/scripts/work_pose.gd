@@ -1,4 +1,5 @@
-## Poses a person at work on top of the running clip: fishing with a rod or felling with an axe. The arms reach for
+## Poses a person at work on top of the running clip: fishing with a rod, felling with an axe,
+## digging with a pickaxe or reaping with a scythe. The arms reach for
 ## the tool with two-bone inverse kinematics, so one script fits every avatar and no new clips have to be baked.
 extends SkeletonModifier3D
 
@@ -17,7 +18,27 @@ const ROD := [
 	[0.8, Vector3(-0.1, 1.16, 0.26), Vector3(0.05, 1.0, 0.25), -0.12],
 	[1.0, Vector3(-0.12, 1.0, 0.36), Vector3(0.05, 0.55, 0.85), 0.05],
 ]
+## Over the head and down.
+const PICK := [
+	[0.0, Vector3(-0.05, 0.82, 0.5), Vector3(0.05, -0.35, 1.0), 0.32],
+	[0.42, Vector3(-0.14, 1.52, 0.2), Vector3(0.05, 0.9, -0.35), -0.14],
+	[0.52, Vector3(-0.14, 1.55, 0.16), Vector3(0.05, 0.85, -0.5), -0.16],
+	[0.7, Vector3(-0.05, 0.82, 0.5), Vector3(0.05, -0.35, 1.0), 0.36],
+	[1.0, Vector3(-0.05, 0.82, 0.5), Vector3(0.05, -0.35, 1.0), 0.32],
+]
+## A flat sweep from right to left, low over the ground.
+const SCYTHE := [
+	[0.0, Vector3(-0.12, 0.92, 0.34), Vector3(-0.2, -0.75, 0.75), 0.14],
+	[0.42, Vector3(-0.3, 0.98, 0.2), Vector3(-1.0, -0.7, 0.35), 0.16],
+	[0.5, Vector3(-0.3, 0.98, 0.2), Vector3(-1.0, -0.7, 0.3), 0.16],
+	[0.74, Vector3(0.12, 0.92, 0.34), Vector3(0.75, -0.75, 0.75), 0.2],
+	[1.0, Vector3(-0.12, 0.92, 0.34), Vector3(-0.2, -0.75, 0.75), 0.14],
+]
+const KEYS := {"fish": ROD, "chop": AXE, "mine": PICK, "reap": SCYTHE}
+## When in the stroke the tool bites.
+const BITE := {"fish": 0.66, "chop": 0.7, "mine": 0.68, "reap": 0.6}
 
+var bite := 0.7
 var keys: Array = AXE
 var phase := 0.0
 var weight := 0.0 # 0: only the clip, 1: at work
@@ -29,7 +50,8 @@ var _model: Node3D
 
 func setup(model: Node3D, kind: String, tool_node: Node3D) -> void:
 	_model = model
-	keys = ROD if kind == "fish" else AXE
+	keys = KEYS[kind]
+	bite = BITE[kind]
 	tool = tool_node
 
 func pose_at(p: float) -> Array:
@@ -60,7 +82,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var grip: Vector3 = ps[0]
 	var dir: Vector3 = ps[1]
 	_arm(sk, inv, "R", grip, -1.0)
-	_arm(sk, inv, "L", grip - dir * 0.27 if keys == AXE else grip + Vector3(0.1, 0.06, 0.0) - dir * 0.05, 1.0)
+	_arm(sk, inv, "L", grip - dir * 0.27 if keys != ROD else grip + Vector3(0.1, 0.06, 0.0) - dir * 0.05, 1.0)
 	if tool:
 		var y := dir
 		var x := Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.UP
