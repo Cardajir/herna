@@ -1,5 +1,5 @@
-## Raw materials and what is made of them, for the harbour and the sawmill: the fish pen and the grove, the worker who
-## fishes or fells trees, the player doing the same by hand, and the machines that turn raw goods into better ones.
+## Raw materials and what is made of them, for the harbour, the sawmill, the gold mine and the mill: the fish pen, the grove,
+## the ore field and the wheat, the worker who fishes, fells, digs or reaps, the player doing the same by hand, and the machines that turn raw goods into better ones.
 ## farm.gd owns the world and calls step() and draw(); the numbers and places are in data.gd.
 extends Node
 
@@ -9,6 +9,16 @@ const HAND_EXTRA := 10       # what the player brings in may lie on top of a ful
 const WORK_R := 0.95
 const HALF := 1.7           # half the side of the pen or the grove
 const WATER_Y := -0.45
+## What stands in the field and is cut, per kind of work: the plant or rock, what stays behind, how many in a row, metres
+## between them, how many go at one stroke, how they go down ("lean" or "crumble"), sound, splinters (size, colour).
+const FIELDS := {
+	"chop": {"tool": "axe.glb", "model": "spruce_young.glb", "rest": "stump.glb", "row": 3, "gap": 1.16, "cut": 1, "down": "lean", "sound": "chop", "chip": Vector3(0.09, 0.02, 0.05), "color": Color("#c99a5e")},
+	"mine": {"tool": "pick.glb", "model": "ore_rock.glb", "rest": "rubble.glb", "row": 3, "gap": 1.14, "cut": 1, "down": "crumble", "sound": "dig", "chip": Vector3(0.07, 0.06, 0.06), "color": Color("#d9a032")},
+	"reap": {"tool": "scythe.glb", "model": "wheat_patch.glb", "rest": "stubble.glb", "row": 7, "gap": 0.49, "cut": 7, "down": "lean", "sound": "reap", "chip": Vector3(0.012, 0.012, 0.16), "color": Color("#d8b25c")},
+}
+## Machines with something that turns [model, place, axis], and those with a chimney [its mouth].
+const SPIN := {"saw_bench.glb": ["saw_blade.glb", Vector3(0.1, 0.8, 0.12), Vector3.BACK, 16.0], "millstones.glb": ["mill_runner.glb", Vector3(0, 0.82, 0), Vector3.UP, 5.0]}
+const SMOKE := {"smokehouse.glb": Vector3(0.32, 3.35, -0.15), "smelter.glb": Vector3(0.3, 3.4, -0.15), "bread_oven.glb": Vector3(0.0, 2.95, -0.1)}
 const WORKER_TINT := Color("#2f8fb8")
 
 var g: Node3D  # farm.gd
@@ -29,8 +39,9 @@ var stump_mm: Array = []
 var fish: Array = []
 var fish_mm: Array = []
 var leaps: Array = []
+var field: Dictionary
 var blade: Node3D
-var smoke: CPUParticles3D
+var spin := []
 var burst: CPUParticles3D
 var floaters: Array = []
 
@@ -78,9 +89,22 @@ func build() -> void:
 		var m: Array = g.life._marker(input_pos(ki), g.kinds[ki].raw_name, Color("#c98a2b"), 1.7)
 		spots[ki] = {"root": m[0], "mat": m[1], "label": m[2]}
 		m[0].visible = g.prod_on(ki)
+	for q in g.prods:
+		if not q.has("machine"):
+			continue
+		var file: String = String(q.machine.get_meta("path", "")).get_file()
+		if SPIN.has(file):
+			spin = SPIN[file]
+			blade = (load(FarmData.W + spin[0]) as PackedScene).instantiate()
+			blade.position = spin[1]
+			q.machine.add_child(blade)
+			Look.stylize(blade)
+		if SMOKE.has(file):
+			_make_smoke(q.machine, SMOKE[file])
 	if not active():
 		return
 	var k: Dictionary = g.kinds[src]
+	field = FIELDS.get(k.work, {})
 	spot = g.life._marker(work_pos(), k.work_name, WORKER_TINT, 1.6)[0]
 	_make_burst()
 	if fishing():
@@ -94,14 +118,6 @@ func build() -> void:
 	worker.root.position = Vector3(worker.x, 0.03, worker.z)
 	worker.root.rotation.y = worker.yaw
 	_equip(worker)
-	for q in g.prods:
-		if q.has("machine") and q.machine.get_meta("path", "").ends_with("saw_bench.glb"):
-			blade = (load(FarmData.W + "saw_blade.glb") as PackedScene).instantiate()
-			blade.position = Vector3(0.1, 0.8, 0.12)
-			q.machine.add_child(blade)
-			Look.stylize(blade)
-		if q.has("machine") and q.machine.get_meta("path", "").ends_with("smokehouse.glb"):
-			_make_smoke(q.machine)
 
 ## The player joins in once the player character exists.
 func equip_player() -> void:
@@ -110,7 +126,7 @@ func equip_player() -> void:
 
 func _equip(ch: Dictionary) -> void:
 	var kind: String = g.kinds[src].work
-	var tool: Node3D = (load(FarmData.W + ("rod.glb" if kind == "fish" else "axe.glb")) as PackedScene).instantiate()
+	var tool: Node3D = (load(FarmData.W + field.get("tool", "rod.glb")) as PackedScene).instantiate()
 	ch.model.add_child(tool)
 	Look.stylize(tool)
 	tool.visible = false
@@ -191,17 +207,18 @@ var pen_water: StandardMaterial3D
 
 func _build_grove() -> void:
 	var c := center()
-	tree_mm = g._mm_for(g._mesh_parts(FarmData.W + "spruce_young.glb"), 9)
-	stump_mm = g._mm_for(g._mesh_parts(FarmData.W + "stump.glb"), 9)
-	for i in 9:
-		var p := c + Vector2((i % 3 - 1) * 1.16, (i / 3 - 1) * 1.16) + Vector2(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12))
+	var n: int = field.row
+	tree_mm = g._mm_for(g._mesh_parts(FarmData.W + field.model), n * n)
+	stump_mm = g._mm_for(g._mesh_parts(FarmData.W + field.rest), n * n)
+	for i in n * n:
+		var p: Vector2 = c + (Vector2(i % n, i / n) - Vector2.ONE * (n - 1) / 2.0) * float(field.gap) + Vector2(randf_range(-0.1, 0.1), randf_range(-0.1, 0.1)) * float(field.gap)
 		trees.append({"p": p, "s": 1.0, "fall": 0.0, "wait": 0.0, "ry": randf() * TAU, "k": randf_range(0.88, 1.12), "to": 0.0, "hit": 0.0})
 
 func _make_burst() -> void:
 	burst = CPUParticles3D.new()
 	var m := BoxMesh.new()
-	m.size = Vector3(0.05, 0.05, 0.05) if fishing() else Vector3(0.09, 0.02, 0.05)
-	m.material = Look.pbr(Color("#cfe6ea") if fishing() else Color("#c99a5e"), {"grain": false})
+	m.size = field.get("chip", Vector3(0.05, 0.05, 0.05))
+	m.material = Look.pbr(field.get("color", Color("#cfe6ea")), {"grain": false})
 	burst.mesh = m
 	burst.amount = 16
 	burst.lifetime = 0.6
@@ -218,8 +235,8 @@ func _make_burst() -> void:
 	burst.angular_velocity_max = 300.0
 	g.add_child(burst)
 
-func _make_smoke(on: Node3D) -> void:
-	smoke = CPUParticles3D.new()
+func _make_smoke(on: Node3D, at: Vector3) -> void:
+	var smoke := CPUParticles3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(0.55, 0.55)
 	var mat := StandardMaterial3D.new()
@@ -255,7 +272,7 @@ func _make_smoke(on: Node3D) -> void:
 	cr.set_color(0, Color(0.82, 0.82, 0.84, 0.6))
 	cr.set_color(1, Color(0.9, 0.9, 0.92, 0.0))
 	smoke.color_ramp = cr
-	smoke.position = Vector3(0.32, 3.35, -0.15)
+	smoke.position = at
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	on.add_child(smoke)
 
@@ -345,8 +362,13 @@ func harvest(who: Dictionary) -> Vector3:
 		_puff(Vector3(a.x, WATER_Y + 0.05, a.y))
 		return Vector3(to.x, 0.25, to.y - 0.2)
 	var t := nearest_tree(me)
-	t.fall = 0.001
-	t.to = atan2(t.p.x - me.x, t.p.y - me.y) # away from whoever cut it
+	var away: float = atan2(t.p.x - me.x, t.p.y - me.y) # it goes down away from whoever cut it
+	for i in int(field.cut):
+		var u := nearest_tree(t.p if i > 0 else me)
+		if u.fall > 0.0:
+			break
+		u.fall = 0.001
+		u.to = away + (randf_range(-0.4, 0.4) if i > 0 else 0.0)
 	return Vector3(t.p.x, 0.5, t.p.y)
 
 func nearest_tree(me: Vector2) -> Dictionary:
@@ -440,7 +462,7 @@ func draw(dt: float) -> void:
 		f.node.rotation.z = sin(g.time * 0.9 + f.ph) * 0.025
 		f.node.rotation.x = cos(g.time * 0.7 + f.ph) * 0.02
 	if blade:
-		blade.rotation.z -= dt * (16.0 if busy.values().has(true) else 1.5)
+		blade.rotate_object_local(spin[2], -dt * float(spin[3]) * (1.0 if busy.values().has(true) else 0.1))
 	if not active():
 		return
 	spot.visible = g.state == "play"
@@ -463,14 +485,14 @@ func _draw_people(dt: float) -> void:
 			pose.phase = clampf(hand_t / HAND_TIME, 0.0, 1.0)
 		else:
 			pose.phase = clampf(g.prods[src].grow / g.grow_time(src), 0.0, 1.0)
-		var at := 0.7 if f.pose.keys.size() == 5 else 0.66
+		var at: float = pose.bite
 		if on and was < at and pose.phase >= at and g.state == "play":
 			if fishing():
 				Sfx.play("splash", 1.0, 0.0 if mine else -9.0)
 			else:
 				var t := nearest_tree(Vector2(f.ch.x, f.ch.z))
 				t.hit = 1.0
-				Sfx.play("chop", 1.0, 0.0 if mine else -10.0)
+				Sfx.play(field.sound, 1.0, 0.0 if mine else -10.0)
 				if mine:
 					_puff(Vector3(t.p.x, 0.5, t.p.y))
 		if not fishing():
@@ -533,6 +555,9 @@ func _draw_trees(dt: float) -> void:
 				if pair[1]:
 					s *= maxf(0.001, t.s * (1.0 - smoothstep(1.0, 1.25, t.fall)))
 					var lean: float = pow(clampf(t.fall, 0.0, 1.0), 2.0) * 1.5 + sin(t.hit * 14.0) * t.hit * 0.05
+					if field.down == "crumble": # the rock breaks down into its rubble
+						lean = sin(t.hit * 20.0) * t.hit * 0.04
+						b = b.scaled(Vector3(1.0 + t.fall * 0.25, maxf(0.02, 1.0 - t.fall * 0.8), 1.0 + t.fall * 0.25))
 					b = Basis(Vector3(cos(t.to), 0, -sin(t.to)), lean) * b
 				elif t.s >= 0.5 and t.fall == 0.0:
 					s = 0.001

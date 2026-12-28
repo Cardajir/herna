@@ -23,6 +23,8 @@ MATS = {  # name: colour, roughness, metal
     'cheese_slice': ((.78, .45, .05), .5, 0), 'ham_slice': ((.62, .22, .19), .5, 0), 'carton_red': ((.55, .05, .04), .7, 0), 'carton_white': ((.76, .73, .66), .7, 0),
     'crow_black': ((.022, .022, .028), .45, 0), 'crow_beak': ((.05, .048, .045), .4, 0)}
 
+GLOW = {}   # name: strength, for materials that shine by themselves
+
 class Model:
     def __init__(s):
         s.v, s.f, s.uv, s.m, s.n, s.tone = [], [], [], [], {}, []
@@ -153,6 +155,7 @@ class Model:
             else:
                 c, r, mt = MATS[m]
                 b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Roughness'].default_value = r; b.inputs['Metallic'].default_value = mt
+                if m in GLOW: b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = GLOW[m]
             me.materials.append(x)
         for p, m in zip(me.polygons, s.m): p.material_index = used.index(m); p.use_smooth = True
         uv = me.uv_layers.new(name='UV')

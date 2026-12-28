@@ -1,5 +1,5 @@
-# Harbour and sawmill of Farm Rush: fishing, felling, the machines, helpers and saving. Checks them and saves screenshots.
-# xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 --script res://tests/work_shots.gd -- harbor <outdir>
+# Harbour, sawmill, gold mine and mill of Farm Rush: work by hand, the machines, helpers and saving. Checks them and saves screenshots.
+# xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 --script res://tests/work_shots.gd -- harbor|sawmill|mine|mill <outdir>
 extends SceneTree
 
 var g: Node
@@ -136,7 +136,7 @@ func _initialize() -> void:
 	await secs(1.0)
 	await shot("a_win")
 	var p: Dictionary = g._load_json(g.PROG_PATH)
-	check(int(p.lvl) == 5 and p.theme == ("sawmill" if theme == "harbor" else "harbor"), "next business is one never seen: %s" % p.theme)
+	check(int(p.lvl) == 5 and p.theme == ("sawmill" if theme == "harbor" else "harbor") and int(p.ranks[theme]) == 1, "next business is one never seen: %s" % p.theme)
 	# players from before
 	check(FarmData.pick_theme({"lvl": 7}, {})[0].id == "harbor", "an old save goes to the harbour next")
 	check(FarmData.pick_theme({"lvl": 7}, {"lvl": 7, "served": 12})[0].id == "farm", "an old level in progress is kept")
