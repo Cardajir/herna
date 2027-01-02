@@ -449,7 +449,7 @@ func _pour(a: int, b: int) -> void:
 		var done := lvl
 		lvl += 1
 		save_json(SAVE, {"lvl": lvl})
-		sheet("Water Sort", "Level %d solved" % done, "Every colour is in its own tube.", [], "Next level", func() -> void: get_tree().reload_current_scene())
+		sheet("Water Sort", "Level %d solved" % done, "Every colour is in its own tube.", [], "Next level", func() -> void: Loader.again())
 
 func _undo() -> void:
 	if busy or hist.is_empty():

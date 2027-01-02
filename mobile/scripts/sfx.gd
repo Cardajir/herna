@@ -31,6 +31,7 @@ var last := {}
 var steps: AudioStreamPlayer
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS # taps on the pause sheet are heard, too
 	for name in CUES:
 		var list := []
 		for f in CUES[name].files:
@@ -41,6 +42,7 @@ func _ready() -> void:
 		add_child(p)
 		players.append(p)
 	steps = AudioStreamPlayer.new()
+	steps.process_mode = Node.PROCESS_MODE_PAUSABLE
 	var st: AudioStreamOggVorbis = load(S + "steps.ogg")
 	st.loop = true
 	steps.stream = st

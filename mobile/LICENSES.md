@@ -14,6 +14,9 @@
 | Sound effects (`assets/sounds`): pick, coin, register, cash, pay, unlock, newpad, zone_pop, zone_sting, win, applause, lose, click, chop, splash, reap | SFX Kit by Wyzowl, from the npm package `@fastmotion/sfx` 0.7.0 | CC0 1.0 |
 | Sound effects (`assets/sounds`): drop_a–d | Kenney (kenney.nl), Starter Kit City Builder on GitHub | MIT, `assets/sounds/LICENSE-Kenney-Starter-Kit-City-Builder.md` |
 | Sound effect (`assets/sounds`): steps | Kenney (kenney.nl), Starter Kit 3D Platformer on GitHub | CC0 1.0 |
+| Posters of the games (`assets/posters`, `web/site/posters`) and the app icon | Staged in this game's own scenes; drawn for this app | Our own work, models as listed here |
+| Icons of the interface (`assets/ui`) | Lucide 1.98.0, from the npm package `lucide-static` | ISC, `assets/ui/LICENSE-lucide.txt` |
+| Big Shoulders font (`assets/fonts`, cut down to Latin, also inlined in `web/shell.html`) | The Big Shoulders Project Authors, via Google Fonts | SIL Open Font License 1.1, `assets/fonts/OFL-BigShoulders.txt` |
 | Rubik font (`assets/fonts`, also inlined in `web/shell.html`) | The Rubik Project Authors, via Fontsource | SIL Open Font License 1.1, `assets/fonts/OFL-Rubik.txt` |
 
 Sounds were trimmed, made mono and peak-normalised with ffmpeg.

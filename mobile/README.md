@@ -6,7 +6,13 @@ The games people saw in ads and never got, made for real: no ads, works offline.
 
 ## Games
 
-The app opens on a menu (`hub.tscn`, `scripts/hub.gd`) with one card per game; card pictures are real game frames in `assets/cards/`.
+The app opens on a menu (`hub.tscn`, `scripts/hub.gd`) where one game fills the screen; swipe or tap a small picture for the others. It is built from one piece, `scripts/game_page.gd`: the poster, the name and the Play button. When a game starts, the button narrows into the progress bar and the same page becomes the loading screen, so there is no cut between the menu, the loading and the game.
+
+- `scripts/loader.gd` (autoload `Loader`) is the only way in and out of a game: `play(id)`, `again()` (next level or restart), `home()`. Never call `change_scene_to_file` or `reload_current_scene` in a game. It loads the files of the game a few at a time between drawn frames (the web build has no threads), builds the scene behind the poster, waits for the first slow frames and then opens.
+- `assets/load_lists.json` says which files each game needs. Run `tests/load_lists.gd` after adding models or textures; a file missing there still loads, only without moving the bar.
+- `scripts/games.gd` lists the games (name, colour, tips, save file). `scripts/pause.gd` is the pause button and its sheet. A game that must save something on the way out has a method `leaving()`.
+- Posters in `assets/posters/` are staged in the real game scenes by `tests/posters.gd`, which also writes the smaller ones for the web page.
+- `web/shell.html` shows the same page (poster of the game played last, same measures) while the app itself downloads; change both together. `web/site/` is copied next to the web build: posters, icons, manifest and `sw.js`, which keeps the two big files on the phone until the server has a new version.
 
 - **Farm Rush** (`farm.tscn`, `scripts/farm.gd`): carry goods, fill the stall, buy pads, grow the map. Every level is a business (Veggie Farm, Deli Market, Burger Diner, Fish Harbour, Sawmill, Gold Mine, Mill Bakery; levels get harder). A level has three goals (`FarmData.goals_for`): customers, delivery orders and one that changes. Goals, orders, the workshop (cows, grill, packing table), events (crows, runaway pig, rush hour, cash in the wind) and the lasting upgrades for stars live in `scripts/farm_life.gd`. The harbour, the sawmill, the mine and the mill (`scripts/farm_work.gd`) add work by hand: a worker fishes, fells trees, digs or reaps slowly, the player standing at the spot does it much faster, and raw goods are carried to machines (`from` in `data.gd`) that turn them into dearer ones. `FarmData.pick_theme` decides which business comes next; ones the player has not seen come first. From level 4 on the player can pick another one on the map (`show_map` in `farm_life.gd`), and every finish of a business gives it a rank worth 5 % on its prices, up to 5 (`RANK_MAX`, `RANK_PAY`). The clock never ends a level, it only decides the stars.
 - **Zombie Squad** (`squad.tscn`, `scripts/squad.gd`): the "Last War" ad game. Steer a squad up a city street, shoot gates to make them better, crack weapon crates (Pistol, Rifle, Shotgun, Minigun), blow up barrels in the horde, beat the boss. Coins buy upgrades between runs.
@@ -14,7 +20,7 @@ The app opens on a menu (`hub.tscn`, `scripts/hub.gd`) with one card per game; c
 - **Water Sort** (`water.tscn`): pour to sort colours; every third level hides the colours under the top one until you pour them free. Finished tubes get a cork.
 - **Block Puzzle** (`blocks.tscn`): drag pieces, clear rows and columns, combos and a perfect-clear bonus. A higher best score unlocks new boards (Midnight, Sunset, Mint, Candy, Gold).
 
-The smaller games extend `scripts/game_base.gd`. The shared look lives in `scripts/look.gd` (toon shading with tinted shadows, gradient floors and skies) and `scripts/ui.gd` (fonts, chips, sheets). `tests/games_test.gd` plays the games through touch events; `tests/menu_shots.gd` checks the menu and Block Puzzle.
+The smaller games extend `scripts/game_base.gd`. The shared look lives in `scripts/look.gd` (toon shading with tinted shadows, gradient floors and skies) and `scripts/ui.gd` (palette, fonts, icons, chips, sheets). `tests/games_test.gd` plays the games through touch events; `tests/blocks_test.gd` checks Block Puzzle; `tests/app_test.gd` goes through the menu, loading, pause and back.
 
 ## Get it on a phone
 
@@ -24,6 +30,9 @@ The smaller games extend `scripts/game_base.gd`. The shared look lives in `scrip
 ## Work on it
 
 ```bash
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --resolution 390x844 --script res://tests/app_test.gd -- /tmp/app squad   # menu, loading, pause, home by real touches
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/posters.gd -- assets/posters          # repaints the posters (`... farm` for one)
+godot --headless --path mobile --script res://tests/load_lists.gd                                            # which files each game loads (`-- check` only compares)
 godot --path mobile                         # open in the editor
 godot --headless --path mobile --import     # fresh checkout
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/playtest.gd -- 1 /tmp/shots   # touch playtest + screenshots

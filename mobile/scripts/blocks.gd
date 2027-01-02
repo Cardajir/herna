@@ -90,7 +90,17 @@ func _wooden_board(tray: bool) -> Node3D:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		get_tree().change_scene_to_file(UI.HUB)
+		UI.leave(self)
+
+## Leaving in the middle of a game must not lose a new best score.
+func leaving() -> void:
+	if score > best:
+		save_best()
+
+func save_best() -> void:
+	best = score
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"best": best}))
 
 func _build_env() -> void:
 	Look.cache.clear()
@@ -409,9 +419,7 @@ func _check_over() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var record := score > best
 	if record:
-		best = score
-		var f := FileAccess.open(SAVE, FileAccess.WRITE)
-		f.store_string(JSON.stringify({"best": best}))
+		save_best()
 	var nxt := theme + 1
 	while nxt < THEMES.size() and best >= int(THEMES[nxt].need):
 		nxt += 1
@@ -422,8 +430,8 @@ func _check_over() -> void:
 		body += " Score %d to unlock the %s board." % [int(THEMES[nxt].need), THEMES[nxt].name]
 	UI.sheet(ui, "Block Puzzle", "New best!" if record else "No more room",
 		body, [["Score", str(score)], ["Best", str(best)]],
-		[["Menu", Color("#f1f3f6"), func() -> void: get_tree().change_scene_to_file(UI.HUB)],
-		["Play again", UI.GREEN, func() -> void: get_tree().reload_current_scene()]])
+		[["Menu", UI.TILE, func() -> void: UI.leave(self)],
+		["Play again", UI.accent(), func() -> void: Loader.again()]])
 
 # ---------------------------------------------------------------- HUD
 func _build_ui() -> void:
@@ -437,7 +445,7 @@ func _build_ui() -> void:
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(row)
-	row.add_child(UI.back_button())
+	row.add_child(UI.pause_button(self))
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE

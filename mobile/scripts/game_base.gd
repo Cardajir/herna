@@ -17,7 +17,7 @@ var sun: DirectionalLight3D
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		get_tree().change_scene_to_file(UI.HUB)
+		UI.leave(self)
 
 func setup(bg: Color, cam_pos: Vector3, look: Vector3, fov := 45.0, keep_width := true) -> void:
 	get_tree().quit_on_go_back = false
@@ -46,7 +46,7 @@ func setup(bg: Color, cam_pos: Vector3, look: Vector3, fov := 45.0, keep_width :
 	hud_row.add_theme_constant_override("separation", 12)
 	hud_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(hud_row)
-	hud_row.add_child(UI.back_button())
+	hud_row.add_child(UI.pause_button(self))
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -204,8 +204,8 @@ func _update_shake(dt: float) -> void:
 
 func sheet(caption: String, title: String, body: String, stats: Array, next_text: String, next: Callable) -> void:
 	UI.sheet(ui, caption, title, body, stats,
-		[["Menu", Color("#f1f3f6"), func() -> void: get_tree().change_scene_to_file(UI.HUB)],
-		[next_text, UI.GREEN, next]])
+		[["Menu", UI.TILE, func() -> void: UI.leave(self)],
+		[next_text, UI.accent(), next]])
 
 ## Pill button for the bottom tool row (Undo, +Tube ...).
 func tool_button(text: String, cb: Callable) -> Button:
@@ -215,16 +215,16 @@ func tool_button(text: String, cb: Callable) -> Button:
 	b.add_theme_font_override("font", UI.FONT)
 	b.add_theme_font_size_override("font_size", 28)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, UI.INK)
-	b.add_theme_color_override("font_disabled_color", Color(UI.INK, 0.35))
+		b.add_theme_color_override(c, UI.TEXT)
+	b.add_theme_color_override("font_disabled_color", Color(UI.TEXT, 0.35))
 	for s in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var st := UI.style(UI.SURFACE if s != "pressed" else Color("#e6e9ef"), 30)
+		var st := UI.style(UI.SURFACE if s != "pressed" else Color(UI.TILE, 0.95), 30)
 		st.content_margin_left = 30
 		st.content_margin_right = 30
 		st.content_margin_top = 16
 		st.content_margin_bottom = 18
 		if s == "disabled":
-			st.bg_color = Color(1, 1, 1, 0.5)
+			st.bg_color = Color(UI.SURFACE, 0.45)
 		b.add_theme_stylebox_override(s, st)
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
