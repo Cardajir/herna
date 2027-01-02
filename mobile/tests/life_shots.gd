@@ -166,15 +166,20 @@ func _initialize() -> void:
 	await secs(0.5)
 	check(l.done == saved and l.feed == feed, "goals survive leaving the game %s" % l.done)
 	g._on_card_button("ready")
-	# out of time is not the end
+	# the slower, the fewer stars
 	l.ev_t = 9999.0
-	g.t_left = 0.05
+	g.t_left = g.TIME - g.PAR + 0.05
+	check(g.stars_now() == 3, "three stars up to the last moment")
 	await secs(0.5)
-	check(g.state == "play" and g.stars_now() == 2, "the level goes on after the clock")
-	await shot("9_overtime")
+	check(g.state == "play" and g.stars_now() == 2 and g.stars_shown == 2, "then two")
+	await shot("9_two_stars")
 	g.served = 9999
-	l.done = {"order": 99, "make": 99, "birds": 99}
+	for k in l.done:
+		l.done[k] = 9999
 	g.R.hire.lv = 6
+	g.R.p0.lv = 6
+	g.R.p1.lv = 6
+	g.earned = 1e9
 	l.refresh()
 	check(g.state == "end", "meeting all goals ends the level")
 	await secs(1.0)
