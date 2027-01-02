@@ -1,7 +1,7 @@
 import bpy,numpy as np,math,os,sys
 from mathutils import Matrix,Vector
 from PIL import Image
-R='/home/user/microsoft/microsoft-rocketbox/Assets/'
+R=os.environ.get('ROCKETBOX','/tmp/rbx').rstrip('/')+'/'  # the Assets folder of Microsoft-Rocketbox (textures may be shrunk to .png)
 def clr(): bpy.ops.wm.read_factory_settings(use_empty=True)
 def nrm(M):  # strip scale
     q=M.to_quaternion(); return Matrix.Translation(M.to_translation())@q.to_matrix().to_4x4()
@@ -45,10 +45,10 @@ def avatar(path,texdir,tris,overrides=None):
     for i in range(nv):
         for j in np.nonzero(w[i]>1e-4)[0]: gs[j].add([i],float(w[i,j]),'REPLACE')
     return ob,rest,par
-def tex(texdir,key):
+def tex(texdir,key,kind='color'):
     d=R+texdir
     for f in sorted(os.listdir(d)):
-        if key in f and 'color' in f and f.endswith('.tga'): return Image.open(d+'/'+f)
+        if key in f and kind in f and f.endswith(('.tga','.png')): return Image.open(d+'/'+f)
 CELL={0:(0,0),1:(1,0),2:(0,1),3:(1,1)}
 def atlas(ob,texdir,drop=(),half=512,paint=None):
     """pack all materials into one 2x2 atlas, remap UVs; returns PIL RGBA"""
@@ -57,9 +57,9 @@ def atlas(ob,texdir,drop=(),half=512,paint=None):
     if drop:
         bm=bmesh.new(); bm.from_mesh(me)
         bmesh.ops.delete(bm,geom=[f for f in bm.faces if any(d in mats[f.material_index] for d in drop)],context='FACES'); bm.to_mesh(me); bm.free()
-    A=Image.new('RGBA',(half*2,half*2),(128,128,128,255)); used=[]
     order=[m for m in ['body','head','helmet','opacity','equipment'] if m in mats and not any(d in m for d in drop)]
-    slot={}
+    rows=1 if len(order)<3 else 2  # body and head alone need only half a square
+    A=Image.new('RGBA',(half*2,half*rows),(128,128,128,255)); slot={}
     for i,m in enumerate(order[:4]):
         im=tex(texdir,m); im=im.convert('RGBA') if m=='opacity' else im.convert('RGB').convert('RGBA')
         im=im.resize((half,half),Image.LANCZOS)
@@ -69,11 +69,36 @@ def atlas(ob,texdir,drop=(),half=512,paint=None):
     for p in me.polygons:
         m=mats[p.material_index]; i=slot[m]; ls=list(p.loop_indices)
         u=np.array([uv[l].uv[:] for l in ls]); u-=np.floor(u.mean(0)); u=np.clip(u,pad,1-pad)
-        for l,q in zip(ls,u): uv[l].uv=((q[0]+CELL[i][0])/2,(q[1]+1-CELL[i][1])/2)
+        for l,q in zip(ls,u): uv[l].uv=((q[0]+CELL[i][0])/2,(q[1]+rows-1-CELL[i][1])/rows)
     for p in me.polygons: p.material_index=0
     me.materials.clear()
     while len(me.uv_layers)>1: me.uv_layers.remove(me.uv_layers[-1])
     return A
+def sheet(slots,texdir,kind,half,blank):
+    """a second sheet (normal, specular) laid out like the atlas; slots: material names in atlas order"""
+    A=Image.new('RGB',(half*2,half*(1 if len(slots)<3 else 2)),blank)
+    for i,m in enumerate(slots[:4]):
+        im=tex(texdir,m,kind) if m!='opacity' else None
+        if im: A.paste(im.convert('RGB').resize((half,half),Image.LANCZOS),(CELL[i][0]*half,CELL[i][1]*half))
+    return A
+def bake_ao(ob,size,samples=48,dist=.35):
+    """soft shadows of the body on itself (under the chin, arms, jacket hems), as a grey image over the atlas"""
+    sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=samples; sc.cycles.use_denoising=False
+    if not sc.world: sc.world=bpy.data.worlds.new('w')
+    sc.world.light_settings.distance=dist
+    im=bpy.data.images.new('ao',*size); im.generated_color=(1,1,1,1)
+    mt=bpy.data.materials.new('ao'); mt.use_nodes=True; n=mt.node_tree.nodes.new('ShaderNodeTexImage'); n.image=im; mt.node_tree.nodes.active=n
+    ob.data.materials.clear(); ob.data.materials.append(mt)
+    if not ob.users_collection: bpy.context.collection.objects.link(ob)
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active=ob
+    bpy.ops.object.bake(type='AO',margin=6,use_clear=False)
+    a=np.array(im.pixels[:],np.float32).reshape(size[1],size[0],4)[::-1,:,0]; ob.data.materials.clear()
+    from PIL import ImageFilter
+    return Image.fromarray((a.clip(0,1)*255).astype('uint8')).filter(ImageFilter.GaussianBlur(1.5*size[0]/1024))
+def shade(A,ao,k=.65):
+    """darkens the colour atlas by the baked shadows"""
+    c=np.asarray(A.convert('RGBA'),np.float32).copy(); s=np.asarray(ao.resize(A.size,Image.LANCZOS),np.float32)[...,None]/255
+    c[...,:3]*=1-k*(1-s); return Image.fromarray(c.clip(0,255).astype('uint8')).copy()
 def decimate(ob,tris):
     bpy.context.view_layer.objects.active=ob; ob.select_set(True)
     n=len(ob.data.polygons)

@@ -1,5 +1,5 @@
 # Plays each rebuilt game a little through real touch events and saves screenshots.
-# xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tests/games_test.gd -- <outdir> [game ...]
+# xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 30 --script res://tests/games_test.gd -- <outdir> [game ...]
 extends SceneTree
 
 var fails := 0
@@ -11,6 +11,7 @@ func check(ok: bool, what: String) -> void:
 		fails += 1
 
 func _initialize() -> void:
+	RenderingServer.render_loop_enabled = false # only the frames of a shot are drawn; this needs --fixed-fps
 	var args := OS.get_cmdline_user_args()
 	out = args[0] if args.size() > 0 else out
 	var only := args.slice(1)
@@ -28,8 +29,11 @@ func frames(n: int) -> void:
 		await process_frame
 
 func shot(name: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	await frames(3)
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
+	RenderingServer.render_loop_enabled = false
 
 func tap(g: Node, pos: Vector2) -> void:
 	var t := InputEventScreenTouch.new()

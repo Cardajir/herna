@@ -37,7 +37,7 @@ xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --scri
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://assets/tools/icons.gd               # redraw the goods icons (`-- <name> ...` for some of them)
 godot --headless --fixed-fps 20 --path mobile --script res://tests/balance.gd -- 4 1 harbor                 # balance bot: level, pace, business
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/shots.gd -- 2 /tmp/shots      # quick look with every area open
-xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/games_test.gd -- /tmp/g   # play the other games
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/games_test.gd -- /tmp/g   # play the other games (needs --fixed-fps)
 godot --headless --fixed-fps 30 --path mobile --script res://tests/squad_balance.gd -- 4 2   # Zombie Squad bot: level 4, upgrades at 2
 godot --headless --path mobile --export-release Web build/web/index.html                                     # web build
 ```
@@ -48,6 +48,9 @@ Models come from three places, all listed with their licences in `LICENSES.md`:
   from Microsoft Rocketbox, houses and street props from Poly Haven, the car from the Khronos sample assets. The Blender (`bpy`) scripts
   that cut them down for phones are in `assets/tools/`; they expect the downloads and write their output under `/tmp`.
   `carry_front.py` puts the arms of the `_carry` clips in front, on the crate.
+  `people.py` and `crowd.py` read the `Assets` folder of Microsoft-Rocketbox from `ROCKETBOX` (default `/tmp/rbx`). They keep the full mesh (Godot makes the lower levels of detail),
+  bake the soft shadows of the body into the colours and add the avatar's normal map. Order: `people.py`, copy the glb files, `carry_front.py`, `outfits.py`.
+  `compare_people.py` renders a character and its full-detail original from four sides and scores the match with OpenCV. Run it after a change.
   People in Farm Rush keep a skeleton with the clips idle, walk, run (each also `_carry`) and cheer. The crowds of Zombie Squad are
   baked walk frames drawn as MultiMeshes by `scripts/crowd.gd`, so a hundred of them cost a handful of draw calls.
 - **The farm**: buildings, trees, crops, crates and the tractor of level 1 are built by `assets/tools/farm_models.py` (Blender `bpy`): every board has UVs in metres

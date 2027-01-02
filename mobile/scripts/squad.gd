@@ -105,7 +105,7 @@ func _ready() -> void:
 	squad_crowd = Crowd.make(self, "soldier", MAXN, Color(1.25, 1.25, 1.2))
 	for z in ZOMBIES:
 		zombie_crowds.append(Crowd.make(self, z, 60, Color(1.3, 1.3, 1.3)))
-	boss_crowd = Crowd.make(self, "zombie_boss", 1, Color(1.35, 1.15, 1.1))
+	boss_crowd = Crowd.make(self, "zombie_boss", 1, Color(1.08, 1.02, 0.92))
 	_build_blobs()
 	_build_bullets()
 	count_lbl = _label3d("3", 110, Color("#1e4fb3"))
