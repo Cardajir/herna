@@ -9,12 +9,19 @@ const EVENT_TIME := {"birds": 24.0, "pig": 26.0, "rush": 16.0, "wind": 17.0}
 const EVENT_COLOR := {"birds": Color("#3b4358"), "pig": Color("#d8628a"), "rush": Color("#e8842a"), "wind": Color("#22a35a")}
 const FLOCK := 6
 const LOAD_R := 1.35
+const EXPRESS := 0.5       # an express order leaves with at least this much of its time left
+const ORDER_STARS := 3     # so many orders of a level earn a star even when they are not a goal
+const WANTED_EVENT := ["birds", "rush"]
 
 var g: Node3D  # farm.gd
 var ki := 3    # the workshop's goods
 
 var goals: Array = []
-var done := {"order": 0, "make": 0, "birds": 0, "work": 0, "proc": 0}
+var done := {"order": 0, "make": 0, "birds": 0, "work": 0, "proc": 0, "express": 0, "rush": 0, "streak": 0, "sell": 0}
+var streak := 0         # customers served since the last one who left
+var lost := 0
+var twist := {}         # the rule of this level, see FarmData.TWISTS
+var moods: Array = []   # a bar over each customer who is losing patience
 var stars := 0          # in the bank
 var stars_won := 0      # earned in this level, for the win card
 var perks := {}
@@ -46,6 +53,7 @@ var rows: Array = []
 var order_panel: PanelContainer
 var order_row: HBoxContainer
 var order_bar: ProgressBar
+var order_fill: StyleBoxFlat
 var order_lbl: Label
 var pill: PanelContainer
 var pill_lbl: Label
@@ -92,9 +100,40 @@ func setup() -> void:
 	for q in goals:
 		if q.type == "serve":
 			g.GOAL = q.n
+	twist = FarmData.twist_for(g.lvl)
+
+func rule(id: String) -> bool:
+	return twist.get("id", "") == id
+
+func patience() -> float:
+	return FarmData.patience_for(g.lvl) * (0.65 if rule("crowd") else 1.0) * (1.4 if g.theme.has("work_goal") else 1.0)
+
+## Called for every customer who walks away with goods.
+func served_one() -> void:
+	streak += 1
+	done.streak = maxi(done.streak, streak)
+	if rush():
+		done.rush += 1
+
+## Called for every customer who got nothing and had enough.
+func lost_one() -> void:
+	var mattered := streak >= 3 and wants("streak")
+	streak = 0
+	lost += 1
+	if mattered:
+		g._hint("A customer left. The row starts again", 3.0)
+	elif lost == 1:
+		g._hint("Customers leave when the counter stays empty", 4.0)
+	refresh()
+
+## Called for every unit sold, at the counter or in an order.
+func sold(k: int) -> void:
+	for q in goals:
+		if q.type == "sell" and q.k == k:
+			done.sell += 1
 
 func save_state() -> Dictionary:
-	return {"done": done, "feed": feed, "won": stars_won}
+	return {"done": done, "feed": feed, "won": stars_won, "streak": streak, "lost": lost}
 
 func restore(d: Dictionary) -> void:
 	var dn = d.get("done", {})
@@ -103,6 +142,8 @@ func restore(d: Dictionary) -> void:
 			done[k] = int(dn.get(k, 0))
 	feed = clampi(int(d.get("feed", 0)), 0, FarmData.FEED_CAP)
 	stars_won = int(d.get("won", 0))
+	streak = int(d.get("streak", 0))
+	lost = int(d.get("lost", 0))
 
 func build() -> void:
 	# loading place inside the fence, next to where the vehicle stops
@@ -203,6 +244,9 @@ func have(q: Dictionary) -> int:
 		"serve": return g.served
 		"areas": return g.zone_open.size() - 1
 		"helpers": return g.R.hire.lv
+		"earn": return int(g.earned)
+		"upgrade": return g.lv("p%d" % q.k) + 1
+		"streak": return done.streak if done.streak >= q.n else streak
 	return done[q.type]
 
 func complete() -> bool:
@@ -215,12 +259,28 @@ func goal_text(q: Dictionary) -> String:
 	match q.type:
 		"serve": return "Serve customers"
 		"order": return "Deliver orders"
+		"express": return "Express orders"
+		"rush": return "Rush hour sales"
+		"streak": return "Serve in a row"
+		"earn": return "Earn money"
+		"sell": return "Sell %s" % g.kinds[q.k].label.to_lower()
+		"upgrade": return "Improve %s" % g.kinds[q.k].label.to_lower()
 		"make": return g.theme.make_goal
 		"work": return g.theme.work_goal
 		"proc": return g.theme.proc_goal
 		"birds": return "Chase off crows"
 		"areas": return "Open new areas"
 	return "Hire helpers"
+
+## Money goals run into thousands and have to fit next to the bar.
+func goal_num(q: Dictionary) -> String:
+	var h := mini(have(q), q.n)
+	if q.type != "earn":
+		return "%d/%d" % [h, q.n]
+	return "%s/%s" % [_short(h), _short(q.n)]
+
+func _short(v: int) -> String:
+	return str(v) if v < 1000 else "%.1fk" % (floorf(v / 100.0) / 10.0)
 
 func wants(type: String) -> bool:
 	for q in goals:
@@ -238,7 +298,7 @@ func refresh() -> void:
 		var q: Dictionary = goals[i]
 		var r: Dictionary = rows[i]
 		var h := mini(have(q), q.n)
-		r.num.text = "%d/%d" % [h, q.n]
+		r.num.text = goal_num(q)
 		r.bar.value = h
 		var full := h >= int(q.n)
 		if full != r.full:
@@ -272,6 +332,8 @@ func _new_order() -> void:
 	var units := clampi(4 + g.lvl / 2 + done.order, 4, 12)
 	if avail.size() == 1:
 		units = mini(units, 6)
+	if rule("bulk"):
+		units = units * 3 / 2
 	var lines := []
 	var value := 0
 	for j in avail.size():
@@ -282,11 +344,11 @@ func _new_order() -> void:
 			lines.append({"k": avail[j], "n": n, "got": 0})
 			value += n * int(g.kinds[avail[j]].price)
 	var t := 48.0 + units * 5.0
-	order = {"st": "in", "lines": lines, "t": t, "max": t, "pay": int(value * 2.2), "load": []}
+	order = {"st": "in", "lines": lines, "t": t, "max": t, "pay": int(value * (2.8 if rule("bulk") else 2.2)), "load": []}
 	car_u = 0.0
 	car.visible = true
 	_fill_order_panel()
-	g._banner("New order", "Load the %s" % g.theme.vehicle_name)
+	g._banner("New order", "Load it while the bar is gold" if wants("express") else "Load the %s" % g.theme.vehicle_name)
 	Sfx.play("newpad", 0.85)
 
 func need(k: int) -> int:
@@ -358,6 +420,7 @@ func _load_one() -> bool:
 				l.got += 1
 		g._move_item(it, {"type": "car", "i": order.load.size()})
 		order.load.append(it)
+		sold(it.k)
 		Sfx.play("drop", 0.95 + order.load.size() * 0.04)
 		g._buzz(8)
 		_fill_order_panel()
@@ -377,7 +440,8 @@ func _order_out(ok: bool) -> void:
 	order_panel.visible = false
 	if ok:
 		# orders beyond the goal still pay cash, but no more stars, so nobody has to stall for them
-		var star := wants("order")
+		var star: bool = wants("order") or done.order < ORDER_STARS
+		var fast: bool = order.t >= order.max * EXPRESS
 		if star:
 			add_stars(1)
 			save_progress(g.lvl)
@@ -388,6 +452,10 @@ func _order_out(ok: bool) -> void:
 		g._confetti(at, 60)
 		g._feel(0.35, 30)
 		Sfx.play("register", 0.9)
+		if fast:
+			done.express += 1
+		elif wants("express"):
+			g._hint("Delivered, but not in time for express", 3.0)
 		count("order")
 	else:
 		g._hint("The order left without a full load", 3.0)
@@ -404,6 +472,8 @@ func loading() -> bool:
 
 func level_over() -> void:
 	order_panel.visible = false
+	for m in moods:
+		m.visible = false
 	if not ev.is_empty():
 		_end_event("")
 
@@ -463,8 +533,9 @@ func _step_event(dt: float) -> void:
 		_end_event("")
 
 func _pick_event() -> String:
-	if wants("birds") and ev_last != "birds":
-		return "birds"
+	for id in WANTED_EVENT:
+		if wants(id) and ev_last != id:
+			return id
 	var list := ["birds", "rush", "wind"]
 	if g.theme.id == "farm" or g.theme.has("pig"):
 		list.append("pig")
@@ -520,7 +591,7 @@ func _end_event(praise: String) -> void:
 		pig = null
 	notes.clear()
 	ev = {}
-	ev_t = randf_range(EV_GAP.x, EV_GAP.y)
+	ev_t = randf_range(EV_GAP.x, EV_GAP.y) * (0.4 if rule("busy") else 1.0)
 	pill.visible = false
 
 func _add_bird(to: Vector2, i: int) -> void:
@@ -617,8 +688,11 @@ func draw(dt: float) -> void:
 			all += l.n
 		spot_mat.set_shader_parameter("fill", float(got) / all)
 		order_bar.value = order.t / order.max
+		if wants("express"):
+			order_fill.bg_color = UI.GOLD if order.t >= order.max * EXPRESS else Color("#2aa7a0")
 		order_lbl.text = "%d s" % ceili(order.t)
 		order_lbl.add_theme_color_override("font_color", g.RED if order.t < 12.0 else g.MUTED)
+	_draw_moods()
 	if not ev.is_empty():
 		pill_lbl.text = "%s  %d" % [ev.text, ceili(maxf(0.0, ev.t))]
 	for a in animals:
@@ -650,6 +724,25 @@ func draw(dt: float) -> void:
 			b.sit.queue_free()
 			b.fly.queue_free()
 			birds.remove_at(i)
+
+## A bar over customers at the counter who are losing patience. It stays at the edge of the screen when the
+## counter is out of sight.
+func _draw_moods() -> void:
+	var front: Array = g.customers.filter(func(c): return c.st == "queue").slice(0, g.lanes())
+	for i in moods.size():
+		var m: PanelContainer = moods[i]
+		var left := 1.0
+		if i < front.size() and front[i].got == 0 and g.state == "play" and g.served >= g.GRACE:
+			left = 1.0 - front[i].wait / patience()
+		m.visible = left < 0.6
+		if m.visible:
+			m.get_meta("bar").value = left
+			var at: Vector2 = g.cam.unproject_position(Vector3(front[i].x, 2.15, front[i].z))
+			var all: Vector2 = get_viewport().get_visible_rect().size
+			at = at.clamp(Vector2(90, 420), all - Vector2(90, 200))
+			if i == 1 and moods[0].visible and absf(moods[0].position.x + m.size.x / 2.0 - at.x) < m.size.x:
+				at.y = moods[0].position.y - m.size.y / 2.0 - 8.0
+			m.position = at - m.size / 2.0
 
 ## Banknotes on the ground, drawn with the other bills of the farm.
 func note_transforms() -> Array:
@@ -691,6 +784,12 @@ func build_ui(root: Control, top: float) -> void:
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r.add_child(n)
+		if q.type in ["sell", "upgrade"]:
+			n.text = "Sell" if q.type == "sell" else "Improve"
+			n.size_flags_horizontal = Control.SIZE_FILL
+			var ic := _goods_icon(q.k, Vector2(44, 30))
+			ic.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_BEGIN
+			r.add_child(ic)
 		var b := _bar(84, 10, g.GREEN)
 		b.max_value = q.n
 		r.add_child(b)
@@ -725,9 +824,26 @@ func build_ui(root: Control, top: float) -> void:
 	order_bar = _bar(0, 8, Color("#2aa7a0"))
 	order_bar.max_value = 1.0
 	order_bar.step = 0.001
+	order_fill = order_bar.get_theme_stylebox("fill")
 	ob.add_child(order_bar)
 	order_panel.visible = false
 	root.add_child(order_panel)
+	for i in 2:
+		var m: PanelContainer = g._tag("Waiting", g.SURFACE_SOLID)
+		var mb := VBoxContainer.new()
+		mb.add_theme_constant_override("separation", 2)
+		var t: Label = m.get_child(0)
+		t.add_theme_color_override("font_color", g.TEXT)
+		t.reparent(mb, false)
+		m.add_child(mb)
+		var b := _bar(96, 12, g.RED)
+		b.max_value = 1.0
+		b.step = 0.01
+		mb.add_child(b)
+		m.set_meta("bar", b)
+		m.visible = false
+		root.add_child(m)
+		moods.append(m)
 	# what is going on right now
 	pill = g._chip(g.INK)
 	pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -748,6 +864,15 @@ func _show_pill() -> void:
 	pill.scale = Vector2(0.6, 0.6)
 	create_tween().tween_property(pill, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+func _goods_icon(k: int, size: Vector2) -> TextureRect:
+	var ic := TextureRect.new()
+	ic.texture = load("res://assets/icons/%s.png" % g.kinds[k].id)
+	ic.custom_minimum_size = size
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return ic
+
 func _fill_order_panel() -> void:
 	for c in order_row.get_children():
 		order_row.remove_child(c)
@@ -755,13 +880,7 @@ func _fill_order_panel() -> void:
 	for l in order.lines:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", -4)
-		var ic := TextureRect.new()
-		ic.texture = load("res://assets/icons/%s.png" % g.kinds[l.k].id)
-		ic.custom_minimum_size = Vector2(62, 52)
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.add_child(ic)
+		box.add_child(_goods_icon(l.k, Vector2(62, 52)))
 		var ok: bool = l.got >= l.n
 		box.add_child(g._label("%d/%d" % [l.got, l.n], 21, g.GREEN if ok else g.TEXT))
 		order_row.add_child(box)

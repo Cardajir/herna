@@ -173,8 +173,12 @@ func _initialize() -> void:
 	check(g.state == "play" and g.stars_now() == 2, "the level goes on after the clock")
 	await shot("9_overtime")
 	g.served = 9999
-	l.done = {"order": 99, "make": 99, "birds": 99}
+	for k in l.done:
+		l.done[k] = 9999
 	g.R.hire.lv = 6
+	g.R.p0.lv = 6
+	g.R.p1.lv = 6
+	g.earned = 1e9
 	l.refresh()
 	check(g.state == "end", "meeting all goals ends the level")
 	await secs(1.0)
