@@ -28,6 +28,8 @@ GLOW = {}   # name: strength, for materials that shine by themselves
 class Model:
     def __init__(s):
         s.v, s.f, s.uv, s.m, s.n, s.tone = [], [], [], [], {}, []
+        s.tint = None   # one colour per face, when several materials share one (town_models.py)
+        s.flat = {}   # face: least light, for big wall panels whose few corners are tucked behind trim
 
     def add(s, verts, faces, uvs, mat, normals=None, tone=1.0):
         b = len(s.v)
@@ -185,8 +187,8 @@ class Model:
                     for d in dirs:
                         hit = tree.ray_cast(q, M @ d, reach); w += d.z
                         if hit[0] is not None: h += d.z * (1 - hit[3] / reach)
-                    o = max(floor, 1 - ao * h / w)
-                c = min(1.0, o * s.tone[vi]); col.data[l].color_srgb = (c, c, c, 1)
+                    o = max(floor, s.flat.get(pi, 0), 1 - ao * h / w)
+                c = o * s.tone[vi]; col.data[l].color_srgb = (*(min(1.0, c * k) for k in (s.tint[pi] if s.tint else (1, 1, 1))), 1)
         me.color_attributes.active_color = col
         me.color_attributes.render_color_index = 0
         f = os.path.join(OUT, name + '.glb')
@@ -710,8 +712,8 @@ BUILD = dict(crate_milk=lambda: crate('crate_milk', f_milk), plate_sandwich=plat
     barn=barn, silo=silo, stall_farm=stall_farm, fence_farm=fence_farm, hay=hay, chicken_coop=chicken_coop, windmill=windmill, windmill_wheel=windmill_wheel, tractor=tractor, scarecrow=scarecrow, sign_board=sign_board, well=well,
     crate_tomato=lambda: crate('crate_tomato', f_tomato), crate_carrot=lambda: crate('crate_carrot', f_carrot), crate_potato=lambda: crate('crate_potato', f_potato),
     plant_tomato=plant_tomato, plant_carrot=plant_carrot, plant_potato=plant_potato, soil_bed=soil_bed, money_tray=money_tray, bush=bush, grass_tuft=grass_tuft, flowers=flowers, pumpkins=pumpkins,
-    tree_round=lambda: tree('tree_round', 1.75, ((0, 0, 3.05, 1.05), (.75, .2, 2.5, .72), (-.7, .3, 2.55, .75), (.05, -.7, 2.45, .72)), 'twig', .85, 62),
-    tree_pine=lambda: tree('tree_pine', 2.3, ((0, 0, 3.9, .95), (.55, -.3, 3.1, .8), (-.55, -.1, 3.2, .8), (.1, .6, 3.0, .75)), 'twig2', .8, 58))
+    tree_round=lambda: tree('tree_round', 1.75, ((0, 0, 3.05, 1.05), (.75, .2, 2.5, .72), (-.7, .3, 2.55, .75), (.05, -.7, 2.45, .72)), 'twig', .56, 135),
+    tree_pine=lambda: tree('tree_pine', 2.3, ((0, 0, 3.9, .95), (.55, -.3, 3.1, .8), (-.55, -.1, 3.2, .8), (.1, .6, 3.0, .75)), 'twig2', .54, 125))
 
 def build(models):
     os.makedirs(OUT, exist_ok=True)

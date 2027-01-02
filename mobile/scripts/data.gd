@@ -81,7 +81,7 @@ static var THEMES := [
 		"ads_props": [[W + "hay.glb", 11.0, 7.6, 0.9, -20.0], [W + "scarecrow.glb", 12.4, 6.6, 0.9, -30.0]],
 	},
 	{
-		"id": "deli", "name": "Deli Market",
+		"id": "deli", "join": true, "name": "Deli Market",
 		"sky": Color("#93c3e2"), "grass": [Color("#6b665f"), Color("#7b756c")], "yard": "tiles", "outside": "cobble",
 		"scatter": [], "critter": W + "pigeon.glb", "critter_kind": "fly",
 		"clutter": [W + "planter_tree.glb", W + "bush.glb", W + "rock.glb", W + "bench.glb"],
@@ -100,7 +100,7 @@ static var THEMES := [
 		"zones": {
 			"zone_w": {"name": "Smokehouse", "decor": [[W + "market_tent.glb", -12.4, 2.2, 1.0, 0.0], [W + "lamp.glb", -7.0, 3.2, 1.0, 0.0],
 				[W + "bench.glb", -13.2, -3.6, 1.0, 90.0], [W + "planter_tree.glb", -13.0, -5.0, 1.0, 0.0], [W + "planter_tree.glb", -7.2, -5.0, 1.0, 0.0]]},
-			"zone_n": {"name": "Butcher street", "decor": [[W + "townhouse.glb", -11.5, -12.2, 1.0, 0.0], [W + "townhouse.glb", 1.0, -12.2, 1.0, 0.0],
+			"zone_n": {"name": "Butcher street", "decor": [[W + "townhouse_b.glb", -11.5, -12.2, 1.0, 0.0], [W + "townhouse_c.glb", 1.0, -12.2, 1.0, 0.0],
 				[W + "townhouse.glb", 5.0, -12.6, 1.0, 0.0], [W + "fountain.glb", -9.6, -8.6, 1.0, 0.0], [W + "lamp.glb", -1.4, -8.0, 1.0, 0.0],
 				[W + "lamp.glb", 3.6, -8.0, 1.0, 0.0], [W + "market_tent.glb", 1.2, -9.4, 0.9, 0.0]]},
 			"zone_e": {"name": "Market square", "decor": [[W + "market_tent.glb", 10.4, -11.6, 1.0, 0.0], [W + "market_tent.glb", 10.4, -7.6, 1.0, 0.0],
@@ -108,10 +108,10 @@ static var THEMES := [
 				[W + "lamp.glb", 13.2, -6.0, 1.0, 0.0]]},
 		},
 		"decor": [
-			[W + "townhouse.glb", -16.0, -18.0, 1.0, 0.0], [W + "townhouse.glb", -11.6, -18.4, 1.0, 0.0], [W + "townhouse.glb", -7.2, -18.0, 1.0, 0.0],
-			[W + "townhouse.glb", -2.8, -18.4, 1.0, 0.0], [W + "townhouse.glb", 1.6, -18.0, 1.0, 0.0], [W + "townhouse.glb", 6.0, -18.4, 1.0, 0.0],
-			[W + "townhouse.glb", 10.4, -18.0, 1.0, 0.0], [W + "townhouse.glb", 14.8, -18.4, 1.0, 0.0],
-			[W + "townhouse.glb", -18.5, -10.0, 1.0, 90.0], [W + "townhouse.glb", -18.5, -4.0, 1.0, 90.0], [W + "townhouse.glb", 18.5, -10.0, 1.0, -90.0],
+			[W + "townhouse_d.glb", -16.0, -18.0, 1.0, 0.0], [W + "townhouse_b.glb", -11.6, -18.4, 1.0, 0.0], [W + "townhouse_c.glb", -7.2, -18.0, 1.0, 0.0],
+			[W + "townhouse.glb", -2.8, -18.4, 1.0, 0.0], [W + "townhouse_d.glb", 1.6, -18.0, 1.0, 0.0], [W + "townhouse_b.glb", 6.0, -18.4, 1.0, 0.0],
+			[W + "townhouse_c.glb", 10.4, -18.0, 1.0, 0.0], [W + "townhouse.glb", 14.8, -18.4, 1.0, 0.0],
+			[W + "townhouse_d.glb", -18.5, -10.0, 1.0, 90.0], [W + "townhouse_b.glb", -18.5, -4.0, 1.0, 90.0], [W + "townhouse_c.glb", 18.5, -10.0, 1.0, -90.0],
 			[W + "townhouse.glb", 18.5, -4.0, 1.0, -90.0], [W + "lamp.glb", -8.6, 8.2, 1.0, 0.0], [W + "lamp.glb", 15.0, 7.4, 1.0, 0.0],
 			[W + "planter_tree.glb", -12.0, 12.6, 1.0, 0.0], [W + "bench.glb", -5.4, 8.6, 1.0, 180.0],
 		],
@@ -119,7 +119,7 @@ static var THEMES := [
 		"ads_props": [[W + "bench.glb", 11.6, 7.8, 1.0, 180.0], [W + "planter_tree.glb", 13.0, 8.6, 0.9, 0.0]],
 	},
 	{
-		"id": "diner", "name": "Burger Diner",
+		"id": "diner", "join": true, "name": "Burger Diner",
 		"sky": Color("#e8a86c"), "grass": [Color("#b9874f"), Color("#c8955c")], "yard": "checker", "outside": "sand",
 		"scatter": [[W + "dry_tuft.glb", 0.8], [W + "pebbles.glb", 0.4]], "critter": W + "gull.glb", "critter_kind": "fly",
 		"clutter": [W + "cactus.glb", W + "rock.glb", W + "tree_palm.glb", W + "rock.glb"],

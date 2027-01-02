@@ -105,6 +105,8 @@ const TEX_AVG := {
 	"old_planks_02": Color(0.383, 0.332, 0.277),
 	"pine_bark": Color(0.402, 0.325, 0.252),
 	"wood_chip_path": Color(0.501, 0.357, 0.239),
+	"grey_roof_tiles_02": Color(0.471, 0.478, 0.471), "marble_01": Color(0.694, 0.616, 0.478),
+	"cobblestone_square": Color(0.510, 0.475, 0.404), "sand_01": Color(0.647, 0.584, 0.435),
 }
 
 ## Which real surface a Sculta material name stands for: [texture set, metres per tile, colour mode].
@@ -149,6 +151,11 @@ const SURFACES := {
 	"rock_red": ["concrete_floor_02", 1.1, "tint", true], "rock_ore": ["concrete_floor_02", 0.8, "tint", true], "brick_red": ["red_brick_03", 1.1, "tint", true],
 	"canvas_ochre": ["rough_linen", 0.7, "tint", true], "canvas_brown": ["rough_linen", 0.7, "tint", true], "sack_cloth": ["rough_linen", 0.25, "tint", true],
 	"plaster": ["painted_plaster_wall", 1.6, "tint", true], "roof_tile": ["corrugated_iron_02", 0.7, "tint", true], "millstone": ["concrete_floor_02", 0.6, "tint", true],
+	# models of assets/tools/town_models.py; v_*: several colours of one kind, kept in the vertex colours
+	"v_paint": ["painted_plaster_wall", 1.2, "tint", true], "v_canvas": ["rough_linen", 0.7, "tint", true], "v_brick": ["red_brick_03", 1.5, "tint", true],
+	"v_plaster": ["painted_plaster_wall", 2.2, "tint", true], "v_stone": ["concrete_floor_02", 1.0, "tint", true], "v_board": ["rough_wood", 1.1, "tint", true],
+	"oven_wall": ["red_brick_03", 0.9, "tint", true], "slate_roof": ["grey_roof_tiles_02", 2.3, "tint", true], "oak_top": ["oak_veneer_01", 0.8, "tint", true],
+	"marble_top": ["marble_01", 2.6, "tint", true], "palm_trunk": ["pine_bark", 0.5, "tint", true], "log_wood": ["pine_bark", 0.6, "tint", true],
 }
 
 ## Tint that turns a texture set's average colour into c, toned down from the old candy palette.
@@ -264,7 +271,6 @@ static func hdri(env: Environment, name: String, energy := 1.0, show := false, r
 ## Sculta scenery: Sculta file -> [real model, height in metres at scale 1, extra turn in degrees].
 const REAL_DIR := "res://assets/models/real/"
 const REAL := {
-	"planter_tree.glb": ["jacaranda_tree", 3.2, 60.0],
 	"rock.glb": ["boulder_01", 0.75, 0.0], "lamp.glb": ["street_lamp_01", 3.6, 0.0],
 	"bench.glb": ["painted_wooden_bench", 0.9, 0.0], "chicken.glb": ["chicken", 0.52, 180.0],
 	"car.glb": ["coupe", 1.2, 90.0], "van.glb": ["van", 2.05, 0.0],
@@ -336,8 +342,6 @@ static func real(name: String, height: float, turn := 0.0) -> Node3D:
 		_real_h[name] = [bb.size.y, bb.position.y]
 	for mi in meshes:
 		var m := mi as MeshInstance3D
-		if name == "jacaranda_tree":
-			m.lod_bias = 4.0  # the automatic lower detail levels drop leaves first
 		for i in m.mesh.get_surface_count():
 			var mat := m.mesh.surface_get_material(i) as BaseMaterial3D
 			if mat == null:
@@ -433,6 +437,10 @@ static func _convert(src: Material, opts: Dictionary) -> Material:
 			var lm := leaves()
 			cache[key] = lm
 			return lm
+		if sname.begins_with("decal_") or sname in ["case_glass", "pool_water", "v_matte", "v_gloss", "v_metal"]:
+			var xm := _special(sname)
+			cache[key] = xm
+			return xm
 		if SURFACES.has(sname) and s.albedo_texture == null:
 			var sp: Array = SURFACES[sname]
 			var o := {"local": true, "lite": not sname.contains("brick")}
@@ -492,6 +500,49 @@ static func _convert(src: Material, opts: Dictionary) -> Material:
 	if c.r > 0.93 and c.g > 0.93 and c.b > 0.93:
 		c = Color(0.93, 0.93, 0.94, c.a)
 	return toon(c, o)
+
+## Signs (a picture of the same name in assets/textures), display-case glass, still water and the plain paints that
+## keep their colour in the vertices. One of each for all models, so that they can be joined.
+static func _special(sname: String) -> StandardMaterial3D:
+	if cache.has("special|" + sname):
+		return cache["special|" + sname]
+	var m := StandardMaterial3D.new()
+	if sname.begins_with("decal_"):
+		m.albedo_texture = load(TEX_DIR + sname + ".png")
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		m.roughness = 0.5
+		if sname == "decal_town":
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.5
+	elif sname.begins_with("v_"):
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.metallic_specular = 0.5
+		m.roughness = {"v_matte": 0.82, "v_gloss": 0.34, "v_metal": 0.3}[sname]
+		# seen from above, pure metal only mirrors the dark half of the sky
+		m.metallic = 0.35 if sname == "v_metal" else 0.0
+		if sname == "v_matte":
+			m.albedo_texture = grain()
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3.ONE * 0.9
+	elif sname == "case_glass":
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(0.75, 0.85, 0.87, 0.14)
+		m.roughness = 0.04
+		m.metallic_specular = 0.9
+	else:
+		m.albedo_color = Color(0.035, 0.12, 0.13)
+		m.roughness = 0.05
+		m.metallic_specular = 0.9
+		m.normal_enabled = true
+		m.normal_texture = load(TEX_DIR + "water_normal.png")
+		m.normal_scale = 0.35
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3.ONE * 0.9
+	cache["special|" + sname] = m
+	return m
 
 static func floor_mat(center: Color, edge: Color, radius := 18.0, origin := Vector2.ZERO) -> ShaderMaterial:
 	var m := ShaderMaterial.new()

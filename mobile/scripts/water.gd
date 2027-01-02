@@ -24,6 +24,7 @@ var hidden := []       # per tube, per layer: true while the colour is still a "
 var mystery := false   # every third level hides the colours under the top one
 var title_lbl: Label
 var stand: Node3D
+var liquids := {}
 
 func _ready() -> void:
 	lvl = int(load_json(SAVE).get("lvl", 1))
@@ -144,7 +145,22 @@ func _build_stand() -> void:
 		_board(Vector3(w, 0.16, DEPTH), Vector3(0, up * STEP.y + 0.08, z), top)
 		if up > 0:
 			_board(Vector3(w - 0.16, up * STEP.y, DEPTH - 0.12), Vector3(0, up * STEP.y / 2.0, z - 0.02), side)
+	if Look.realistic:
+		_shelf(rows, w, side)
 	Look.contact_shadow(stand, Vector2(w * 1.35, (rows * DEPTH) * 1.7), 0.6, 0.0)
+
+## A shelf on the wall above the tubes, with a few real things on it.
+func _shelf(rows: int, w: float, m: Material) -> void:
+	var y := rows * STEP.y + 0.1 + (rows - 1) * 0.12
+	var z := WALL_Z + 0.45
+	_board(Vector3(w + 1.6, 0.12, 0.9), Vector3(0, y, z), m)
+	for x in [-w * 0.36, w * 0.36]:
+		_board(Vector3(0.1, 0.34, 0.6), Vector3(x, y - 0.22, z - 0.1), m)
+	var things := [["potted_plant", 0.94, -0.43, 20.0], ["brass_pot", 0.62, -0.19, 40.0], ["books", 0.72, 0.13, 0.0], ["vase", 0.8, 0.43, 0.0]]
+	for t in things:
+		var n := Look.real(t[0], t[1], t[3])
+		n.position = Vector3(t[2] * w, y + 0.06, z + 0.05)
+		stand.add_child(n)
 
 func _board(size: Vector3, at: Vector3, m: Material) -> void:
 	var mi := MeshInstance3D.new()
@@ -190,12 +206,7 @@ func _build() -> void:
 		var liquid := []
 		for j in CAP:
 			var m := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.34
-			cm.bottom_radius = 0.34
-			cm.height = LAYER
-			cm.radial_segments = 24
-			m.mesh = cm
+			m.mesh = _portion(j == 0)
 			m.position.y = 0.08 + LAYER * (j + 0.5)
 			holder.add_child(m)
 			liquid.append(m)
@@ -215,7 +226,7 @@ func _build() -> void:
 		ck.bottom_radius = 0.25
 		ck.height = 0.3
 		cork.mesh = ck
-		cork.material_override = Look.toon(Color("#c98d58"), {"spec": 0.1})
+		cork.material_override = Look.surface("wood_chip_path", 0.7, {"local": true, "tint": Color(1.35, 1.25, 1.15)}) if Look.realistic else Look.toon(Color("#c98d58"), {"spec": 0.1})
 		cork.position.y = 0.08 + LAYER * CAP + 0.22
 		cork.visible = false
 		holder.add_child(cork)
@@ -237,15 +248,60 @@ func _paint(i: int) -> void:
 		var hid: bool = j < h.size() and h[j]
 		(m.get_child(0) as Label3D).visible = hid and j < t.size()
 		if j < t.size():
-			m.material_override = _liquid(Color("#5a6273") if hid else COLS[t[j]])
+			var up_hid: bool = j + 1 < h.size() and h[j + 1]
+			var joined: bool = j + 1 < t.size() and (hid and up_hid or not hid and not up_hid and t[j + 1] == t[j])
+			m.material_override = _liquid(Color("#5a6273") if hid else COLS[t[j]], joined)
 	nodes[i].cork.visible = _full(t)
 
-func _liquid(c: Color) -> Material:
+## joined: the portion above has the same colour.
+func _liquid(c: Color, joined := false) -> Material:
 	if Look.realistic:
-		# coloured water: deep, glossy, a little light coming through from behind
-		var d := Color.from_hsv(c.h, minf(c.s * 1.15, 0.97), c.v * 0.7)
-		return Look.pbr(d, {"spec": 0.8, "grain": false, "emission": d, "emission_energy": 0.22})
+		var key := [c, joined]
+		if not liquids.has(key):
+			var m := ShaderMaterial.new()
+			m.shader = preload("res://scripts/liquid.gdshader")
+			m.set_shader_parameter("color", Color.from_hsv(c.h, minf(c.s * 1.12, 0.96), c.v * 0.95))
+			m.set_shader_parameter("line", 0.0 if joined else 1.0)
+			liquids[key] = m
+		return liquids[key]
 	return Look.toon(c, {"spec": 0.8, "gloss": 40.0, "rim": 0.35, "rim_color": c.lightened(0.6), "band_lo": -0.4, "band_hi": 0.4})
+
+static var portions := {}
+## One portion of water; the lowest one fills the round bottom of the tube.
+static func _portion(bottom: bool) -> Mesh:
+	if portions.has(bottom):
+		return portions[bottom]
+	var prof := [] # radius, height
+	var h := LAYER / 2.0
+	if bottom:
+		for i in 7:
+			var a := i * PI / 12.0
+			prof.append(Vector2(0.345 * sin(a), -h + 0.2 - 0.24 * cos(a)))
+	else:
+		prof = [Vector2(0.345, -h)]
+	prof.append(Vector2(0.345, h))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 32
+	var ring := func(p: Vector2, k: int, nr: Vector2) -> void:
+		var t := TAU * k / n
+		st.set_normal(Vector3(cos(t) * nr.x, nr.y, sin(t) * nr.x).normalized())
+		st.add_vertex(Vector3(cos(t) * p.x, p.y, sin(t) * p.x))
+	for i in prof.size() - 1:
+		var a: Vector2 = prof[i]
+		var b: Vector2 = prof[i + 1]
+		var na := Vector2(a.x, (a.y + h - 0.2) * 1.4 if bottom and a.y < -h + 0.2 else 0.0)
+		var nb := Vector2(b.x, (b.y + h - 0.2) * 1.4 if bottom and b.y < -h + 0.2 else 0.0)
+		if na.x < 0.001:
+			na = Vector2(0.001, -1.0)
+		for k in n:
+			for v in [[a, k, na], [b, k, nb], [b, k + 1, nb], [a, k, na], [b, k + 1, nb], [a, k + 1, na]]:
+				ring.call(v[0], v[1], v[2])
+	for k in n: # the surface
+		for v in [[Vector2(0, h), 0], [Vector2(0.345, h), k + 1], [Vector2(0.345, h), k]]:
+			ring.call(v[0], v[1], Vector2(0, 1))
+	portions[bottom] = st.commit()
+	return portions[bottom]
 
 func _full(t: Array) -> bool:
 	return t.size() == CAP and t.all(func(c): return c == t[0])
