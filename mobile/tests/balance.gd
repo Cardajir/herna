@@ -40,7 +40,7 @@ func _initialize() -> void:
 		if log_t >= 20.0:
 			log_t = 0.0
 			print("  t=%3d served=%d cash=%d pile=%d stack=%d raw=%d table=%d pos=(%.1f,%.1f) mode=%s joy=%s" % [int(main.TIME - main.t_left), main.served, int(main.cash), main.pile_amount, main.player.stack.size(), main.prods[0].pile.size(), main.table_stack.size(), main.player.x, main.player.z, mode, main.joy])
-	print("GOALS lvl=%d t=%d/%d stars=%d won=%d %s" % [lvl, int(main.TIME - main.t_left), int(main.TIME), main.stars_now(), main.life.stars_won, main.life.goals.map(func(q): return "%s %d/%d" % [q.type, main.life.have(q), q.n])])
+	print("GOALS lvl=%d t=%d/%d stars=%d won=%d %s" % [lvl, int(main.TIME - main.t_left), int(main.PAR), main.stars_now() if main.finished else 0, main.life.stars_won, main.life.goals.map(func(q): return "%s %d/%d" % [q.type, main.life.have(q), q.n])])
 	print("RESULT lvl=%d state=%s served=%d/%d time_left=%.0f bought=%s reps=%s" % [lvl, main.state, main.served, main.GOAL, main.t_left, main.bought.keys(), main.reps.map(func(r): return "%s:%d" % [r.id, r.lv])])
 	print("INFO lvl=%d met=%s earned=%d/%.1f lost=%d done=%s rule=%s orders=%d" % [lvl, met, int(main.earned), main.earned / main.pay_mul, main.life.lost, main.life.done, main.life.twist.get("id", "-"), main.life.done.order])
 	quit(0)

@@ -1,6 +1,6 @@
 ## Farm Rush (mobile). Walk with a floating joystick, goods stack on your back at the fields or
 ## machines, customers buy at the counter, grab the cash and spend it on pads.
-## Every level has three goals (scripts/farm_life.gd). The clock never ends a level, it only decides the stars.
+## Every level has three goals (scripts/farm_life.gd). The clock decides the stars, and when it runs out the level starts over.
 extends Node3D
 
 const FONT := preload("res://assets/fonts/Rubik-ExtraBold.ttf")
@@ -36,7 +36,8 @@ var lvl := 1
 var theme: Dictionary
 var cost_mul := 1.0
 var pay_mul := 1.0
-var TIME := 300.0
+var PAR := 300.0  # three stars up to here
+var TIME := 450.0 # the level is lost after this
 var GOAL := 90
 var kinds: Array = []
 var tiles: Array = []
@@ -108,6 +109,8 @@ var ui: CanvasLayer
 var cash_lbl: Label
 var clock_lbl: Label
 var clock_panel: PanelContainer
+var clock_stars: Array = []
+var stars_shown := 4
 var hint_lbl: Label
 var joy_base: Panel
 var joy_knob: Panel
@@ -131,12 +134,13 @@ func _ready() -> void:
 	seen = pick[1]
 	cost_mul = FarmData.cost_for(lvl)
 	pay_mul = FarmData.pay_for(lvl)
-	TIME = FarmData.time_for(lvl) * (1.2 if theme.has("work_goal") else 1.0)     # working and processing take longer
+	PAR = FarmData.time_for(lvl) * (1.2 if theme.has("work_goal") else 1.0)     # working and processing take longer
 	GOAL = FarmData.goal_for(lvl)
 	life = preload("res://scripts/farm_life.gd").new()
 	life.g = self
 	add_child(life)
 	life.load_progress(prog)
+	TIME = PAR * (FarmData.LIMIT + FarmData.MERCY * life.tries)
 	life.setup()
 	_setup_economy()
 	work = preload("res://scripts/farm_work.gd").new()
@@ -299,6 +303,8 @@ func _restore() -> void:
 	served = int(s.get("served", 0))
 	if s.has("t_left"):
 		t_left = float(s.t_left)
+		if not s.has("limit"):     # saved when the clock showed the three star time and a level could not be lost
+			t_left = maxf(t_left + TIME - PAR, 90.0)
 	for id in s.get("bought", []):
 		bought[id] = true
 	var partial: Dictionary = s.get("partial", {})
@@ -324,7 +330,7 @@ func _persist() -> void:
 	for r in reps:
 		rl[r.id] = r.lv
 		rleft[r.id] = r.left if r.left < r.cost else 0
-	_save_json(SAVE_PATH, {"ver": 2, "lvl": lvl, "theme": theme.id, "cash": cash, "earned": earned, "served": served, "t_left": t_left,
+	_save_json(SAVE_PATH, {"ver": 2, "lvl": lvl, "theme": theme.id, "cash": cash, "earned": earned, "served": served, "t_left": t_left, "limit": true,
 		"bought": bought.keys(), "partial": partial, "rep": rl, "rep_left": rleft, "life": life.save_state(), "raw": work.save_state()})
 
 func _notification(what: int) -> void:
@@ -1574,8 +1580,11 @@ func _step(dt: float) -> void:
 	_show_clock()
 	if t_left > 0.0 and t_left < 60.0:
 		clock_lbl.add_theme_color_override("font_color", RED if fmod(time, 1.0) < 0.6 else TEXT)
-	elif t_left <= 0.0 and t_left + dt > 0.0:
-		_time_over()
+	elif t_left <= 0.0:
+		_level_lost()
+		return
+	if stars_now() < stars_shown:
+		_star_gone()
 	# produce
 	for ki in kinds.size():
 		var k: Dictionary = kinds[ki]
@@ -2210,7 +2219,15 @@ func _build_ui() -> void:
 	clock_panel = _chip()
 	var clock_box := VBoxContainer.new()
 	clock_box.add_theme_constant_override("separation", -6)
-	clock_box.add_child(_label("Time", 18, MUTED, false))
+	var star_row := HBoxContainer.new()
+	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	star_row.add_theme_constant_override("separation", 3)
+	star_row.custom_minimum_size = Vector2(0, 25)
+	for i in 3:
+		var s: Control = life._star(20)
+		clock_stars.append(s)
+		star_row.add_child(s)
+	clock_box.add_child(star_row)
 	clock_lbl = _label("0:00", 34)
 	clock_box.add_child(clock_lbl)
 	clock_panel.add_child(clock_box)
@@ -2257,6 +2274,7 @@ func _build_ui() -> void:
 	full_lbl = _tag("Counter full", RED)
 	root.add_child(full_lbl)
 	_show_cash()
+	_star_gone()
 
 ## A small coloured pill that floats over the world (Full, Counter full).
 func _tag(text: String, c: Color) -> Control:
@@ -2296,18 +2314,22 @@ func _update_goal() -> void:
 	_show_clock()
 	life.refresh()
 
-## Counts down to zero, then up: extra time costs stars, never the level.
 func _show_clock() -> void:
-	var t := absi(int(t_left))
-	clock_lbl.text = ("+%d:%02d" if t_left < 0.0 else "%d:%02d") % [t / 60, t % 60]
+	var t := ceili(maxf(0.0, t_left))
+	clock_lbl.text = "%d:%02d" % [t / 60, t % 60]
 
-func _time_over() -> void:
-	clock_lbl.add_theme_color_override("font_color", MUTED)
-	Sfx.play("lose")
-	_hint("Time is up. Keep going, you just get fewer stars", 5.0)
+## The stars over the clock show what the level is worth if it ends now.
+func _star_gone() -> void:
+	stars_shown = stars_now()
+	for i in 3:
+		clock_stars[i].modulate = Color.WHITE if i < stars_shown else Color(0.3, 0.32, 0.42)
+	if state == "play":
+		Sfx.play("pay", 0.6)
+		_hint("%d star%s left. Hurry up!" % [stars_shown, "" if stars_shown == 1 else "s"], 3.0)
 
 func stars_now() -> int:
-	return 3 if t_left > 0.0 else (2 if t_left > -TIME * 0.5 else 1)
+	var used := TIME - t_left
+	return 3 if used <= PAR else (2 if used <= PAR * FarmData.TWO_STARS else 1)
 
 func _float_text(world: Vector3, text: String, c: Color, size := 30) -> void:
 	var l := _label(text, size, c, true, true)
@@ -2414,10 +2436,19 @@ func _show_card(kind: String, info := {}) -> void:
 		"ready":
 			cap = "Level %d" % lvl
 			title = theme.name
-			body = "Meet all the goals. Finish before the clock runs out for 3 stars."
+			body = "Meet all the goals before the clock runs out. The faster you are, the more stars you get."
 			for q in life.goals:
 				stats.append([life.goal_text(q), life.goal_num(q).replace("/", " / ")])
+			if life.tries > 0 and served == 0:
+				body = "Another try, this time with %d seconds more." % int(PAR * FarmData.MERCY * life.tries)
 			btn = "Play" if served == 0 else "Continue"
+		"lose":
+			cap = "Level %d" % lvl
+			title = "Out of time"
+			body = "The level starts again. Your upgrades and stars stay with you, and you get a little more time."
+			for q in life.goals:
+				stats.append([life.goal_text(q), life.goal_num(q).replace("/", " / ")])
+			btn = "Try again"
 		"win":
 			cap = "Level %d complete" % lvl
 			title = "Well done!"
@@ -2470,7 +2501,7 @@ func _show_card(kind: String, info := {}) -> void:
 		Sfx.play("click")
 		life.show_perks(func() -> void: grow.text = "Grow your farm   %d" % life.stars))
 	vb.add_child(grow)
-	if kind == "ready" and lvl >= FarmData.MAP_FROM and served == 0 and nbuy() == 0:
+	if lvl >= FarmData.MAP_FROM and (kind == "lose" or (kind == "ready" and served == 0 and nbuy() == 0)):
 		var other := UI.button("Choose another business", UI.TILE, TEXT, 88)
 		other.pressed.connect(func() -> void:
 			Sfx.play("click")
@@ -2522,7 +2553,7 @@ func _on_card_button(kind: String) -> void:
 
 ## The player picked a business on the map: it becomes the next level (or this one, when nothing is sold yet).
 func _go_to(id: String) -> void:
-	if state != "end":
+	if not finished:
 		came_from = seen.filter(func(s): return s != theme.id or life.rank(s) > 0)
 		if id == theme.id: # stay here
 			Loader.again()
@@ -2536,8 +2567,26 @@ func _go_to(id: String) -> void:
 	finished = true # nothing of this level is saved any more
 	Loader.again()
 
+## The clock ran out: this level starts from the beginning, upgrades and stars stay.
+func _level_lost() -> void:
+	t_left = 0.0
+	_show_clock()
+	state = "end"
+	_release_joy()
+	life.level_over()
+	_set_anim(player, "idle")
+	Sfx.run(0.0)
+	Sfx.play("lose")
+	_buzz(60)
+	life.tries = mini(life.tries + 1, FarmData.MERCY_MAX)
+	life.save_progress(lvl)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	_show_card("lose")
+
 func _level_done() -> void:
 	finished = true
+	life.tries = 0
 	state = "end"
 	_release_joy()
 	life.level_over()

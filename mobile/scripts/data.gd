@@ -390,6 +390,14 @@ static func goal_for(lvl: int) -> int:
 	var early := 100.0 * pow(1.27, mini(lvl, 4) - 1) * pow(1.12, clampi(lvl - 4, 0, 2))
 	return int(round(early / 5.0)) * 5 + 5 * clampi(lvl - 6, 0, 6)
 
+## A level is lost when LIMIT times the three star time is over. Every lost try of the same level makes the next one
+## MERCY longer, so nobody stays stuck for good.
+const LIMIT := 1.5
+const TWO_STARS := 1.25
+const MERCY := 0.12
+const MERCY_MAX := 5
+
+## The three star time of a level.
 static func time_for(lvl: int) -> float:
 	return 240.0 + 20.0 * min(lvl - 1, 6)
 
@@ -444,7 +452,7 @@ static func _goal(id: String, lvl: int, by_hand: bool) -> Dictionary:
 		"streak": return {"type": "streak", "n": _round5(crowd * (0.25 if by_hand else 0.65))}
 		"earn": return {"type": "earn", "n": int(round(crowd * 34.0 * pay_for(lvl) / 100.0)) * 100}
 		"sell1": return {"type": "sell", "k": 1, "n": _round5(crowd * 0.8)}
-		"sell2": return {"type": "sell", "k": 2, "n": _round5(crowd * 0.45)}
+		"sell2": return {"type": "sell", "k": 2, "n": _round5(crowd * 0.38)}
 		"order": return {"type": "order", "n": mini(2 + lvl / 2, 6)}
 		"express": return {"type": "express", "n": mini(3 + lvl / 5, 6)}
 		"make": return {"type": "make", "n": mini(8 + lvl * 3 / 4, 18)}

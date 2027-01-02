@@ -25,6 +25,7 @@ var moods: Array = []   # a bar over each customer who is losing patience
 var stars := 0          # in the bank
 var stars_won := 0      # earned in this level, for the win card
 var perks := {}
+var tries := 0          # how many times this level has been lost
 var ranks := {}         # business: how many times it has been finished
 
 # the order on the road: st = "in" | "wait" | "out"
@@ -69,6 +70,7 @@ func load_progress(prog: Dictionary) -> void:
 			perks[d.id] = clampi(int(p.get(d.id, 0)), 0, FarmData.PERK_MAX)
 
 	ranks = FarmData.ranks_from(prog, g.seen)
+	tries = clampi(int(prog.get("tries", 0)), 0, FarmData.MERCY_MAX)
 
 func rank(id: String) -> int:
 	return int(ranks.get(id, 0))
@@ -80,7 +82,7 @@ func perk(id: String) -> int:
 	return int(perks.get(id, 0))
 
 func save_progress(lvl: int) -> void:
-	g._save_json(g.PROG_PATH, {"lvl": lvl, "stars": stars, "perks": perks, "ranks": ranks, "theme": g.seen.back(), "seen": g.seen})
+	g._save_json(g.PROG_PATH, {"lvl": lvl, "stars": stars, "perks": perks, "ranks": ranks, "tries": tries, "theme": g.seen.back(), "seen": g.seen})
 
 func add_stars(n: int) -> void:
 	stars += n
