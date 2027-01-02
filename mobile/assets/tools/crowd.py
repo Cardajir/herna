@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/tmp/tools')
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from rb import *
 from PIL import ImageFilter
 import json
@@ -29,7 +29,7 @@ def mil(m,im):
     t={'body':[.86,.84,.64],'helmet':[.70,.72,.50],'equipment':[.58,.55,.40]}.get(m,[1,1,1])
     c=np.clip((l-.45)*1.25+.40,0,1)*np.array(t,np.float32)
     return Image.fromarray((np.clip(np.dstack([c,a[...,3]]),0,1)*255).astype(np.uint8))
-def rifle(tris=170):
+def rifle(tris=380):
     bpy.ops.import_scene.gltf(filepath='/tmp/ph/bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf')
     obs=[o for o in bpy.context.selected_objects if o.type=='MESH']
     V=[];F=[]
@@ -49,7 +49,8 @@ def bake(name,path,tris,src,step,drop,paint,pose,half,gun=False,extra=None):
     global MAIN
     s=anim(src); fr=list(range(0,len(s)-1,step))
     td=path+'/Textures'; ob,rest,par=avatar(f'{path}/Export/{path.split("/")[-1]}.fbx',td,tris); MAIN=ob.name
-    A=atlas(ob,td,drop,half,paint)
+    has=[m.name.split('_')[-1] for m in ob.data.materials]; slots=[m for m in ['body','head','helmet','opacity','equipment'] if m in has and m not in drop]
+    A=atlas(ob,td,drop,half,paint); A=shade(A,bake_ao(ob,A.size),.75); sheet(slots,td,'normal',half//2,(128,128,255)).save(f'/tmp/out/crowd/{name}_n.png')
     decimate(ob,tris); ob.data.calc_loop_triangles()
     co=np.array([v.co[:] for v in ob.data.vertices]); w=weights(ob); M=retarget(s,rest,par)
     tri=np.array([t.vertices[:] for t in ob.data.loop_triangles]); lp=np.array([t.loops[:] for t in ob.data.loop_triangles])
@@ -65,6 +66,9 @@ def bake(name,path,tris,src,step,drop,paint,pose,half,gun=False,extra=None):
     A.save(f'/tmp/out/crowd/{name}.png'); img=bpy.data.images.load(f'/tmp/out/crowd/{name}.png')
     nt=mats.node_tree; t=nt.nodes.new('ShaderNodeTexImage'); t.image=img
     bs=[n for n in nt.nodes if n.type=='BSDF_PRINCIPLED'][0]; nt.links.new(t.outputs[0],bs.inputs['Base Color']); bs.inputs['Roughness'].default_value=.85
+    if name=='zombie_boss':  # the small ones are many: folds only as baked shadows, no normal map to pay for
+      tn=nt.nodes.new('ShaderNodeTexImage'); tn.image=bpy.data.images.load(f'/tmp/out/crowd/{name}_n.png'); tn.image.colorspace_settings.name='Non-Color'
+      nm=nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(tn.outputs[0],nm.inputs['Color']); nt.links.new(nm.outputs[0],bs.inputs['Normal'])
     made=[]
     for i,f in enumerate(fr):
         m={k:v.copy() for k,v in M[f].items()}
@@ -76,7 +80,7 @@ def bake(name,path,tris,src,step,drop,paint,pose,half,gun=False,extra=None):
             c=np.outer(gc[:,L]*sg,fwd)+np.outer(gc[:,q],upv)*np.sign(GUP)+np.outer(gc[:,u],side)
             gv=c*1.05+(rh*.45+lh*.55)+np.array([0,0,.03])
             T=np.r_[tri,gt+len(v)]; v=np.r_[v,gv]
-            wood=(gc[gt].mean(1)[:,L]*sg<.1); gU=np.zeros((len(gt),3,2)); gU[...]= [5/(half*2),1-5/(half*2)]; gU[wood]=[1-5/(half*2),1-5/(half*2)]
+            wood=(gc[gt].mean(1)[:,L]*sg<.1); gU=np.zeros((len(gt),3,2)); gU[...]= [5/(half*2),1-5/A.height]; gU[wood]=[1-5/(half*2),1-5/A.height]
             U=np.r_[uv,gU]
         me=bpy.data.meshes.new(f'f{i:02d}'); me.from_pydata(v.tolist(),[],T.tolist()); lay=me.uv_layers.new(name='uv')
         lay.data.foreach_set('uv',U.reshape(-1)); me.materials.append(mats)
@@ -104,5 +108,5 @@ if __name__=='__main__':
     'zombie_a':lambda:bake('zombie_a',AV+'Adults/Male_Adult_09',900,S+'m_walk_drunk.max.fbx',4,('opacity',),lambda m,i:zombie(m,i,1),z_reach(.15,-.1),512),
     'zombie_b':lambda:bake('zombie_b',AV+'Adults/Male_Adult_08',900,S+'m_walk_bruised.max.fbx',3,('opacity',),lambda m,i:zombie(m,i,11),z_reach(-.05,.2),512),
     'zombie_c':lambda:bake('zombie_c',AV+'Adults/Male_Adult_06',900,S+'m_walk_drunk.max.fbx',4,('opacity',),lambda m,i:zombie(m,i,21),z_reach(.3,.25),512),
-    'zombie_boss':lambda:bake('zombie_boss',AV+'Adults/Male_Adult_11',2600,S+'m_walk_drunk.max.fbx',3,('opacity',),lambda m,i:zombie(m,i,33),z_reach(.1,.1),512)}
+    'zombie_boss':lambda:bake('zombie_boss',AV+'Adults/Male_Adult_11',4500,S+'m_walk_drunk.max.fbx',3,('opacity',),lambda m,i:zombie(m,i,33),z_reach(.1,.1),512)}
     for k in want or J: J[k]()

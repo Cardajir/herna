@@ -1250,7 +1250,7 @@ func _make_char(path: String, s := 1.0, skin := "", hat := "") -> Dictionary:
 			mi.set_surface_override_material(0, mat)
 		if mat:
 			mat.metallic_specular = 0.3
-			mat.albedo_color = Color(1.12, 1.12, 1.12)
+			mat.albedo_color = Color(1.03, 1.03, 1.03)
 			if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 				# hair cards: cut out instead of blended, so they sort and cast shadows
 				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
