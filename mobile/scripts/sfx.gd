@@ -20,9 +20,23 @@ const CUES := {
 	"dig": {"files": ["dig"], "db": -8.0, "vary": 0.1},
 	"reap": {"files": ["reap"], "db": -9.0, "vary": 0.1},
 	"splash": {"files": ["splash"], "db": -10.0, "vary": 0.1},
+	# Zombie Squad
+	"shot": {"files": ["shot_a", "shot_b", "shot_c", "shot_d"], "db": -17.0, "vary": 0.07},
+	"shotgun": {"files": ["shotgun"], "db": -13.0, "vary": 0.08},
+	"rail": {"files": ["rail"], "db": -14.0, "vary": 0.06},
+	"boom": {"files": ["boom_a", "boom_b", "boom_c"], "db": -6.0, "vary": 0.1},
+	"groan": {"files": ["groan_a", "groan_b", "groan_c", "groan_d", "groan_e"], "db": -15.0, "vary": 0.12},
+	"splat": {"files": ["splat_a", "splat_b", "splat_c", "splat_d", "splat_e"], "db": -14.0, "vary": 0.12},
+	"roar": {"files": ["roar_a", "roar_b"], "db": -5.0, "vary": 0.05},
+	"siren": {"files": ["siren"], "db": -14.0, "vary": 0.0},
+	"zap": {"files": ["zap"], "db": -14.0, "vary": 0.1},
+	"jet": {"files": ["jet"], "db": -5.0, "vary": 0.0},
+	"reload": {"files": ["reload"], "db": -8.0, "vary": 0.05},
+	"thunder": {"files": ["thunder"], "db": -10.0, "vary": 0.1},
+	"flame": {"files": ["flame"], "db": -19.0, "vary": 0.08},
 }
 ## Gaps (ms) so rapid repeats stay crisp instead of smearing into noise.
-const GAP := {"pick": 55, "drop": 60, "coin": 70, "cash": 85, "pay": 70, "register": 150}
+const GAP := {"pick": 55, "drop": 60, "coin": 70, "cash": 85, "pay": 70, "register": 150, "shot": 62, "shotgun": 110, "rail": 110, "boom": 70, "groan": 420, "splat": 65, "zap": 160, "flame": 620}
 
 var bank := {}
 var players: Array[AudioStreamPlayer] = []
@@ -37,7 +51,7 @@ func _ready() -> void:
 		for f in CUES[name].files:
 			list.append(load(S + f + ".ogg"))
 		bank[name] = list
-	for i in 14:
+	for i in 20:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		players.append(p)
