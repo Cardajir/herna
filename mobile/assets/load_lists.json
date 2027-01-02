@@ -68,7 +68,8 @@
 		"res://assets/textures/weathered_brown_planks_normal.jpg",
 		"res://assets/textures/weathered_brown_planks_rough.jpg",
 		"res://assets/textures/withered_grass_albedo.jpg",
-		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr"
+		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr",
+		"res://assets/icons/carrot.png"
 	],
 	"farm:deli": [
 		"res://assets/models/people/cust0.glb",
@@ -152,7 +153,8 @@
 		"res://assets/textures/weathered_brown_planks_albedo.jpg",
 		"res://assets/textures/weathered_brown_planks_normal.jpg",
 		"res://assets/textures/weathered_brown_planks_rough.jpg",
-		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr"
+		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr",
+		"res://assets/icons/ham.png"
 	],
 	"farm:diner": [
 		"res://assets/models/people/chef_chef.webp",
@@ -223,7 +225,8 @@
 		"res://assets/textures/sand_01_normal.jpg",
 		"res://assets/textures/sand_01_rough.jpg",
 		"res://assets/textures/van_diner.png",
-		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr"
+		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr",
+		"res://assets/icons/stew.png"
 	],
 	"farm:harbor": [
 		"res://assets/models/people/cust0.glb",
@@ -296,7 +299,8 @@
 		"res://assets/textures/skin_fisher.jpg",
 		"res://assets/textures/van_harbor.png",
 		"res://assets/textures/water_normal.png",
-		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr"
+		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr",
+		"res://assets/icons/fillet.png"
 	],
 	"farm:sawmill": [
 		"res://assets/models/people/cust0.glb",
@@ -366,7 +370,8 @@
 		"res://assets/textures/weathered_brown_planks_normal.jpg",
 		"res://assets/textures/weathered_brown_planks_rough.jpg",
 		"res://assets/textures/wood_chip_path_albedo.jpg",
-		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr"
+		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr",
+		"res://assets/icons/planks.png"
 	],
 	"farm:mine": [
 		"res://assets/models/people/cust0.glb",
@@ -436,7 +441,8 @@
 		"res://assets/textures/skin_digger.jpg",
 		"res://assets/textures/skin_miner.jpg",
 		"res://assets/textures/van_mine.png",
-		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr"
+		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr",
+		"res://assets/icons/bars.png"
 	],
 	"farm:mill": [
 		"res://assets/models/people/chef.glb",
@@ -511,7 +517,8 @@
 		"res://assets/textures/weathered_brown_planks_normal.jpg",
 		"res://assets/textures/weathered_brown_planks_rough.jpg",
 		"res://assets/textures/withered_grass_albedo.jpg",
-		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr"
+		"res://assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr",
+		"res://assets/icons/flour.png"
 	],
 	"squad": [
 		"res://assets/models/crowd/soldier_soldier.webp",

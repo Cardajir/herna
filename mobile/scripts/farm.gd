@@ -29,6 +29,7 @@ const SAVE_PATH := "user://farm_save.json"
 const PROG_PATH := "user://progress.json"
 const MAX_ITEMS := 160
 const BILL_MAX := 120
+const GRACE := 5 # the first customers of a level wait as long as it takes
 
 # ---------------------------------------------------------------- level
 var lvl := 1
@@ -142,6 +143,8 @@ func _ready() -> void:
 	work.g = self
 	add_child(work)
 	work.setup()
+	if life.rule("staff"):
+		R.hire.max = 2
 	_restore()
 	_build_env()
 	_build_ground()
@@ -243,7 +246,8 @@ func run_speed() -> float:
 	return (5.6 if has("boots") else 4.3) * (1.0 + 0.05 * life.perk("shoes"))
 
 func price_of(ki: int) -> int:
-	return int(round(kinds[ki].price * (1.0 + 0.25 * lv("shop")) * (1.0 + 0.06 * life.perk("fame")) * (1.0 + FarmData.RANK_PAY * life.rank(theme.id)) * (1.5 if life.rush() else 1.0)))
+	return int(round(kinds[ki].price * (1.0 + 0.25 * lv("shop")) * (1.0 + 0.06 * life.perk("fame")) * (1.0 + FarmData.RANK_PAY * life.rank(theme.id)) * (1.5 if life.rush() else 1.0)
+		* (1.2 if life.rule("slow") else (0.85 if life.rule("cheap") else 1.0))))
 
 func lanes() -> int:
 	return 2 if has("stall") else 1
@@ -255,7 +259,7 @@ func prod_on(ki: int) -> bool:
 	return zone_open.has(kinds[ki].zone)
 
 func grow_time(ki: int) -> float:
-	return kinds[ki].grow * pow(0.8, lv("p%d" % ki)) * pow(0.93, life.perk("water"))
+	return kinds[ki].grow * pow(0.8, lv("p%d" % ki)) * pow(0.93, life.perk("water")) * (1.25 if life.rule("slow") else 1.0)
 
 func helper_speed() -> float:
 	return 3.4 * (1.0 + 0.1 * life.perk("crew"))
@@ -1524,7 +1528,7 @@ func _qpos(i: int) -> Vector2:
 
 func _spawn_customer() -> void:
 	var vip := randf() < lv("ads") * 0.06 + (0.12 if has("zone_e") else 0.0)
-	var want := 1 + int(randf() * (1.6 + (1.0 if has("stall") else 0.0) + lv("ads") * 0.35 + FarmData.extra_want(lvl))) + (2 if vip else 0)
+	var want := 1 + int(randf() * (1.6 + (1.0 if has("stall") else 0.0) + lv("ads") * 0.35 + FarmData.extra_want(lvl) + (1.0 if life.rule("market") else 0.0))) + (2 if vip else 0)
 	var c := _make_char(theme.customers[randi() % theme.customers.size()], 1.12 if vip else 1.0)
 	c.vip = vip
 	c.want = want
@@ -1661,7 +1665,7 @@ func _step(dt: float) -> void:
 	var qmax := mini(14, 5 + lv("ads") * 2)
 	if spawn_t <= 0 and queued.size() < qmax:
 		_spawn_customer()
-		spawn_t = (1.0 + randf() * 0.6) * pow(0.86, lv("ads")) * (0.75 if has("zone_e") else 1.0) * (0.5 if life.rush() else 1.0)
+		spawn_t = (1.0 + randf() * 0.6) * pow(0.86, lv("ads")) * (0.75 if has("zone_e") else 1.0) * (0.5 if life.rush() else 1.0) * (0.7 if life.rule("market") else 1.0)
 	for i in queued.size():
 		var c: Dictionary = queued[i]
 		var q := _qpos(i)
@@ -1684,14 +1688,22 @@ func _step(dt: float) -> void:
 			var v := price_of(it.k)
 			c.bought += v
 			pile_amount += v
+			life.sold(it.k)
 			Sfx.play("coin", 0.9 + c.got * 0.1)
 		if c.got >= c.want or (c.got > 0 and c.wait > 2.5):
 			c.st = "leave"
 			c.leg = 0
 			served += 1
+			life.served_one()
 			Sfx.play("register", 1.0 + (0.12 if c.vip else 0.0))
 			_float_text(Vector3(c.x, 2.4 + c.got * 0.3, c.z), ("VIP +$%d" if c.vip else "+$%d") % c.bought, Color("#ffd23f") if c.vip else Color("#8cff7a"), 28 + mini(10, c.got * 3))
 			_update_goal()
+		elif c.got == 0 and served >= GRACE and c.wait > life.patience():
+			c.st = "leave"
+			c.leg = 0
+			Sfx.play("pay", 0.5)
+			_float_text(Vector3(c.x, 2.4, c.z), "Too slow!", RED, 30)
+			life.lost_one()
 	for i in range(customers.size() - 1, -1, -1):
 		var c: Dictionary = customers[i]
 		if c.st != "leave":
@@ -2355,6 +2367,22 @@ func _stars(n: int) -> Control:
 			c.draw_colored_polygon(pts, GOLD if i < n else UI.TRACK))
 	return c
 
+## The special rule of a level, on the start card.
+func _rule_row(t: Dictionary) -> Control:
+	var p := PanelContainer.new()
+	var st := _style(UI.TILE, 20, false)
+	st.border_color = GOLD
+	st.set_border_width_all(3)
+	p.add_theme_stylebox_override("panel", st)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	p.add_child(v)
+	for d in [["Today: " + t.name, 28, GOLD, true], [t.text, 22, TEXT, false]]:
+		var l := _label(d[0], d[1], d[2], d[3])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		v.add_child(l)
+	return p
+
 ## Bottom sheet for the start, win and lose screens.
 func _show_card(kind: String, info := {}) -> void:
 	if card:
@@ -2388,7 +2416,7 @@ func _show_card(kind: String, info := {}) -> void:
 			title = theme.name
 			body = "Meet all the goals. Finish before the clock runs out for 3 stars."
 			for q in life.goals:
-				stats.append([life.goal_text(q), "%d / %d" % [mini(life.have(q), q.n), q.n]])
+				stats.append([life.goal_text(q), life.goal_num(q).replace("/", " / ")])
 			btn = "Play" if served == 0 else "Continue"
 		"win":
 			cap = "Level %d complete" % lvl
@@ -2409,6 +2437,8 @@ func _show_card(kind: String, info := {}) -> void:
 		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bl.custom_minimum_size = Vector2(600, 0)
 		vb.add_child(bl)
+	if kind == "ready" and not life.twist.is_empty():
+		vb.add_child(_rule_row(life.twist))
 	var sr := GridContainer.new()
 	sr.columns = 2 if stats.size() == 4 else 3
 	sr.add_theme_constant_override("h_separation", 12)

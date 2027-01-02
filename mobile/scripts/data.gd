@@ -391,7 +391,7 @@ static func goal_for(lvl: int) -> int:
 	return int(round(early / 5.0)) * 5 + 5 * clampi(lvl - 6, 0, 6)
 
 static func time_for(lvl: int) -> float:
-	return 240.0 + 25.0 * min(lvl - 1, 7)
+	return 240.0 + 20.0 * min(lvl - 1, 6)
 
 ## How much more the goods earn than in level 1.
 static func pay_for(lvl: int) -> float:
@@ -406,30 +406,75 @@ static func cost_for(lvl: int) -> float:
 static func extra_want(lvl: int) -> int:
 	return mini(1, (lvl - 1) / 3)
 
-## The goals of a level: customers, delivery orders and one that keeps changing. The harbour and the sawmill ask
-## for raw goods the player has got by hand and for processed ones instead.
+## The goals of a level. The first three teach the game one thing at a time; from level 4 on the sets below take
+## turns, so two levels in a row never ask for the same thing. sell1 and sell2 name the goods of the west and north areas.
+## Businesses with work by hand swap the last goal for it: raw goods one time, processed ones the next.
+const GOAL_SETS := [
+	["sell1", "order", "streak"],
+	["serve", "birds", "make"],
+	["earn", "express", "upgrade"],
+	["streak", "rush", "order"],
+	["sell2", "make", "birds"],
+	["earn", "order", "streak"],
+	["serve", "express", "rush"],
+	["sell1", "upgrade", "make"],
+]
 static func goals_for(lvl: int, theme := {}) -> Array:
-	var out := [
-		{"type": "serve", "n": int(round(goal_for(lvl) * 0.6 / 5.0)) * 5},
-		{"type": "order", "n": mini(1 + (lvl + 1) / 2, 5)},
-	]
-	if theme.has("work_goal"):
-		out[0].n = int(round(goal_for(lvl) * 0.36 / 5.0)) * 5
-		out[1].n = mini(out[1].n, 3)
-		out.append({"type": "work", "n": mini(10 + lvl, 20)})
-		out.append({"type": "proc", "n": mini(20 + lvl * 3, 50)})
-		return out
+	var set: Array = []
 	match lvl:
-		1: out.append({"type": "areas", "n": 1})
-		2: out.append({"type": "birds", "n": 2})
-		3: out.append({"type": "helpers", "n": 3})
-		_:
-			match (lvl - 4) % 4:
-				0: out.append({"type": "make", "n": mini(8 + (lvl - 4) / 2, 14)})
-				1: out.append({"type": "birds", "n": 3})
-				2: out.append({"type": "areas", "n": 3})
-				3: out.append({"type": "make", "n": mini(8 + (lvl - 4) / 2, 14)})
+		1: set = ["serve", "order", "areas"]
+		2: set = ["serve", "birds", "upgrade"]
+		3: set = ["sell1", "order", "helpers"]
+		_: set = GOAL_SETS[(lvl - 4) % GOAL_SETS.size()].duplicate()
+	var by_hand: bool = theme.has("work_goal")
+	if by_hand:
+		set[2] = "work" if lvl % 2 == 0 else "proc"
+		if set[0] == "sell2":
+			set[0] = "sell1"     # two machines share one raw material there, and the first one is fed first
+	var out := []
+	for s in set:
+		out.append(_goal(s, lvl, by_hand))
 	return out
+
+static func _goal(id: String, lvl: int, by_hand: bool) -> Dictionary:
+	var few := 0.6 if by_hand else 1.0     # goods that are processed first come slower
+	var crowd := goal_for(lvl) * few
+	match id:
+		"serve": return {"type": "serve", "n": _round5(crowd * (0.65 if by_hand else 0.9))}
+		"streak": return {"type": "streak", "n": _round5(crowd * (0.25 if by_hand else 0.65))}
+		"earn": return {"type": "earn", "n": int(round(crowd * 34.0 * pay_for(lvl) / 100.0)) * 100}
+		"sell1": return {"type": "sell", "k": 1, "n": _round5(crowd * 0.8)}
+		"sell2": return {"type": "sell", "k": 2, "n": _round5(crowd * 0.45)}
+		"order": return {"type": "order", "n": mini(2 + lvl / 2, 6)}
+		"express": return {"type": "express", "n": mini(3 + lvl / 5, 6)}
+		"make": return {"type": "make", "n": mini(8 + lvl * 3 / 4, 18)}
+		"birds": return {"type": "birds", "n": mini(2 + lvl / 5, 4)}
+		"rush": return {"type": "rush", "n": _round5(mini(30 + lvl, 45) * few)}
+		"upgrade": return {"type": "upgrade", "k": 0 if lvl < 4 else 1, "n": 3 if lvl < 4 else mini(4 + lvl / 8, 6)}
+		"work": return {"type": "work", "n": mini(12 + lvl, 26)}
+		"proc": return {"type": "proc", "n": mini(50 + lvl * 5, 120)}
+		"areas": return {"type": "areas", "n": 1}
+	return {"type": "helpers", "n": 3}
+
+static func _round5(x: float) -> int:
+	return int(round(x / 5.0)) * 5
+
+## From level 4 on every level has its own rule. There are fewer rules than goal sets, so the pairs keep changing.
+const TWISTS := [
+	{"id": "crowd", "name": "Impatient crowd", "text": "Customers leave sooner when the counter is empty."},
+	{"id": "slow", "name": "Slow day", "text": "Goods take longer, but sell for 20% more."},
+	{"id": "bulk", "name": "Big orders", "text": "Orders are half again as big, and pay for it."},
+	{"id": "busy", "name": "Busy day", "text": "Something happens all the time."},
+	{"id": "staff", "name": "Short of hands", "text": "You can hire only 2 helpers."},
+	{"id": "market", "name": "Market day", "text": "More customers come, and they want more."},
+	{"id": "cheap", "name": "Price war", "text": "Everything sells for 15% less."},
+]
+static func twist_for(lvl: int) -> Dictionary:
+	return {} if lvl < 4 else TWISTS[(lvl - 4) % TWISTS.size()]
+
+## Seconds a customer stands at an empty counter before leaving. Nobody leaves in the first two levels.
+static func patience_for(lvl: int) -> float:
+	return INF if lvl < 3 else maxf(7.0, 14.0 - (lvl - 3) * 0.7)
 
 ## Lasting upgrades, bought with stars between levels. Every one has PERK_MAX steps.
 const PERK_MAX := 5
