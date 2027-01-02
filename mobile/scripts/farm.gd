@@ -520,7 +520,7 @@ func _yard_mat(zone_id := "core") -> Material:
 			"dirt":
 				return Look.ground("brown_mud_dry", 3.0, {"tint": theme.get("yard_tint", Color(1.05, 1.0, 0.95))})
 			"tiles":
-				return Look.ground("floor_tiles_06", 2.4, {"tint": Color(1.1, 1.05, 1.0) if zone_id == "core" else Color(0.95, 0.95, 0.95), "rough": 0.8})
+				return Look.ground("marble_01", 2.9, {"tint": Color(0.86, 0.87, 0.92) if zone_id == "core" else Color(0.74, 0.76, 0.82), "rough": 0.9, "macro": 0.1, "saturation": 0.75, "normal": 1.3})
 		return Look.ground("floor_tiles_06", 2.4, {"rough": 0.6}) if zone_id == "core" else Look.ground("asphalt_04", 3.0, {"tint": Color(0.7, 0.7, 0.72)})
 	if zone_id != "core":
 		if theme.yard == "tiles":
@@ -542,13 +542,13 @@ func _build_ground() -> void:
 	if Look.realistic:
 		match theme.outside:
 			"cobble":
-				outside.material_override = Look.ground("concrete_pavement", 3.0, {"macro": 0.5})
+				outside.material_override = Look.ground("cobblestone_square", 3.2, {"tint": Color(0.92, 0.92, 0.95), "macro": 0.5, "saturation": 0.8, "normal": 1.3})
 			"sea":
 				outside.material_override = _build_sea()
 			"canyon":
 				outside.material_override = Look.ground("brown_mud_dry", 4.5, {"tint": theme.outside_tint, "saturation": 0.95, "macro": 0.55})
 			"sand":
-				outside.material_override = Look.ground("brown_mud_dry", 4.0, {"tint": Color(1.45, 1.35, 1.15), "saturation": 0.8, "macro": 0.5})
+				outside.material_override = Look.ground("sand_01", 4.0, {"tint": Color(0.98, 0.84, 0.7), "macro": 0.5, "saturation": 0.9})
 			_:
 				outside.material_override = _farm_ground()
 	elif theme.outside == "cobble":
@@ -564,7 +564,7 @@ func _build_ground() -> void:
 	walk.mesh = wm
 	var wcol := {"farm": Color("#c9a46a"), "deli": Color("#a9a39a"), "diner": Color("#7d7469"), "harbor": Color("#8f8a80"), "sawmill": Color("#c9a46a")}
 	var walk_col: Color = theme.get("walk", wcol.get(theme.id, Color.GRAY))
-	walk.material_override = Look.ground("concrete_floor_02", 2.0, {"tint": Look.tint_for("concrete_floor_02", walk_col, 0.7)}) if Look.realistic else _world_mat(_noise_tex(walk_col, walk_col.lightened(0.08), 0.12, 128), 3.0)
+	walk.material_override = Look.ground("concrete_pavement", 2.2, {"tint": Look.tint_for("concrete_pavement", walk_col, 0.7), "macro": 0.3}) if Look.realistic else _world_mat(_noise_tex(walk_col, walk_col.lightened(0.08), 0.12, 128), 3.0)
 	walk.position = Vector3(1.0, -0.01, 5.6)
 	walk.visible = not _painted()
 	add_child(walk)
@@ -986,6 +986,12 @@ func _rebuild_fences(anim: bool) -> void:
 	else:
 		_join_fences(fence_round)
 
+## Houses, stalls and hedges that stand still are drawn together, one call per material. Only for the businesses
+## built of models that share their materials ("join" in data.gd); scanned models keep their own levels of detail.
+func _join_decor(list: Array) -> void:
+	if Look.realistic and theme.get("join", false):
+		Look.join(self, list.filter(func(d: Array) -> bool: return not Look.REAL.has(d[1].get_file())).map(func(d: Array) -> Node: return d[0]))
+
 func _join_fences(round: int) -> void:
 	if round == fence_round:
 		fence_joined = Look.join(self, fence_nodes.values())
@@ -1042,11 +1048,17 @@ func _open_zone(id: String, anim: bool) -> void:
 		var tw := create_tween()
 		tw.tween_interval(0.35)
 		tw.tween_property(zn.ground, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var placed := []
 	for i in zn.decor.size():
+		placed.append([zn.decor[i], theme.zones[id].decor[i][0]])
 		if anim:
 			_pop_in(zn.decor[i], 0.9 + i * 0.14)
 		else:
 			zn.decor[i].visible = true
+	if anim:
+		create_tween().tween_callback(_join_decor.bind(placed)).set_delay(1.8 + zn.decor.size() * 0.14)
+	else:
+		_join_decor(placed)
 	for ki in kinds.size():
 		var k: Dictionary = kinds[ki]
 		if k.zone != id:
@@ -1095,8 +1107,12 @@ func _build_world() -> void:
 	title.pixel_size = 0.006
 	title.position = Vector3(0, 2.05, 0.12)
 	sign.add_child(title)
+	var around := []
 	for d in theme.decor:
-		_float(_inst(d[0], Vector3(d[1], _level(d[1], d[2], d[0]), d[2]), d[3], d[4]), d[0])
+		var dn := _inst(d[0], Vector3(d[1], _level(d[1], d[2], d[0]), d[2]), d[3], d[4])
+		_float(dn, d[0])
+		around.append([dn, d[0]])
+	_join_decor(around)
 	# goods: one MultiMesh per mesh part, normalised to a common footprint
 	heights.clear()
 	for k in kinds:

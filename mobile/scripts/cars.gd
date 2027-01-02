@@ -92,32 +92,10 @@ func _lot() -> void:
 		m.position = d[0]
 		m.rotation_degrees.y = d[1]
 		add_child(m)
-	# exit barrier: a booth and an arm that lifts for every car
-	var booth := MeshInstance3D.new()
-	var bb := BoxMesh.new()
-	bb.size = Vector3(0.5, 0.8, 0.5)
-	booth.mesh = bb
-	booth.material_override = Look.surface("painted_plaster_wall", 1.0) if Look.realistic else mat(Color("#f2f4f8"), 0.5)
-	booth.position = Vector3(1.05, 0.4, ring + 1.3)
-	add_child(booth)
-	var roof := MeshInstance3D.new()
-	var rb := BoxMesh.new()
-	rb.size = Vector3(0.6, 0.06, 0.6)
-	roof.mesh = rb
-	roof.material_override = mat(Color("#3a3f45"), 0.4)
-	roof.position = Vector3(1.05, 0.85, ring + 1.3)
-	add_child(roof)
-	barrier = Node3D.new()
-	barrier.position = Vector3(0.8, 0.5, ring + 1.3)
-	add_child(barrier)
-	for i in 4:
-		var seg := MeshInstance3D.new()
-		var sb := BoxMesh.new()
-		sb.size = Vector3(0.3, 0.07, 0.07)
-		seg.mesh = sb
-		seg.material_override = mat(Color("#ef5350") if i % 2 == 0 else Color("#f4f6fa"), 0.4)
-		seg.position = Vector3(-0.15 - i * 0.3, 0, 0)
-		barrier.add_child(seg)
+	# exit barrier: an attendant's cabin and an arm that lifts for every car
+	inst(W + "gate_booth.glb", Vector3(1.28, 0.0, ring + 1.35), M * 0.9, 0.0)
+	inst(W + "gate_post.glb", Vector3(0.82, 0.0, ring + 1.4), M, 0.0)
+	barrier = inst(W + "gate_arm.glb", Vector3(0.82, 0.38, ring + 1.4), M, 0.0)
 	var asphalt := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(n + 0.4, 0.06, n + 0.4)
@@ -262,20 +240,24 @@ func _gen() -> void:
 	for i in cars.size():
 		var car: Dictionary = cars[i]
 		car.gone = false
-		var node: Node3D = (load("res://assets/models/real/coupe.glb") as PackedScene).instantiate()
+		var is_van := i % 4 == 2
+		var node := Node3D.new()
 		add_child(node)
+		var body: Node3D = (load("res://assets/models/real/%s.glb" % ("van" if is_van else "coupe")) as PackedScene).instantiate()
+		body.scale = Vector3.ONE * (0.66 if is_van else 1.0)
+		node.add_child(body)
 		var paint: Color = PAINTS[i % PAINTS.size()]
 		for mi in node.find_children("*", "MeshInstance3D", true, false):
 			var m := mi as MeshInstance3D
 			for k in m.mesh.get_surface_count():
-				m.set_surface_override_material(k, Look.car_mat(m.mesh.surface_get_material(k).resource_name, paint))
+				m.set_surface_override_material(k, _part_mat(m.mesh.surface_get_material(k).resource_name, paint))
 		Look.contact_shadow(node, Vector2(4.6, 2.7), 0.75)
 		var arrow := MeshInstance3D.new()
 		var am := PlaneMesh.new()
 		am.size = Vector2(1.7, 0.85)
 		arrow.mesh = am
 		arrow.material_override = _arrow_mat()
-		arrow.position = Vector3(0.12, 1.12, 0)
+		arrow.position = Vector3(0.35, 1.76, 0) if is_van else Vector3(0.12, 1.12, 0)
 		arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(arrow)
 		var cells := _cells_of(car)
@@ -289,6 +271,14 @@ func _gen() -> void:
 		tw.tween_interval(i * 0.03)
 		tw.tween_property(node, "scale", Vector3.ONE * 0.5, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_info()
+
+## The van has parts the coupe does not; without lettering its sign panel is simply painted.
+func _part_mat(part: String, paint: Color) -> Material:
+	match part:
+		"decal", "livery": return Look.car_mat("body", paint)
+		"amber": return Look.pbr(Color("#d9780f"), {"grain": false, "spec": 0.5})
+		"plate": return Look.pbr(Color("#dcdcd4"), {"grain": false})
+	return Look.car_mat(part, paint)
 
 func _arrow_mat() -> Material:
 	if not mats.has("arrow"):

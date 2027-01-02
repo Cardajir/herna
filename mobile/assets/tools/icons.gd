@@ -1,5 +1,5 @@
 # Renders the small pictures of goods for the order panel into assets/icons.
-# xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://assets/tools/icons.gd
+# xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://assets/tools/icons.gd [-- goods ...]
 extends SceneTree
 
 func _initialize() -> void:
@@ -26,6 +26,8 @@ func _initialize() -> void:
 	vp.add_child(cam)
 	for th in FarmData.THEMES:
 		for k in th.products:
+			if not OS.get_cmdline_user_args().is_empty() and not OS.get_cmdline_user_args().has(k.id):
+				continue
 			var n: Node3D = (load(k.item) as PackedScene).instantiate()
 			vp.add_child(n)
 			Look.stylize(n, {"band_lo": -0.25})
@@ -38,6 +40,8 @@ func _initialize() -> void:
 			await RenderingServer.frame_post_draw
 			var img := vp.get_texture().get_image()
 			img = img.get_region(img.get_used_rect())
+			if OS.has_environment("BIG"): # full size, for posters
+				img.save_png("%s/%s.png" % [OS.get_environment("BIG"), k.id])
 			var s := 128.0 / maxi(img.get_width(), img.get_height())
 			img.resize(int(img.get_width() * s), int(img.get_height() * s), Image.INTERPOLATE_LANCZOS)
 			img.save_png("res://assets/icons/%s.png" % k.id)

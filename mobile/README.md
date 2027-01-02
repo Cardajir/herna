@@ -34,7 +34,7 @@ xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --scri
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/place_shots.gd -- all             # repaints the pictures on the map (assets/places)
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/place_perf.gd -- mine            # draw calls, primitives and textures of one business
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 60 --script res://tests/perf_check.gd                    # rules that keep the web build smooth
-xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://assets/tools/icons.gd               # redraw the goods icons
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://assets/tools/icons.gd               # redraw the goods icons (`-- <name> ...` for some of them)
 godot --headless --fixed-fps 20 --path mobile --script res://tests/balance.gd -- 4 1 harbor                 # balance bot: level, pace, business
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/shots.gd -- 2 /tmp/shots      # quick look with every area open
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/games_test.gd -- /tmp/g   # play the other games
@@ -56,6 +56,9 @@ Models come from three places, all listed with their licences in `LICENSES.md`:
 - **The harbour and the sawmill**: `python3 assets/tools/work_models.py assets/models/world [name ...]`, with the same helpers as the farm; clothes come from
   `assets/tools/outfits.py`, the fir branches in the leaf atlas from `assets/tools/fir_atlas.py`. The poses with the rod and the axe are inverse kinematics on top of the idle clip (`scripts/work_pose.gd`).
 - **The mine and the mill**: `python3 assets/tools/mine_mill_models.py assets/models/world [name ...]`; the wheat in the leaf atlas comes from `assets/tools/wheat_atlas.py`.
+- **The market street and the diner** (and the gate of Car Out): `python3 assets/tools/town_models.py assets/models/world [name ...]`. Painted parts share a few materials
+  (`v_paint`, `v_metal`, `v_canvas` ..., see `Look`) and carry their colour in the vertex colours, so `"join": true` of a theme in `data.gd` can merge the scenery into few draw calls.
+  Signs and the bill are decals from `BIG=<dir> python3 assets/tools/town_signs.py assets`, where `<dir>` holds the full-size goods pictures that `icons.gd` writes with the same `BIG`.
 - **The delivery van** of the deli and the diner: `python3 assets/tools/van.py assets/models/real/van.glb assets/textures` (Blender `bpy`) builds the model and the lettering; paint per business is `van_paint` in `data.gd`.
 - **[Sculta](https://github.com/wrong-nebula/sculta)**: goods, crops, machines and the rest of the scenery, from `assets/sculta/gen_world.py`.
   Run `python3 assets/sculta/gen_world.py assets/models/world` (set `ONLY=<name>` to rebuild one model, `RENDER=1` for previews).
