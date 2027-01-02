@@ -46,7 +46,8 @@ static var THEMES := [
 		"sky": Color("#7fc3e8"), "grass": [Color("#3f8a2a"), Color("#58a13a")], "yard": "dirt", "outside": "grass",
 		"scatter": [[W + "grass_tuft.glb", 1.0], [W + "flowers.glb", 0.06]], "critter": W + "chicken.glb", "critter_kind": "walk",
 		"clutter": [W + "bush.glb", W + "rock.glb", W + "tree_round.glb", W + "bush.glb", W + "hay.glb"],
-		"player": P + "farmer.glb", "helper": P + "gardener.glb", "cashier": P + "farm_clerk.glb", "customers": people(6),
+		"player": P + "farmer.glb", "helper": P + "gardener.glb", "courier": [P + "waiter.glb", "skin_deckhand", ""], "crafter": [P + "waiter.glb", "skin_sawyer", "hat_straw"],
+		"cashier": P + "farm_clerk.glb", "customers": people(6),
 		"stall": W + "stall_farm.glb", "fence": W + "fence_farm.glb", "fence_len": 1.4,
 		"products": [
 			{"id": "tomato", "label": "Tomatoes", "price": 5, "grow": 1.5, "item": W + "crate_tomato.glb", "crop": W + "plant_tomato.glb"},
@@ -85,7 +86,8 @@ static var THEMES := [
 		"sky": Color("#93c3e2"), "grass": [Color("#6b665f"), Color("#7b756c")], "yard": "tiles", "outside": "cobble",
 		"scatter": [], "critter": W + "pigeon.glb", "critter_kind": "fly",
 		"clutter": [W + "planter_tree.glb", W + "bush.glb", W + "rock.glb", W + "bench.glb"],
-		"player": P + "grocer.glb", "helper": P + "waiter.glb", "cashier": P + "clerk.glb", "customers": people(6),
+		"player": P + "grocer.glb", "helper": P + "waiter.glb", "courier": [P + "gardener.glb", "", ""], "crafter": [P + "chef.glb", "", ""],
+		"cashier": P + "clerk.glb", "customers": people(6),
 		"stall": W + "counter_deli.glb", "fence": W + "fence_deli.glb", "fence_len": 1.4,
 		"products": [
 			{"id": "cheese", "label": "Cheese", "price": 6, "grow": 1.6, "item": W + "crate_cheese.glb", "machine": W + "fridge.glb"},
@@ -123,7 +125,8 @@ static var THEMES := [
 		"sky": Color("#e8a86c"), "grass": [Color("#b9874f"), Color("#c8955c")], "yard": "checker", "outside": "sand",
 		"scatter": [[W + "dry_tuft.glb", 0.8], [W + "pebbles.glb", 0.4]], "critter": W + "gull.glb", "critter_kind": "fly",
 		"clutter": [W + "cactus.glb", W + "rock.glb", W + "tree_palm.glb", W + "rock.glb"],
-		"player": P + "chef.glb", "helper": P + "waiter.glb", "cashier": P + "clerk.glb", "customers": people(6),
+		"player": P + "chef.glb", "helper": P + "waiter.glb", "courier": [P + "gardener.glb", "", ""], "crafter": [P + "waiter.glb", "skin_deckhand", ""],
+		"cashier": P + "clerk.glb", "customers": people(6),
 		"stall": W + "counter_diner.glb", "fence": W + "fence_diner.glb", "fence_len": 1.4,
 		"products": [
 			{"id": "burger", "label": "Burgers", "price": 8, "grow": 1.6, "item": W + "plate_burger.glb", "machine": W + "griddle.glb"},
@@ -159,6 +162,7 @@ static var THEMES := [
 		"clutter": [W + "rock.glb", W + "buoy.glb", W + "rock.glb", W + "rowboat.glb", W + "rock.glb"], "clutter_gap": 13.0,
 		"player": P + "gardener.glb", "player_skin": "skin_fisher", "player_hat": "hat_sou",
 		"helper": P + "waiter.glb", "helper_skin": "skin_deckhand", "worker": P + "waiter.glb", "worker_skin": "skin_deckhand", "worker_hat": "hat_sou",
+		"courier": [P + "gardener.glb", "", ""], "crafter": [P + "gardener.glb", "skin_lumber", "hat_sou"],
 		"cashier": P + "farm_clerk.glb", "customers": people(6),
 		"stall": W + "stall_harbor.glb", "fence": W + "fence_harbor.glb", "fence_len": 1.4,
 		"products": [
@@ -202,6 +206,7 @@ static var THEMES := [
 		"clutter": [W + "spruce.glb", W + "spruce_young.glb", W + "rock.glb", W + "spruce.glb", W + "big_stump.glb", W + "bush.glb"],
 		"player": P + "gardener.glb", "player_skin": "skin_lumber", "player_hat": "hat_hard",
 		"helper": P + "waiter.glb", "helper_skin": "skin_sawyer", "worker": P + "waiter.glb", "worker_skin": "skin_sawyer", "worker_hat": "hat_hard",
+		"courier": [P + "gardener.glb", "", ""], "crafter": [P + "gardener.glb", "skin_fisher", "hat_hard"],
 		"cashier": P + "farm_clerk.glb", "customers": people(6),
 		"stall": W + "stall_lumber.glb", "fence": W + "fence_lumber.glb", "fence_len": 1.4,
 		"products": [
@@ -242,6 +247,7 @@ static var THEMES := [
 		"clutter": [W + "canyon_boulder.glb", W + "ore_heap.glb", W + "canyon_boulder.glb", W + "quiver_tree.glb"], "clutter_gap": 12.0,
 		"player": P + "gardener.glb", "player_skin": "skin_miner", "player_hat": "hat_lamp",
 		"helper": P + "waiter.glb", "helper_skin": "skin_digger", "worker": P + "waiter.glb", "worker_skin": "skin_digger", "worker_hat": "hat_lamp",
+		"courier": [P + "gardener.glb", "", ""], "crafter": [P + "gardener.glb", "skin_lumber", "hat_lamp"],
 		"cashier": P + "farm_clerk.glb", "customers": people(6),
 		"stall": W + "stall_mine.glb", "fence": W + "fence_mine.glb", "fence_len": 1.4,
 		"products": [
@@ -280,6 +286,7 @@ static var THEMES := [
 		"clutter": [W + "round_bale.glb", W + "bush.glb", W + "round_bale.glb"], "clutter_gap": 26.0,
 		"player": P + "gardener.glb", "player_skin": "skin_miller", "player_hat": "hat_straw",
 		"helper": P + "chef.glb", "worker": P + "waiter.glb", "worker_skin": "skin_sawyer", "worker_hat": "hat_straw",
+		"courier": [P + "gardener.glb", "", ""], "crafter": [P + "waiter.glb", "skin_sawyer", "hat_straw"],
 		"cashier": P + "farm_clerk.glb", "customers": people(6),
 		"stall": W + "stall_mill.glb", "fence": W + "fence_farm.glb", "fence_len": 1.4,
 		"products": [
@@ -377,7 +384,10 @@ static func tree_defs() -> Array:
 		{"id": "zone_n", "cost": 160, "label": "Expand", "need": 4, "req": ["zone_w"], "kind": "zone"},
 		{"id": "stall", "cost": 100, "label": "2nd counter", "need": 5, "req": []},
 		{"id": "boots", "cost": 170, "label": "Run faster", "need": 5, "req": ["bag"]},
-		{"id": "cashier", "cost": 260, "label": "Cashier", "need": 6, "req": ["stall"]},
+		{"id": "cashier", "cost": 220, "label": "Cashier", "need": 5, "req": [], "kind": "hire"},
+		{"id": "cashier2", "cost": 380, "label": "2nd cashier", "need": 7, "req": ["stall", "cashier"], "kind": "hire"},
+		{"id": "courier", "cost": 800, "label": "Order helper", "need": 9, "req": ["zone_n"], "kind": "hire"},
+		{"id": "crafter", "cost": 1100, "label": "Workshop helper", "need": 11, "req": ["zone_e"], "kind": "hire"},
 		{"id": "zone_e", "cost": 200, "label": "Expand", "need": 6, "req": ["zone_n"], "kind": "zone"},
 	]
 

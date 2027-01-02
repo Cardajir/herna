@@ -62,7 +62,7 @@ var cam_t := Vector3(0, 0, -1)
 var sun: DirectionalLight3D
 var player: Dictionary
 var helpers: Array = []
-var cashier = null
+var crew: Node # cashiers, the order helper and the workshop helper
 var customers: Array = []
 var items: Array = []
 var table_stack: Array = []
@@ -147,6 +147,9 @@ func _ready() -> void:
 	work.g = self
 	add_child(work)
 	work.setup()
+	crew = preload("res://scripts/farm_crew.gd").new()
+	crew.g = self
+	add_child(crew)
 	if life.rule("staff"):
 		R.hire.max = 2
 	_restore()
@@ -915,7 +918,7 @@ func _clamp_pos(x: float, z: float) -> Vector2:
 		var z0 := r.position.y + (-0.5 if _open_beyond(r, "z0") else 0.5)
 		var z1 := r.end.y - 0.5
 		if id == "core":
-			z1 = DROP.y + 0.25
+			z1 = DROP.y + (0.0 if crew.any_staffed() else 0.25) # room for the cashier
 		var p := Vector2(clampf(x, x0, x1), clampf(z, z0, z1))
 		var d := p.distance_squared_to(Vector2(x, z))
 		if d < bd:
@@ -1449,7 +1452,7 @@ func _visible_tiles() -> Array:
 				ok = false
 		if not ok:
 			continue
-		if t.kind == "tree" and t.slot < 0:
+		if t.kind != "zone" and t.slot < 0:
 			var f := -1
 			for i in FarmData.SPOTS.size():
 				if not used.has(i):
@@ -1516,13 +1519,12 @@ func _apply_unlock(id: String, anim: bool) -> void:
 			d.queue_free()
 		decor_crates.clear()
 		table2_node = _inst(theme.stall, Vector3(TABLE2.x, 0, TABLE2.y), 0.95, 180.0)
-	if id == "cashier" and cashier == null:
-		cashier = _make_char(theme.cashier)
-		cashier.x = MONEY.x - 1.1
-		cashier.z = MONEY.y - 0.2
-		cashier.yaw = 0.6
-		cashier.root.position = Vector3(cashier.x, 0.03, cashier.z)
-		cashier.root.rotation.y = cashier.yaw
+	if id in ["cashier", "cashier2", "courier", "crafter"]:
+		var at := Vector2(R.hire.x, R.hire.z)
+		for t in tiles:
+			if t.id == id and t.slot >= 0:
+				at = Vector2(t.x, t.z)
+		crew.hire(id, at, anim)
 
 # ================================================================ customers
 func _qpos(i: int) -> Vector2:
@@ -1631,7 +1633,7 @@ func _step(dt: float) -> void:
 		Sfx.play("drop", 0.9 + (table_stack.size() % 24) * 0.03)
 	# money
 	collect_t -= dt
-	if pile_amount > 0 and (_near(player, MONEY.x, MONEY.y, 1.5) or has("cashier")) and collect_t <= 0:
+	if pile_amount > 0 and (_near(player, MONEY.x, MONEY.y, 1.5) or crew.all_staffed()) and collect_t <= 0:
 		collect_t = 0.05
 		var take := mini(pile_amount, maxi(1, ceili(pile_amount / 8.0)))
 		pile_amount -= take
@@ -1665,6 +1667,7 @@ func _step(dt: float) -> void:
 	work.step(dt)
 	if state != "play":
 		return
+	crew.step(dt)
 	# helpers
 	for h in helpers:
 		_helper_ai(h, dt)
@@ -1696,7 +1699,7 @@ func _step(dt: float) -> void:
 			c.got += 1
 			var v := price_of(it.k)
 			c.bought += v
-			pile_amount += v
+			crew.pay(li, c, v)
 			life.sold(it.k)
 			Sfx.play("coin", 0.9 + c.got * 0.1)
 		if c.got >= c.want or (c.got > 0 and c.wait > 2.5):
@@ -1707,7 +1710,7 @@ func _step(dt: float) -> void:
 			Sfx.play("register", 1.0 + (0.12 if c.vip else 0.0))
 			_float_text(Vector3(c.x, 2.4 + c.got * 0.3, c.z), ("VIP +$%d" if c.vip else "+$%d") % c.bought, Color("#ffd23f") if c.vip else Color("#8cff7a"), 28 + mini(10, c.got * 3))
 			_update_goal()
-		elif c.got == 0 and served >= GRACE and c.wait > life.patience():
+		elif c.got == 0 and served >= GRACE and c.wait > life.patience(li):
 			c.st = "leave"
 			c.leg = 0
 			Sfx.play("pay", 0.5)
@@ -2002,7 +2005,7 @@ func _draw_arrow() -> void:
 					best = t
 			if best != null:
 				tgt = Vector2(best.x, best.z)
-			elif pile_amount >= 25 and not has("cashier"):
+			elif pile_amount >= 25:
 				tgt = MONEY
 	if tgt == null or _near(player, tgt.x, tgt.y, 1.4):
 		arrow.visible = false

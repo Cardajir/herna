@@ -1,5 +1,5 @@
 # Balance probe: a greedy bot plays a whole level at fixed 20 fps, headless.
-# godot --headless --fixed-fps 20 --path . --script res://tests/balance.gd -- <lvl> [walking speed of the bot, 1 = perfect player] [business, e.g. harbor] ["bare": no lasting upgrades]
+# godot --headless --fixed-fps 20 --path . --script res://tests/balance.gd -- <lvl> [walking speed of the bot, 1 = perfect player] [business, e.g. harbor] ["bare": no lasting upgrades] ["crew": saves for the cashiers and skilled helpers]
 extends SceneTree
 
 var main: Node
@@ -8,13 +8,14 @@ var pace := 1.0
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var lvl := int(args[0]) if args.size() > 0 else 1
+	saving = "crew" in args
 	pace = float(args[1]) if args.size() > 1 else 1.0
 	if FileAccess.file_exists("user://farm_save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://farm_save.json"))
 	var f := FileAccess.open("user://progress.json", FileAccess.WRITE)
 	# a player who has come this far has bought upgrades for about five stars a level, spread evenly
 	var perks := {}
-	var purse := (lvl - 1) * 5 if args.size() <= 3 or args[3] != "bare" else 0
+	var purse := (lvl - 1) * 5 if not "bare" in args else 0
 	for step in FarmData.PERK_MAX:
 		for d in FarmData.PERKS:
 			if purse >= FarmData.perk_cost(step):
@@ -29,11 +30,15 @@ func _initialize() -> void:
 	await process_frame
 	main._on_card_button("ready")
 	var log_t := 0.0
+	var hired := {}
 	var met := {}     # when each goal was reached
 	while main.state == "play" and main.t_left > -900.0:
 		_think()
 		await process_frame
 		log_t += 0.05
+		for id in CREW:
+			if main.has(id) and not hired.has(id):
+				hired[id] = int(main.TIME - main.t_left)
 		for q in main.life.goals:
 			if not met.has(q.type) and main.life.have(q) >= q.n:
 				met[q.type] = int(main.TIME - main.t_left)
@@ -42,7 +47,7 @@ func _initialize() -> void:
 			print("  t=%3d served=%d cash=%d pile=%d stack=%d raw=%d table=%d pos=(%.1f,%.1f) mode=%s joy=%s" % [int(main.TIME - main.t_left), main.served, int(main.cash), main.pile_amount, main.player.stack.size(), main.prods[0].pile.size(), main.table_stack.size(), main.player.x, main.player.z, mode, main.joy])
 	print("GOALS lvl=%d t=%d/%d stars=%d won=%d %s" % [lvl, int(main.TIME - main.t_left), int(main.PAR), main.stars_now() if main.finished else 0, main.life.stars_won, main.life.goals.map(func(q): return "%s %d/%d" % [q.type, main.life.have(q), q.n])])
 	print("RESULT lvl=%d state=%s served=%d/%d time_left=%.0f bought=%s reps=%s" % [lvl, main.state, main.served, main.GOAL, main.t_left, main.bought.keys(), main.reps.map(func(r): return "%s:%d" % [r.id, r.lv])])
-	print("INFO lvl=%d met=%s earned=%d/%.1f lost=%d done=%s rule=%s orders=%d" % [lvl, met, int(main.earned), main.earned / main.pay_mul, main.life.lost, main.life.done, main.life.twist.get("id", "-"), main.life.done.order])
+	print("INFO lvl=%d met=%s earned=%d/%.1f lost=%d done=%s rule=%s orders=%d hired=%s" % [lvl, met, int(main.earned), main.earned / main.pay_mul, main.life.lost, main.life.done, main.life.twist.get("id", "-"), main.life.done.order, hired])
 	quit(0)
 
 func _go(x: float, z: float) -> void:
@@ -113,6 +118,8 @@ func _side_job() -> bool:
 		return true
 	return false
 
+const CREW := ["cashier", "cashier2", "courier", "crafter"]
+var saving := false   # "crew": puts money aside for the people with a job of their own
 var feeding := false
 var feeding_raw := -1
 var sell_first := false
@@ -120,7 +127,7 @@ var work_t := 0.0     # counts down through 7 s of walking and working and a 5 s
 
 func _think() -> void:
 	var p: Dictionary = main.player
-	var has_cashier: bool = main.has("cashier")
+	var has_cashier: bool = main.crew.all_staffed() or (main.crew.staffed(0) and main.pile_amount < 60 * main.pay_mul)
 	if _side_job():
 		return
 	if mode == "load":
@@ -150,7 +157,10 @@ func _think() -> void:
 	elif mode == "shop":
 		var wants_zone: bool = main.life.wants("areas") or main.life.wants("make") or main.life.wants("proc") or (main.life.wants("sell") and not main.prod_on(2))
 		var best = null
-		for t in main._active_pads():
+		var pads: Array = main._active_pads()
+		if saving and pads.any(func(t): return t.id in CREW):
+			pads = pads.filter(func(t): return t.id in CREW)
+		for t in pads:
 			if t.left <= main.cash and (best == null or t.left < best.left or (t.kind == "zone" and wants_zone) or (main.life.wants("upgrade") and t.id == "p1")):
 				best = t
 		if best == null:
