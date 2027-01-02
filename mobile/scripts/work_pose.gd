@@ -34,9 +34,18 @@ const SCYTHE := [
 	[0.74, Vector3(0.12, 0.92, 0.34), Vector3(0.75, -0.75, 0.75), 0.2],
 	[1.0, Vector3(-0.12, 0.92, 0.34), Vector3(-0.2, -0.75, 0.75), 0.14],
 ]
-const KEYS := {"fish": ROD, "chop": AXE, "mine": PICK, "reap": SCYTHE}
+## Typing at a cash register: both hands over the keys, a tap and a pull at the drawer.
+const TILL := [
+	[0.0, Vector3(-0.13, 1.12, 0.44), Vector3(-1.0, 0.0, 0.05), 0.12],
+	[0.15, Vector3(-0.13, 1.06, 0.47), Vector3(-1.0, 0.16, 0.05), 0.15],
+	[0.3, Vector3(-0.1, 1.13, 0.44), Vector3(-1.0, -0.16, 0.05), 0.12],
+	[0.45, Vector3(-0.08, 1.06, 0.48), Vector3(-1.0, 0.16, 0.05), 0.15],
+	[0.65, Vector3(-0.12, 1.13, 0.44), Vector3(-1.0, -0.14, 0.05), 0.12],
+	[1.0, Vector3(-0.13, 1.12, 0.44), Vector3(-1.0, 0.0, 0.05), 0.12],
+]
+const KEYS := {"till": TILL, "fish": ROD, "chop": AXE, "mine": PICK, "reap": SCYTHE}
 ## When in the stroke the tool bites.
-const BITE := {"fish": 0.66, "chop": 0.7, "mine": 0.68, "reap": 0.6}
+const BITE := {"till": 0.5, "fish": 0.66, "chop": 0.7, "mine": 0.68, "reap": 0.6}
 
 var bite := 0.7
 var keys: Array = AXE

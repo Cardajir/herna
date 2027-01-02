@@ -107,8 +107,8 @@ func setup() -> void:
 func rule(id: String) -> bool:
 	return twist.get("id", "") == id
 
-func patience() -> float:
-	return FarmData.patience_for(g.lvl) * (0.65 if rule("crowd") else 1.0) * (1.4 if g.theme.has("work_goal") else 1.0)
+func patience(lane := 0) -> float:
+	return (g.crew.CALM if g.crew.staffed(lane) else 1.0) * FarmData.patience_for(g.lvl) * (0.65 if rule("crowd") else 1.0) * (1.4 if g.theme.has("work_goal") else 1.0)
 
 ## Called for every customer who walks away with goods.
 func served_one() -> void:
@@ -178,7 +178,7 @@ func build() -> void:
 var later: Array = []
 func later_materials() -> Array:
 	var out := []
-	for path in g.theme.customers + [g.theme.helper]:
+	for path in g.theme.customers + [g.theme.helper, g.theme.cashier, g.theme.courier[0], g.theme.crafter[0]]:
 		later.append(load(path))
 		var ch: Dictionary = g._make_char(path)
 		for m in ch.model.find_children("*", "MeshInstance3D", true, false):
@@ -379,7 +379,7 @@ func _step_order(dt: float) -> void:
 		"wait":
 			order.t -= dt
 			give_t -= dt
-			if give_t <= 0.0 and g._near(g.player, FarmData.LOAD.x, FarmData.LOAD.y, LOAD_R) and _load_one():
+			if give_t <= 0.0 and g._near(g.player, FarmData.LOAD.x, FarmData.LOAD.y, LOAD_R) and _load_one(g.player):
 				give_t = 0.09
 			var left := 0
 			for l in order.lines:
@@ -410,13 +410,13 @@ func _step_order(dt: float) -> void:
 	if order.st != "wait":
 		car.position.y = absf(sin(g.time * 17.0)) * 0.012
 
-func _load_one() -> bool:
-	var st: Array = g.player.stack
+func _load_one(ch: Dictionary) -> bool:
+	var st: Array = ch.stack
 	for i in range(st.size() - 1, -1, -1):
 		var it: Dictionary = st[i]
 		if need(it.k) <= 0:
 			continue
-		_take_from_hands(i)
+		_take_from_hands(ch, i)
 		for l in order.lines:
 			if l.k == it.k:
 				l.got += 1
@@ -429,9 +429,9 @@ func _load_one() -> bool:
 		return true
 	return false
 
-## Takes the i-th thing out of the player's hands and lets the rest slide down.
-func _take_from_hands(i: int) -> void:
-	var st: Array = g.player.stack
+## Takes the i-th thing out of somebody's hands and lets the rest slide down.
+func _take_from_hands(ch: Dictionary, i: int) -> void:
+	var st: Array = ch.stack
 	st.remove_at(i)
 	for j in st.size():
 		st[j].where.i = j
@@ -488,19 +488,26 @@ func _step_feed(dt: float) -> void:
 		return
 	give_t -= dt
 	if give_t <= 0.0 and feed < FarmData.FEED_CAP and g._near(g.player, FarmData.FEED.x, FarmData.FEED.y, 1.15):
-		var st: Array = g.player.stack
-		for i in range(st.size() - 1, -1, -1):
-			if st[i].k == ki:
-				continue
-			var it: Dictionary = st[i]
-			_take_from_hands(i)
-			g._move_item(it, {"type": "trough"})
-			feed += 1
+		if feed_one(g.player):
 			give_t = 0.12
-			Sfx.play("drop", 0.8 + feed * 0.03)
 			g._buzz(8)
-			break
 	feed_lbl.text = "%d/%d" % [feed, FarmData.FEED_CAP]
+
+## Puts one thing from somebody's hands into the workshop.
+func feed_one(ch: Dictionary) -> bool:
+	if feed >= FarmData.FEED_CAP:
+		return false
+	for i in range(ch.stack.size() - 1, -1, -1):
+		var it: Dictionary = ch.stack[i]
+		if it.k == ki:
+			continue
+		_take_from_hands(ch, i)
+		g._move_item(it, {"type": "trough"})
+		feed += 1
+		if is_same(ch, g.player):
+			Sfx.play("drop", 0.8 + feed * 0.03)
+		return true
+	return false
 
 ## Called by the production loop: may the workshop start or finish one more unit?
 func can_make() -> bool:
@@ -735,7 +742,7 @@ func _draw_moods() -> void:
 		var m: PanelContainer = moods[i]
 		var left := 1.0
 		if i < front.size() and front[i].got == 0 and g.state == "play" and g.served >= g.GRACE:
-			left = 1.0 - front[i].wait / patience()
+			left = 1.0 - front[i].wait / patience(i)
 		m.visible = left < 0.6
 		if m.visible:
 			m.get_meta("bar").value = left
