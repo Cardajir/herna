@@ -1,8 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#4a63e8"/>
-  <rect x="96" y="96" width="140" height="140" rx="34" fill="#ffd23b"/>
-  <rect x="276" y="96" width="140" height="140" rx="34" fill="#ff5a6e"/>
-  <rect x="96" y="276" width="140" height="140" rx="34" fill="#3ecf6e"/>
-  <circle cx="346" cy="346" r="72" fill="#ffffff"/>
-  <path d="M326 312 L384 346 L326 380 Z" fill="#4a63e8"/>
+  <defs><clipPath id="p"><path d="M176 122 Q176 96 199 109 L404 237 Q436 256 404 275 L199 403 Q176 416 176 390 Z"/></clipPath></defs>
+  <rect width="512" height="512" rx="112" fill="#0b1018"/>
+  <g transform="translate(256 256) scale(1.0) translate(-284 -256)"><g clip-path="url(#p)"><rect x="0" y="96" width="512" height="64.6" fill="#8fdc5a"/><rect x="0" y="160" width="512" height="64.6" fill="#ffc738"/><rect x="0" y="224" width="512" height="64.6" fill="#ff7d5c"/><rect x="0" y="288" width="512" height="64.6" fill="#b9a4ff"/><rect x="0" y="352" width="512" height="64.6" fill="#4fd8cf"/></g></g>
 </svg>

@@ -20,7 +20,7 @@ const WEAPONS := [
 	{"name": "Minigun", "rate": 2.6, "dmg": 1.8, "col": Color("#ff5cf0")},
 ]
 const UPGRADES := [
-	{"id": "start", "name": "Recruits", "info": "+2 soldiers at the start", "col": Color("#3d8bff")},
+	{"id": "start", "name": "Recruits", "info": "+2 soldiers", "col": Color("#3d8bff")},
 	{"id": "power", "name": "Firepower", "info": "+20% damage", "col": Color("#ff6a3d")},
 	{"id": "rate", "name": "Fire rate", "info": "+12% shots", "col": Color("#ffc21a")},
 ]
@@ -148,7 +148,7 @@ func _add_coins(v: int) -> void:
 
 func _upgrade_panel() -> void:
 	panel = PanelContainer.new()
-	var st := UI.style(Color(1, 1, 1, 0.96), 36)
+	var st := UI.style(UI.SHEET, 36)
 	st.content_margin_left = 26
 	st.content_margin_right = 26
 	st.content_margin_top = 24
@@ -157,12 +157,12 @@ func _upgrade_panel() -> void:
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	panel.offset_left = 20
 	panel.offset_right = -20
-	panel.offset_bottom = -30
+	panel.offset_bottom = -UI.bottom_pad()
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 16)
 	panel.add_child(col)
-	var title := UI.label("Tap the road to start", 30, UI.INK)
+	var title := UI.title("Tap the road to start", 52)
 	col.add_child(title)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -177,9 +177,9 @@ func _upgrade_card(u: Dictionary) -> Control:
 	b.custom_minimum_size = Vector2(0, 210)
 	b.focus_mode = Control.FOCUS_NONE
 	for s in ["normal", "hover", "focus"]:
-		b.add_theme_stylebox_override(s, UI.style(Color("#f2f4f8"), 26, false))
-	b.add_theme_stylebox_override("pressed", UI.style(Color("#e3e7ee"), 26, false))
-	b.add_theme_stylebox_override("disabled", UI.style(Color("#f2f4f8"), 26, false))
+		b.add_theme_stylebox_override(s, UI.style(UI.TILE, 26, false))
+	b.add_theme_stylebox_override("pressed", UI.style(UI.TRACK, 26, false))
+	b.add_theme_stylebox_override("disabled", UI.style(UI.TILE, 26, false))
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -192,9 +192,9 @@ func _upgrade_card(u: Dictionary) -> Control:
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ic.add_child(icon)
 	vb.add_child(ic)
-	var name_l := UI.label(u.name, 24, UI.INK)
+	var name_l := UI.label(u.name, 24)
 	vb.add_child(name_l)
-	var info := UI.label(u.info, 17, UI.MUTED, false)
+	var info := UI.label(u.info, 19, UI.MUTED, false)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD
 	vb.add_child(info)
 	var price := UI.label("%d coins" % _cost(u.id), 22, UI.GREEN)
@@ -230,7 +230,7 @@ func _upgrade_card(u: Dictionary) -> Control:
 	return b
 
 func _weapon_chip() -> void:
-	var c := UI.chip(Color(UI.INK, 0.82))
+	var c := UI.chip()
 	c.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	c.offset_top = UI.top_pad() + 96
@@ -593,13 +593,13 @@ func _boss_ui() -> void:
 	boss_ui.offset_top = UI.top_pad() + 160
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
-	var l := UI.label("Boss", 22, UI.INK)
+	var l := UI.label("Boss", 22)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	vb.add_child(l)
 	boss_bar = ProgressBar.new()
 	boss_bar.show_percentage = false
 	boss_bar.custom_minimum_size = Vector2(0, 16)
-	var bg := UI.style(Color("#e8ebf0"), 8, false)
+	var bg := UI.style(UI.TRACK, 8, false)
 	bg.content_margin_top = 0
 	bg.content_margin_bottom = 0
 	boss_bar.add_theme_stylebox_override("background", bg)
@@ -955,7 +955,7 @@ func _win() -> void:
 	_persist()
 	await get_tree().create_timer(1.0).timeout
 	sheet("Zombie Squad", "Level %d cleared" % done, "The boss is down. Spend your coins on upgrades before the next street.",
-		[["Coins earned", str(earned)], ["Squad left", str(n)]], "Next level", func() -> void: get_tree().reload_current_scene())
+		[["Coins earned", str(earned)], ["Squad left", str(n)]], "Next level", func() -> void: Loader.again())
 
 func _lose(why: String) -> void:
 	if state in ["lost", "won"]:
@@ -966,4 +966,4 @@ func _lose(why: String) -> void:
 	shake(0.7)
 	await get_tree().create_timer(0.9).timeout
 	sheet("Zombie Squad", "Squad lost", why + " Your coins are kept, so upgrade and try again.",
-		[["Coins earned", str(earned)], ["Level", str(lvl)]], "Try again", func() -> void: get_tree().reload_current_scene())
+		[["Coins earned", str(earned)], ["Level", str(lvl)]], "Try again", func() -> void: Loader.again())

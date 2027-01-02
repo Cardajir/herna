@@ -243,8 +243,8 @@ func refresh() -> void:
 		var full := h >= int(q.n)
 		if full != r.full:
 			r.full = full
-			r.num.add_theme_color_override("font_color", g.GREEN if full else g.INK)
-			r.name.add_theme_color_override("font_color", g.MUTED if full else g.INK)
+			r.num.add_theme_color_override("font_color", g.GREEN if full else g.TEXT)
+			r.name.add_theme_color_override("font_color", g.MUTED if full else g.TEXT)
 			if full and g.state == "play" and not complete():
 				Sfx.play("unlock", 1.15)
 				g._banner("Goal complete", goal_text(q))
@@ -669,7 +669,7 @@ func _bar(w: float, h: int, c: Color) -> ProgressBar:
 	b.show_percentage = false
 	b.custom_minimum_size = Vector2(w, h)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for s in [["background", Color("#dfe3ea")], ["fill", c]]:
+	for s in [["background", UI.TRACK], ["fill", c]]:
 		var st: StyleBoxFlat = g._style(s[1], h / 2, false)
 		st.set_content_margin_all(0)
 		b.add_theme_stylebox_override(s[0], st)
@@ -687,14 +687,14 @@ func build_ui(root: Control, top: float) -> void:
 	for q in goals:
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 10)
-		var n: Label = g._label(goal_text(q), 20, g.INK, false)
+		var n: Label = g._label(goal_text(q), 20, g.TEXT, false)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r.add_child(n)
 		var b := _bar(84, 10, g.GREEN)
 		b.max_value = q.n
 		r.add_child(b)
-		var c: Label = g._label("", 21, g.INK)
+		var c: Label = g._label("", 21, g.TEXT)
 		c.custom_minimum_size = Vector2(86, 0)
 		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		r.add_child(c)
@@ -711,7 +711,7 @@ func build_ui(root: Control, top: float) -> void:
 	ob.add_theme_constant_override("separation", 4)
 	order_panel.add_child(ob)
 	var head := HBoxContainer.new()
-	var ot: Label = g._label("Order", 20, g.INK)
+	var ot: Label = g._label("Order", 20, g.TEXT)
 	ot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ot.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	head.add_child(ot)
@@ -763,14 +763,14 @@ func _fill_order_panel() -> void:
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(ic)
 		var ok: bool = l.got >= l.n
-		box.add_child(g._label("%d/%d" % [l.got, l.n], 21, g.GREEN if ok else g.INK))
+		box.add_child(g._label("%d/%d" % [l.got, l.n], 21, g.GREEN if ok else g.TEXT))
 		order_row.add_child(box)
 	order_panel.visible = true
 
 ## The list of lasting upgrades. closed is called when the player leaves it.
 func show_perks(closed: Callable) -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.07, 0.1, 0.45)
+	dim.color = Color(0.03, 0.045, 0.07, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	g.ui.add_child(dim)
@@ -781,7 +781,7 @@ func show_perks(closed: Callable) -> void:
 	p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	p.offset_left = 20
 	p.offset_right = -20
-	p.offset_bottom = -28
+	p.offset_bottom = -UI.bottom_pad()
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	dim.add_child(p)
 	_perk_rows(p, dim, closed)
@@ -794,12 +794,12 @@ func _perk_rows(p: PanelContainer, dim: Control, closed: Callable) -> void:
 	vb.add_theme_constant_override("separation", 10)
 	p.add_child(vb)
 	var head := HBoxContainer.new()
-	var t: Label = g._label("Grow your farm", 42, g.INK)
+	var t: Label = UI.title("Grow your farm", 62)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	head.add_child(t)
 	head.add_child(_star(34))
-	head.add_child(g._label(" %d" % stars, 38, g.INK))
+	head.add_child(g._label(" %d" % stars, 38, g.TEXT))
 	vb.add_child(head)
 	var sub: Label = g._label("These stay with you in every level.", 23, g.MUTED, false)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -807,7 +807,7 @@ func _perk_rows(p: PanelContainer, dim: Control, closed: Callable) -> void:
 	for d in FarmData.PERKS:
 		var l := perk(d.id)
 		var row := PanelContainer.new()
-		var rs: StyleBoxFlat = g._style(Color("#f1f3f6"), 20, false)
+		var rs: StyleBoxFlat = g._style(UI.TILE, 20, false)
 		rs.content_margin_left = 20
 		rs.content_margin_right = 12
 		row.add_theme_stylebox_override("panel", rs)
@@ -817,7 +817,7 @@ func _perk_rows(p: PanelContainer, dim: Control, closed: Callable) -> void:
 		var tx := VBoxContainer.new()
 		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tx.add_theme_constant_override("separation", 0)
-		var a: Label = g._label(d.name, 27, g.INK)
+		var a: Label = g._label(d.name, 27, g.TEXT)
 		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		tx.add_child(a)
 		var b: Label = g._label(d.text, 20, g.MUTED, false)
@@ -830,14 +830,16 @@ func _perk_rows(p: PanelContainer, dim: Control, closed: Callable) -> void:
 		hb.add_child(tx)
 		var full := l >= FarmData.PERK_MAX
 		var ok: bool = not full and stars >= FarmData.perk_cost(l)
-		var btn: Button = UI.button("Max" if full else str(FarmData.perk_cost(l)), g.GREEN if ok else Color("#b9c0cc"), Color.WHITE, 84)
+		var btn: Button = UI.button("Max" if full else str(FarmData.perk_cost(l)), g.GREEN if ok else UI.TRACK, UI.INK if ok else UI.MUTED, 84)
 		btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 		btn.custom_minimum_size.x = 132
 		btn.disabled = not ok
-		btn.add_theme_color_override("font_disabled_color", Color.WHITE)
+		btn.add_theme_color_override("font_disabled_color", UI.MUTED)
 		btn.add_theme_stylebox_override("disabled", btn.get_theme_stylebox("normal"))
 		if not full:
 			btn.icon = star_icon()
+			for c in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+				btn.add_theme_color_override(c, UI.INK)
 			btn.add_theme_constant_override("h_separation", 6)
 		btn.set_meta("perk", d.id)
 		btn.pressed.connect(func() -> void:
@@ -848,7 +850,7 @@ func _perk_rows(p: PanelContainer, dim: Control, closed: Callable) -> void:
 				_perk_rows(p, dim, closed))
 		hb.add_child(btn)
 		vb.add_child(row)
-	var back: Button = UI.button("Done", g.INK)
+	var back: Button = UI.button("Done", UI.accent())
 	back.pressed.connect(func() -> void:
 		Sfx.play("click")
 		dim.queue_free()
@@ -858,7 +860,7 @@ func _perk_rows(p: PanelContainer, dim: Control, closed: Callable) -> void:
 ## The map: every business with a picture and its rank. go is called with the id of the one the player taps.
 func show_map(suggested: String, go: Callable) -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.07, 0.1, 0.45)
+	dim.color = Color(0.03, 0.045, 0.07, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	g.ui.add_child(dim)
@@ -869,13 +871,13 @@ func show_map(suggested: String, go: Callable) -> void:
 	p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	p.offset_left = 20
 	p.offset_right = -20
-	p.offset_bottom = -28
+	p.offset_bottom = -UI.bottom_pad()
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	dim.add_child(p)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
 	p.add_child(vb)
-	var t: Label = g._label("Where to next?", 42, g.INK)
+	var t: Label = UI.title("Where to next?", 62)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	vb.add_child(t)
 	var sub: Label = g._label("Finish a business again and it sells for %d%% more." % int(FarmData.RANK_PAY * 100), 23, g.MUTED, false)
@@ -892,7 +894,7 @@ func show_map(suggested: String, go: Callable) -> void:
 			grid.add_child(_place(th, Vector2(310, 190), false, go))
 	vb.add_child(grid)
 	if g.state != "end":
-		var back: Button = UI.button("Back", g.INK, Color.WHITE, 84)
+		var back: Button = UI.button("Back", UI.TILE, UI.TEXT, 84)
 		back.pressed.connect(func() -> void:
 			Sfx.play("click")
 			dim.queue_free())
@@ -908,7 +910,7 @@ func _place(th: Dictionary, size: Vector2, big: bool, go: Callable) -> Button:
 	b.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	b.set_meta("place", th.id)
 	for s in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(s, g._style(Color("#c3cad6"), 24, false))
+		b.add_theme_stylebox_override(s, g._style(UI.TILE, 24, false))
 	var pic := TextureRect.new()
 	pic.texture = load("res://assets/places/%s.jpg" % th.id)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

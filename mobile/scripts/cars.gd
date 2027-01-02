@@ -404,7 +404,7 @@ func _win() -> void:
 	lvl += 1
 	save_json(SAVE, {"lvl": lvl})
 	var stars := 3 if bumps == 0 else (2 if bumps < 3 else 1)
-	sheet("Car Out", "Level %d cleared" % done, "Without a single bump!" if bumps == 0 else "", [["Bumps", str(bumps)], ["Stars", "%d of 3" % stars]], "Next level", func() -> void: get_tree().reload_current_scene())
+	sheet("Car Out", "Level %d cleared" % done, "Without a single bump!" if bumps == 0 else "", [["Bumps", str(bumps)], ["Stars", "%d of 3" % stars]], "Next level", func() -> void: Loader.again())
 
 func _process(dt: float) -> void:
 	_update_shake(dt)

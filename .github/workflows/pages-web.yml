@@ -66,6 +66,8 @@ jobs:
           site="$RUNNER_TEMP/site"
           mkdir -p "$site/app"
           cp -r build/web/. "$site/app/"
+          cp -r web/site/. "$site/app/"   # posters of the loading page, icons, manifest, service worker
+          rm -f "$site/app/.gdignore"
           # The old three.js hub is retired: the site root just forwards to the app.
           cat > "$site/index.html" <<'HTML'
           <!DOCTYPE html>

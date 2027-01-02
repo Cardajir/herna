@@ -6,13 +6,14 @@ extends Node3D
 const FONT := preload("res://assets/fonts/Rubik-ExtraBold.ttf")
 const FONT_REG := preload("res://assets/fonts/Rubik-SemiBold.ttf")
 # interface palette
-const INK := Color("#1c2230")
-const MUTED := Color("#6b7385")
-const SURFACE := Color(1, 1, 1, 0.94)
-const SURFACE_SOLID := Color("#ffffff")
-const GREEN := Color("#22b35e")
-const GOLD := Color("#f5b82e")
-const RED := Color("#ef5350")
+const INK := UI.INK
+const TEXT := UI.TEXT
+const MUTED := UI.MUTED
+const SURFACE := UI.SURFACE
+const SURFACE_SOLID := UI.SHEET
+const GREEN := UI.GREEN
+const GOLD := UI.GOLD
+const RED := UI.RED
 const W := "res://assets/models/world/"
 const TABLE := Vector2(2.2, 4.0)
 const TABLE2 := Vector2(5.05, 4.0)
@@ -328,8 +329,10 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_persist()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		_persist()
-		get_tree().change_scene_to_file(UI.HUB)
+		UI.leave(self)
+
+func leaving() -> void:
+	_persist()
 
 # ================================================================ scene helpers
 func _inst(path: String, pos: Vector3, s := 1.0, ry_deg := 0.0) -> Node3D:
@@ -1566,7 +1569,7 @@ func _step(dt: float) -> void:
 	t_left -= dt
 	_show_clock()
 	if t_left > 0.0 and t_left < 60.0:
-		clock_lbl.add_theme_color_override("font_color", RED if fmod(time, 1.0) < 0.6 else INK)
+		clock_lbl.add_theme_color_override("font_color", RED if fmod(time, 1.0) < 0.6 else TEXT)
 	elif t_left <= 0.0 and t_left + dt > 0.0:
 		_time_over()
 	# produce
@@ -2145,65 +2148,16 @@ func _fly_bill(from: Vector3, to, value: int) -> void:
 
 # ================================================================ ui
 func _style(bg: Color, radius := 24, shadow := true) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.set_corner_radius_all(radius)
-	s.corner_detail = 10
-	s.anti_aliasing_size = 1.2
-	if shadow:
-		s.shadow_color = Color(0.05, 0.08, 0.12, 0.16)
-		s.shadow_size = 14
-		s.shadow_offset = Vector2(0, 5)
-	s.content_margin_left = 22
-	s.content_margin_right = 22
-	s.content_margin_top = 10
-	s.content_margin_bottom = 12
-	return s
+	return UI.style(bg, radius, shadow)
 
-## Text on the HUD. Over the 3D world, pass shadow = true for a soft drop shadow instead of a thick outline.
-func _label(text: String, size: int, c := INK, bold := true, shadow := false) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_override("font", FONT if bold else FONT_REG)
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", c)
-	if shadow:
-		l.add_theme_color_override("font_shadow_color", Color(0.04, 0.06, 0.1, 0.55))
-		l.add_theme_constant_override("shadow_offset_x", 0)
-		l.add_theme_constant_override("shadow_offset_y", 3)
-		l.add_theme_constant_override("shadow_outline_size", 6)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
+func _label(text: String, size: int, c := TEXT, bold := true, shadow := false) -> Label:
+	return UI.label(text, size, c, bold, shadow)
 
 func _chip(bg := SURFACE) -> PanelContainer:
-	var p := PanelContainer.new()
-	var st := _style(bg, 26)
-	st.content_margin_left = 20
-	st.content_margin_right = 20
-	st.content_margin_top = 8
-	st.content_margin_bottom = 10
-	p.add_theme_stylebox_override("panel", st)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return p
+	return UI.chip(bg)
 
 func _dot(c: Color, size: float, text := "") -> Control:
-	var p := Panel.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = c
-	st.set_corner_radius_all(int(size / 2.0))
-	st.corner_detail = 12
-	st.anti_aliasing_size = 1.2
-	p.add_theme_stylebox_override("panel", st)
-	p.custom_minimum_size = Vector2(size, size)
-	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if text != "":
-		var l := _label(text, int(size * 0.62), Color.WHITE)
-		l.set_anchors_preset(Control.PRESET_FULL_RECT)
-		p.add_child(l)
-	return p
+	return UI.dot(c, size, text)
 
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
@@ -2212,8 +2166,7 @@ func _build_ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(root)
-	var safe := DisplayServer.get_display_safe_area()
-	var top_pad := 20.0 + (safe.position.y * 720.0 / maxf(1.0, DisplayServer.screen_get_size().x) if OS.has_feature("mobile") else 0.0)
+	var top_pad := UI.top_pad()
 	# top row: level, cash, time
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -2223,12 +2176,12 @@ func _build_ui() -> void:
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(row)
-	row.add_child(UI.back_button())
+	row.add_child(UI.pause_button(self))
 	var lv_p := _chip()
 	var lv_box := VBoxContainer.new()
 	lv_box.add_theme_constant_override("separation", -6)
 	lv_box.add_child(_label("Level", 18, MUTED, false))
-	lv_box.add_child(_label(str(lvl), 34, INK))
+	lv_box.add_child(_label(str(lvl), 34))
 	lv_p.add_child(lv_box)
 	lv_p.custom_minimum_size = Vector2(104, 0)
 	row.add_child(lv_p)
@@ -2238,7 +2191,7 @@ func _build_ui() -> void:
 	cash_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	cash_row.add_theme_constant_override("separation", 12)
 	cash_row.add_child(_dot(GOLD, 40, "$"))
-	cash_lbl = _label("0", 44, INK)
+	cash_lbl = _label("0", 44)
 	cash_row.add_child(cash_lbl)
 	cash_p.add_child(cash_row)
 	row.add_child(cash_p)
@@ -2246,7 +2199,7 @@ func _build_ui() -> void:
 	var clock_box := VBoxContainer.new()
 	clock_box.add_theme_constant_override("separation", -6)
 	clock_box.add_child(_label("Time", 18, MUTED, false))
-	clock_lbl = _label("0:00", 34, INK)
+	clock_lbl = _label("0:00", 34)
 	clock_box.add_child(clock_lbl)
 	clock_panel.add_child(clock_box)
 	clock_panel.custom_minimum_size = Vector2(120, 0)
@@ -2301,7 +2254,7 @@ func _tag(text: String, c: Color) -> Control:
 	st.content_margin_bottom = 6
 	st.content_margin_left = 14
 	st.content_margin_right = 14
-	p.add_child(_label(text, 22, Color.WHITE))
+	p.add_child(_label(text, 22, INK))
 	p.visible = false
 	return p
 
@@ -2366,7 +2319,7 @@ func _banner(title: String, sub: String) -> void:
 	var t := _label(title, 20, MUTED, false)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	col.add_child(t)
-	var s := _label(sub, 32, INK)
+	var s := _label(sub, 32)
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	col.add_child(s)
 	row.add_child(col)
@@ -2386,22 +2339,7 @@ func _banner(title: String, sub: String) -> void:
 	tw.chain().tween_callback(p.queue_free)
 
 func _stat(name: String, value: String) -> Control:
-	var p := PanelContainer.new()
-	var st := _style(Color("#f1f3f6"), 20, false)
-	st.content_margin_top = 12
-	st.content_margin_bottom = 14
-	p.add_theme_stylebox_override("panel", st)
-	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
-	var a := _label(name, 20, MUTED, false)
-	a.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	v.add_child(a)
-	var b := _label(value, 32, INK)
-	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	v.add_child(b)
-	p.add_child(v)
-	return p
+	return UI.stat_tile(name, value)
 
 func _stars(n: int) -> Control:
 	var c := Control.new()
@@ -2414,7 +2352,7 @@ func _stars(n: int) -> Control:
 				var r := 28.0 if k % 2 == 0 else 12.5
 				var a := -PI / 2.0 + k * PI / 5.0
 				pts.append(ctr + Vector2(cos(a), sin(a)) * r)
-			c.draw_colored_polygon(pts, GOLD if i < n else Color("#e3e6ec")))
+			c.draw_colored_polygon(pts, GOLD if i < n else UI.TRACK))
 	return c
 
 ## Bottom sheet for the start, win and lose screens.
@@ -2428,13 +2366,13 @@ func _show_card(kind: String, info := {}) -> void:
 	st.content_margin_top = 30
 	st.content_margin_bottom = 34
 	st.shadow_size = 30
-	st.shadow_color = Color(0.05, 0.08, 0.12, 0.25)
+	st.shadow_color = Color(0, 0, 0, 0.45)
 	card.add_theme_stylebox_override("panel", st)
 	card.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	card.offset_left = 20
 	card.offset_right = -20
 	card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	card.offset_bottom = -28
+	card.offset_bottom = -UI.bottom_pad()
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
 	card.add_child(vb)
@@ -2442,7 +2380,7 @@ func _show_card(kind: String, info := {}) -> void:
 	var title := ""
 	var body := ""
 	var btn := ""
-	var btn_col := GREEN
+	var btn_col := UI.accent()
 	var stats := []
 	match kind:
 		"ready":
@@ -2460,7 +2398,7 @@ func _show_card(kind: String, info := {}) -> void:
 	var cl := _label(cap, 22, MUTED, false)
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	vb.add_child(cl)
-	var tl := _label(title, 52, INK)
+	var tl := UI.title(title, 84)
 	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	vb.add_child(tl)
 	if kind == "win":
@@ -2486,7 +2424,7 @@ func _show_card(kind: String, info := {}) -> void:
 	b.add_theme_font_override("font", FONT)
 	b.add_theme_font_size_override("font_size", 36)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, Color.WHITE)
+		b.add_theme_color_override(c, INK)
 	for s in ["normal", "hover", "pressed", "focus"]:
 		var bs := _style(btn_col.darkened(0.12) if s == "pressed" else btn_col, 26, false)
 		bs.content_margin_top = 22
@@ -2503,7 +2441,7 @@ func _show_card(kind: String, info := {}) -> void:
 		life.show_perks(func() -> void: grow.text = "Grow your farm   %d" % life.stars))
 	vb.add_child(grow)
 	if kind == "ready" and lvl >= FarmData.MAP_FROM and served == 0 and nbuy() == 0:
-		var other := UI.button("Choose another business", Color("#e4e8ef"), INK, 88)
+		var other := UI.button("Choose another business", UI.TILE, TEXT, 88)
 		other.pressed.connect(func() -> void:
 			Sfx.play("click")
 			life.show_map(theme.id, _go_to))
@@ -2511,7 +2449,7 @@ func _show_card(kind: String, info := {}) -> void:
 	vb.add_child(b)
 	# dim the game behind the sheet
 	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.07, 0.1, 0.28)
+	dim.color = Color(0.03, 0.045, 0.07, 0.45)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.add_child(card)
@@ -2550,14 +2488,14 @@ func _on_card_button(kind: String) -> void:
 			_hint("Drag anywhere to walk, follow the arrow", 5.0)
 			life.refresh()
 		_:
-			get_tree().reload_current_scene()
+			Loader.again()
 
 ## The player picked a business on the map: it becomes the next level (or this one, when nothing is sold yet).
 func _go_to(id: String) -> void:
 	if state != "end":
 		came_from = seen.filter(func(s): return s != theme.id or life.rank(s) > 0)
 		if id == theme.id: # stay here
-			get_tree().reload_current_scene()
+			Loader.again()
 			return
 	seen = came_from
 	seen.erase(id)
@@ -2566,7 +2504,7 @@ func _go_to(id: String) -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	finished = true # nothing of this level is saved any more
-	get_tree().reload_current_scene()
+	Loader.again()
 
 func _level_done() -> void:
 	finished = true
