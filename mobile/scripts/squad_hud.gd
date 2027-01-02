@@ -240,8 +240,12 @@ func _card(o: Dictionary, i: int) -> Control:
 		tag = "Level %d" % o.level
 	v.add_child(UI.label(tag, 21, d.col))
 	var made := Time.get_ticks_msec()
+	var mine := cards # the next offer can follow at once; this card must not answer it
 	b.pressed.connect(func() -> void:
-		if Time.get_ticks_msec() - made > 260: # a thumb that was steering must not pick by accident
+		if Time.get_ticks_msec() - made > 260 and cards == mine: # a thumb that was steering must not pick by accident
+			take(i))
+	b.gui_input.connect(func(e: InputEvent) -> void: # any finger may pick, the thumb can stay on the glass
+		if e is InputEventScreenTouch and not e.pressed and Time.get_ticks_msec() - made > 260 and cards == mine and Rect2(Vector2.ZERO, b.size).has_point(e.position):
 			take(i))
 	b.offset_transform_enabled = true
 	b.offset_transform_position = Vector2(0, 220)

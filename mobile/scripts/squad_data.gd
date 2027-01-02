@@ -5,11 +5,11 @@ class_name SquadData
 ## rate: shots a second per soldier. pellets/spread: shots side by side. pierce: zombies one shot goes through.
 ## splash: radius of its blast. push: how far a hit throws a zombie back.
 const WEAPONS := {
-	"rifle": {"name": "Rifle", "info": "Steady and long", "rate": 3.0, "dmg": 1.0, "pellets": 1, "spread": 0.02, "pierce": 0, "splash": 0.0, "range": 34.0, "speed": 46.0, "push": 0.05, "col": Color("#ffa52e"), "size": Vector2(0.07, 1.5), "sound": "shot"},
-	"shotgun": {"name": "Shotgun", "info": "Wide, strong up close", "rate": 1.25, "dmg": 0.95, "pellets": 5, "spread": 0.1, "pierce": 0, "splash": 0.0, "range": 18.0, "speed": 40.0, "push": 0.3, "col": Color("#ff9a3a"), "size": Vector2(0.07, 0.8), "sound": "shotgun"},
-	"minigun": {"name": "Minigun", "info": "A wall of bullets", "rate": 7.5, "dmg": 0.56, "pellets": 1, "spread": 0.055, "pierce": 0, "splash": 0.0, "range": 30.0, "speed": 50.0, "push": 0.03, "col": Color("#ff7a30"), "size": Vector2(0.06, 1.3), "sound": "shot"},
-	"rail": {"name": "Rail gun", "info": "Goes through everything", "rate": 1.0, "dmg": 2.1, "pellets": 1, "spread": 0.0, "pierce": 9, "splash": 0.0, "range": 42.0, "speed": 80.0, "push": 0.1, "col": Color("#7fe3ff"), "size": Vector2(0.06, 3.2), "sound": "rail"},
-	"rocket": {"name": "Rockets", "info": "Blows up whole groups", "rate": 0.62, "dmg": 1.9, "pellets": 1, "spread": 0.05, "pierce": 0, "splash": 1.45, "range": 34.0, "speed": 24.0, "push": 0.4, "col": Color("#ff9a3c"), "size": Vector2(0.09, 0.6), "sound": "shotgun"},
+	"rifle": {"name": "Rifle", "info": "Steady, far", "rate": 3.0, "dmg": 1.0, "pellets": 1, "spread": 0.02, "pierce": 0, "splash": 0.0, "range": 34.0, "speed": 46.0, "push": 0.05, "col": Color("#ffa52e"), "size": Vector2(0.07, 1.5), "sound": "shot"},
+	"shotgun": {"name": "Shotgun", "info": "Strong up close", "rate": 1.25, "dmg": 0.95, "pellets": 5, "spread": 0.1, "pierce": 0, "splash": 0.0, "range": 18.0, "speed": 40.0, "push": 0.3, "col": Color("#ff9a3a"), "size": Vector2(0.07, 0.8), "sound": "shotgun"},
+	"minigun": {"name": "Minigun", "info": "Wall of bullets", "rate": 7.5, "dmg": 0.56, "pellets": 1, "spread": 0.055, "pierce": 0, "splash": 0.0, "range": 30.0, "speed": 50.0, "push": 0.03, "col": Color("#ff7a30"), "size": Vector2(0.06, 1.3), "sound": "shot"},
+	"rail": {"name": "Rail gun", "info": "Goes through all", "rate": 1.0, "dmg": 2.1, "pellets": 1, "spread": 0.0, "pierce": 9, "splash": 0.0, "range": 42.0, "speed": 80.0, "push": 0.1, "col": Color("#7fe3ff"), "size": Vector2(0.06, 3.2), "sound": "rail"},
+	"rocket": {"name": "Rockets", "info": "Big blasts", "rate": 0.62, "dmg": 1.9, "pellets": 1, "spread": 0.05, "pierce": 0, "splash": 1.45, "range": 34.0, "speed": 24.0, "push": 0.4, "col": Color("#ff9a3c"), "size": Vector2(0.09, 0.6), "sound": "shotgun"},
 }
 const WEAPON_STEP := 1.3 # each crate also makes the weapon this much stronger
 
@@ -17,7 +17,7 @@ const WEAPON_STEP := 1.3 # each crate also makes the weapon this much stronger
 const POWERS := {
 	"rate": {"name": "Rapid fire", "icon": "gauge", "col": Color("#ffc738"), "most": 4, "open": 0, "info": ["+22% fire rate"]},
 	"dmg": {"name": "Hollow points", "icon": "crosshair", "col": Color("#ff7d5c"), "most": 4, "open": 0, "info": ["+25% damage"]},
-	"squad": {"name": "Reinforcements", "icon": "users", "col": Color("#5aa9ff"), "most": 9, "open": 0, "info": ["+%d soldiers now"]},
+	"squad": {"name": "Backup", "icon": "users", "col": Color("#5aa9ff"), "most": 9, "open": 0, "info": ["+%d soldiers now"]},
 	"nades": {"name": "Grenades", "icon": "bomb", "col": Color("#9bd15a"), "most": 3, "open": 0, "info": ["Thrown where the horde is thickest", "Two at a time", "Three at a time, bigger blast"]},
 	"pierce": {"name": "Piercing rounds", "icon": "chevrons-up", "col": Color("#8fd8ff"), "most": 3, "open": 0, "info": ["Shots go through 1 more zombie"]},
 	"medic": {"name": "Field medic", "icon": "heart-pulse", "col": Color("#ff6f91"), "most": 3, "open": 0, "info": ["A soldier is back every 6 s", "A soldier is back every 4 s", "A soldier is back every 2.5 s"]},

@@ -103,15 +103,17 @@ func _light(g: GameBase) -> void:
 			env.fog_light_color = Color("#a9c0d2")
 			env.fog_density = 0.008
 			env.fog_sky_affect = 0.1
-		"works": # the night is lit by fires
-			Look.hdri(env, "belfast_sunset_puresky", 0.5, true, 20.0)
-			env.ambient_light_energy = 1.5
-			sun.light_color = Color("#ffb07a")
-			sun.light_energy = 2.0
+		"works": # moonlight, and the fires are warm in it
+			Look.hdri(env, "belfast_sunset_puresky", 0.42, true, 20.0)
+			env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			env.ambient_light_color = Color("#7f86a0")
+			env.ambient_light_energy = 0.62
+			sun.light_color = Color("#d3cfe0")
+			sun.light_energy = 1.45
 			sun.rotation_degrees = Vector3(-40, 30, 0)
-			env.fog_light_color = Color("#7a3f24")
-			env.fog_density = 0.017
-			env.fog_sky_affect = 0.55
+			env.fog_light_color = Color("#5a3327")
+			env.fog_density = 0.016
+			env.fog_sky_affect = 0.45
 		"rain":
 			Look.hdri(env, "belfast_sunset_puresky", 0.34, true, 80.0)
 			env.ambient_light_energy = 2.5
@@ -361,12 +363,13 @@ func _bridge(c: Node3D, v: int, far: bool) -> void:
 			_box(c, Vector3(0.2, 9.8, 0.2), Vector3(side * 6.2, 2.6, z), steel, Vector3(53.0 if (i + v) % 2 == 0 else -53.0, 0, 0))
 		for i in 2:
 			_put(c, ["covered_car", "Barrel_01"][(i + v) % 2], [1.25, 1.0][(i + v) % 2], Vector3(side * 4.0, 0.02, -9.0 - i * 21.0 - (7.0 if side > 0 else 0.0)) if (i + v) % 2 else Vector3(side * 5.75, 0.0, -12.0 - i * 19.0), _rng.randf() * 360.0 if (i + v) % 2 else 0.0, far)
-	# a portal across the road on each stretch
-	for z in [-8.0, -32.0]:
-		_box(c, Vector3(12.8, 0.45, 0.45), Vector3(0, 5.9, z), steel)
-	_box(c, Vector3(12.8, 0.9, 0.9), Vector3(0, 9.0, -20.0), steel, Vector3.ZERO, false)
+	# a tower on each stretch; whatever crosses the road has to be higher than the camera, or it hides the squad
+	for y in [12.5, 16.5]:
+		_box(c, Vector3(14.0, 0.9, 0.8), Vector3(0, y, -20.0), steel, Vector3.ZERO, false)
 	for side in [-1.0, 1.0]:
-		_box(c, Vector3(0.9, 21.0, 0.9), Vector3(side * 6.9, 0.0, -20.0), steel)
+		_box(c, Vector3(0.9, 30.0, 0.9), Vector3(side * 6.9, 3.0, -20.0), steel)
+		_box(c, Vector3(0.22, 0.22, 24.6), Vector3(side * 6.9, 11.8, -10.0), steel, Vector3(-35.5, 0, 0), false)
+		_box(c, Vector3(0.22, 0.22, 24.6), Vector3(side * 6.9, 11.8, -30.0), steel, Vector3(35.5, 0, 0), false)
 
 ## A real facade (Poly Haven modular buildings), painted in one of a few town colours, some windows lit.
 func _house(c: Node3D, kind: String, at: Vector3, ry: float, wide: float, far: bool) -> void:

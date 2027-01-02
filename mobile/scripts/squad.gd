@@ -205,8 +205,22 @@ func _ready() -> void:
 		charge = minf(0.6, 0.12 * _up("strike"))
 	_set_n(_start_n())
 	_start_panel()
+	_later()
+	_course() # the first gates and zombies already stand in the distance
 	_draw_all(0.0)
 	hud.refresh()
+
+## Models that only come during the march are loaded with the rest, so nothing stops for them later.
+func _later() -> void:
+	var store := Node3D.new()
+	store.visible = false
+	add_child(store)
+	for m in ["mil_crate", "barrier", "Barrel_01"]:
+		store.add_child(Look.real(m, 1.0))
+	_zone(0, 0, 1.0, 0.0, 1.0)
+	spare_zones.append(zones[0].node)
+	zones[0].node.visible = false
+	zones.clear()
 
 func _people() -> void:
 	soldiers = Horde.make(self, "soldier", SHOWN + 14, 20, Color(1.12, 1.05, 1.02))
@@ -641,6 +655,8 @@ func _zombies(dt: float) -> void:
 		var v := q.speed if awake else q.speed * 0.3
 		if state in ["won", "lost"]:
 			v *= 0.5
+		elif state == "ready":
+			v = 0.0
 		if q.burn > 0.0:
 			q.burn -= dt
 			v *= 0.75
@@ -973,7 +989,7 @@ func _powers(dt: float) -> void:
 	k = powers.get("medic", 0)
 	if k > 0 and n < 200 and _every("medic", [6.0, 4.0, 2.5][k - 1], dt):
 		_set_n(n + 1)
-		float_text(Vector3(cx, 2.5, cz), "+1", Color("#ff9db5"), 36)
+		float_text(Vector3(cx + 1.25, 2.3, cz), "+1", Color("#ff9db5"), 36)
 	k = powers.get("drone", 0)
 	for i in drones.size():
 		var d := drones[i]
@@ -1196,7 +1212,7 @@ func _crate_pair(c: Dictionary) -> void:
 		var mark: String = w.name + ("  +" if gun == weapon else "")
 		crates.append({"x": x, "z": z, "gun": gun, "node": node, "hp": -1.0, "full": 1.0, "done": false, "hurt": 0.0,
 			"name": _text(mark, 84, w.col, Color(0.03, 0.03, 0.05), Vector3(x, 2.35, z)),
-			"info": _text(w.info, 40, Color.WHITE, Color(0.03, 0.03, 0.05), Vector3(x, 1.9, z)),
+			"info": _text(w.info, 36, Color.WHITE, Color(0.03, 0.03, 0.05), Vector3(x, 1.9, z)),
 			"num": _text("", 104, Color.WHITE, Color(0.03, 0.03, 0.05), Vector3(x, 1.38, z + 0.3))})
 
 func _rescue(c: Dictionary) -> void:
@@ -1240,7 +1256,7 @@ func _things() -> void:
 		if c.full <= 1.0 and cz - c.z < 30.0:
 			c.full = maxf(10.0 * tough, _dps() * 0.95)
 			c.hp = c.full
-		c.num.text = str(maxi(0, int(ceilf(c.hp / c.full * 100.0))))
+		c.num.text = str(maxi(0, int(ceilf(c.hp / c.full * 100.0)))) if c.full > 1.0 else ""
 		c.hurt = maxf(0.0, c.hurt - 0.12)
 		c.node.scale = Vector3.ONE * (1.0 + c.hurt * 0.05)
 		if c.hp <= 0.0 and c.full > 1.0:
@@ -1253,7 +1269,7 @@ func _things() -> void:
 		if c.full <= 1.0 and cz - c.z < 30.0:
 			c.full = maxf(10.0 * tough, _dps() * 0.85)
 			c.hp = c.full
-		c.num.text = str(maxi(0, int(ceilf(c.hp / c.full * 100.0))))
+		c.num.text = str(maxi(0, int(ceilf(c.hp / c.full * 100.0)))) if c.full > 1.0 else ""
 		if c.hp <= 0.0 and c.full > 1.0:
 			_gone(c)
 			for i in 4:

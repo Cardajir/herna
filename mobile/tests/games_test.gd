@@ -135,50 +135,77 @@ func gate_value(n: int, op: Array) -> int:
 		"sub": return n - op[1]
 	return n / 2
 
+## A finger on the glass, in the units of the game. on: true down, false up, null moves there.
+func finger(i: int, at: Vector2, on = null) -> void:
+	var k := root.size.x / 720.0
+	var e: InputEvent
+	if on == null:
+		e = InputEventScreenDrag.new()
+	else:
+		e = InputEventScreenTouch.new()
+		e.pressed = on
+	e.index = i
+	e.position = at * k
+	Input.parse_input_event(e)
+	await frames(2)
+
 func t_squad() -> void:
-	for f in ["squad_run", "squad_boss"]:
-		DirAccess.remove_absolute("%s/%s.png" % [out, f])
 	var g: Node = await open("res://squad.tscn", "user://squad.json")
+	seed(11)
 	await shot("squad_start")
-	var t := InputEventScreenTouch.new()
-	t.pressed = true
-	t.position = Vector2(195, 600)
-	g._unhandled_input(t)
+	await finger(-7, Vector2(360, 600), true) # browsers may number fingers below zero
 	check(g.state == "run", "touching starts the march")
-	var peak := 0
+	await finger(-7, Vector2(480, 600))
+	await frames(12)
+	check(g.cx > 1.0, "sliding right leads the squad right (%.1f)" % g.cx)
+	g.charge = 1.0
+	for i in 4: # until somebody is close enough to bomb
+		await frames(20)
+	var b: Control = g.hud._btn
+	await finger(3, b.global_position + b.size / 2.0, true)
+	await finger(3, b.global_position + b.size / 2.0, false)
+	check(g.raid >= 0.0 and g.charge < 0.5, "a second finger calls the air strike")
+	await finger(-7, Vector2(300, 600))
+	await frames(12)
+	check(g.cx < 0.5, "the first finger still steers (%.1f)" % g.cx)
+	g.xp = g.xp_all * 0.05
 	var k := 0
-	var saw_boss := false
-	while g.state in ["run", "boss"] and k < 6000:
+	while g.state != "pick" and k < 200:
 		k += 1
-		var tx := 0.0
-		var best := -INF
-		for cand in [-2.0, -1.0, 0.0, 1.0, 2.0]:
-			var score := -absf(cand - g.cx) * 0.1
-			for gate in g.gates:
-				if not gate.done and gate.z < g.cz and gate.z > g.cz - 14.0 and absf(gate.x - cand) < 1.5:
-					score += gate.v
-			for w in g.walls:
-				if not w.done and w.z < g.cz and w.z > g.cz - 10.0 and absf(w.x - cand) < 2.0:
-					score -= 20.0
-			for br in g.barrels:
-				if not br.done and br.z < g.cz and br.z > g.cz - 6.0 and absf(br.x - cand) < 1.2:
-					score -= 5.0
-			if score > best:
-				best = score
-				tx = cand
-		g.cx = move_toward(g.cx, tx, 0.15)
+		await frames(1)
+	check(g.state == "pick", "experience brings a choice of powers")
+	OS.delay_msec(300)
+	await frames(20)
+	await shot("squad_pick")
+	var card: Control = g.hud.cards.find_children("*", "Button", true, false)[1]
+	var at := card.get_global_rect().get_center()
+	await finger(4, at, true)
+	await finger(4, at, false)
+	check(g.powers.size() == 1, "a card is picked by a tap while the thumb stays down")
+	await finger(-7, Vector2(300, 600), false)
+	check(g.touch == null, "letting go is noticed")
+	# the rest is played by the bot
+	var bot = load("res://tests/squad_bot.gd").new()
+	var peak := 0
+	var saw_boss := false
+	var gun := false
+	k = 0
+	while g.state in ["run", "boss", "pick"] and k < 9000:
+		k += 1
+		bot.play(g)
 		peak = maxi(peak, g.n)
 		saw_boss = saw_boss or g.state == "boss"
+		gun = gun or g.weapon_lvl > 0
 		await frames(1)
-		if k == 200:
+		if k == 300:
 			await shot("squad_run")
-		if g.state == "boss" and not FileAccess.file_exists(out + "/squad_boss.png"):
-			await frames(20)
-			await shot("squad_boss")
-	check(peak > 3, "good gates grow the squad (peak %d)" % peak)
+	check(peak > 15, "gates and rescues grow the squad (peak %d)" % peak)
+	check(gun, "a crate gives a weapon")
 	check(saw_boss, "the march reaches the boss")
-	check(g.state in ["won", "lost"], "the level ends (%s)" % g.state)
-	await frames(60)
+	check(g.state in ["won", "lost"], "the street ends (%s)" % g.state)
+	await frames(120)
 	await shot("squad_end")
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://squad.json"))
+	check(int(saved.coins) > 0 and int(saved.lvl) == (2 if g.state == "won" else 1), "coins and the street are saved")
 	g.queue_free()
 	await frames(2)
