@@ -15,7 +15,7 @@ The app opens on a menu (`hub.tscn`, `scripts/hub.gd`) where one game fills the 
 - `web/shell.html` shows the same page (poster of the game played last, same measures) while the app itself downloads; change both together. `web/site/` is copied next to the web build: posters, icons, manifest and `sw.js`, which keeps the two big files on the phone until the server has a new version.
 
 - **Farm Rush** (`farm.tscn`, `scripts/farm.gd`): carry goods, fill the stall, buy pads, grow the map. Every level is a business (Veggie Farm, Deli Market, Burger Diner, Fish Harbour, Sawmill, Gold Mine, Mill Bakery; levels get harder). A level has three goals (`FarmData.goals_for`): levels 1 to 3 teach, from level 4 on the sets in `GOAL_SETS` take turns (sell one kind of goods, earn money, serve a row without losing anyone, express orders, rush hour sales, improving a field and so on), and every level has a rule of its own (`TWISTS`, shown on the start card). From level 3 on customers leave when the counter stays empty (`patience_for`). Goals, orders, the workshop (cows, grill, packing table), events (crows, runaway pig, rush hour, cash in the wind) and the lasting upgrades for stars live in `scripts/farm_life.gd`. The harbour, the sawmill, the mine and the mill (`scripts/farm_work.gd`) add work by hand: a worker fishes, fells trees, digs or reaps slowly, the player standing at the spot does it much faster, and raw goods are carried to machines (`from` in `data.gd`) that turn them into dearer ones. `FarmData.pick_theme` decides which business comes next; ones the player has not seen come first. From level 4 on the player can pick another one on the map (`show_map` in `farm_life.gd`), and every finish of a business gives it a rank worth 5 % on its prices, up to 5 (`RANK_MAX`, `RANK_PAY`). The clock decides the stars; at `LIMIT` times the three star time the level is lost and starts over (stars and upgrades stay, each lost try adds time, `MERCY`).
-- **Zombie Squad** (`squad.tscn`, `scripts/squad.gd`): the "Last War" ad game. Steer a squad up a city street, shoot gates to make them better, crack weapon crates (Pistol, Rifle, Shotgun, Minigun), blow up barrels in the horde, beat the boss. Coins buy upgrades between runs.
+- **Zombie Squad** (`squad.tscn`, `scripts/squad.gd`): break through a horde of hundreds. The thumb only steers, everybody fires on their own. Shoot gates to make them better, crack one of two weapon crates (shotgun, minigun, rail gun, rockets), free soldiers behind barriers, pick one of three powers at every level-up (12 in all, new ones arrive with new streets), call the air strike that kills have charged, and dodge the marked blows of the boss. Four places and three bosses take turns; coins buy four lasting upgrades. Numbers and the course of each street are in `scripts/squad_data.gd`, scenery in `squad_street.gd`, the screen in `squad_hud.gd`, people in `horde.gd`, explosions, blood and lightning in `fx.gd`.
 - **Car Out** (`cars.tscn`): tap a car, it drives out, round the ring road and under the exit barrier. Bumps cost stars.
 - **Water Sort** (`water.tscn`): pour to sort colours; every third level hides the colours under the top one until you pour them free. Finished tubes get a cork.
 - **Block Puzzle** (`blocks.tscn`): drag pieces, clear rows and columns, combos and a perfect-clear bonus. A higher best score unlocks new boards (Midnight, Sunset, Mint, Candy, Gold).
@@ -48,21 +48,24 @@ xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://assets
 godot --headless --fixed-fps 20 --path mobile --script res://tests/balance.gd -- 4 1 harbor                 # balance bot: level, pace, business (add `bare` for a player without upgrades); 0.8 should end close to the 3 star time
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --script res://tests/shots.gd -- 2 /tmp/shots      # quick look with every area open
 xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --script res://tests/games_test.gd -- /tmp/g   # play the other games (needs --fixed-fps)
-godot --headless --fixed-fps 30 --path mobile --script res://tests/squad_balance.gd -- 4 2   # Zombie Squad bot: level 4, upgrades at 2
+godot --headless --fixed-fps 30 --path mobile --script res://tests/squad_balance.gd -- 4 2   # Zombie Squad bot: street 4, upgrades at 2 (then skill 0..1, runs)
+xvfb-run -a godot --path mobile --rendering-driver opengl3 --fixed-fps 30 --resolution 720x1560 --script res://tests/squad_shots.gd -- /tmp/s 3 2 start,8,pick,raid,boss,end flame=2   # the bot plays, pictures on the way
 godot --headless --path mobile --export-release Web build/web/index.html                                     # web build
 ```
 
 Models come from three places, all listed with their licences in `LICENSES.md`:
 
-- **Realistic free models**: people, soldiers, zombies and animals (`assets/models/people`, `assets/models/crowd`, `assets/models/real`)
+- **Realistic free models**: people, soldiers, zombies and animals (`assets/models/people`, `assets/models/horde`, `assets/models/real`)
   from Microsoft Rocketbox, houses and street props from Poly Haven, the car from the Khronos sample assets. The Blender (`bpy`) scripts
   that cut them down for phones are in `assets/tools/`; they expect the downloads and write their output under `/tmp`.
   `carry_front.py` puts the arms of the `_carry` clips in front, on the crate.
   `people.py` and `crowd.py` read the `Assets` folder of Microsoft-Rocketbox from `ROCKETBOX` (default `/tmp/rbx`). They keep the full mesh (Godot makes the lower levels of detail),
   bake the soft shadows of the body into the colours and add the avatar's normal map. Order: `people.py`, copy the glb files, `carry_front.py`, `outfits.py`.
   `compare_people.py` renders a character and its full-detail original from four sides and scores the match with OpenCV. Run it after a change.
-  People in Farm Rush keep a skeleton with the clips idle, walk, run (each also `_carry`) and cheer. The crowds of Zombie Squad are
-  baked walk frames drawn as MultiMeshes by `scripts/crowd.gd`, so a hundred of them cost a handful of draw calls.
+  People in Farm Rush keep a skeleton with the clips idle, walk, run (each also `_carry`) and cheer.
+- **The horde of Zombie Squad** (`assets/models/horde`): `ROCKETBOX=<Assets> python3 assets/tools/horde.py [name ...]` (uses the helpers of `crowd.py`) makes the zombies, poses them and bakes every
+  frame of their clips into a texture; `godot --headless --path mobile --script res://assets/tools/horde_pack.gd` packs the result into `.res` meshes. `scripts/horde.gd` draws each kind with one or two draw calls,
+  every copy at its own moment of the clip. The drone and the jet come from `squad_props.py`, smoke, fire and blood from `squad_fx.py`, the sounds from `squad_sounds.py`.
 - **The farm**: buildings, trees, crops, crates and the tractor of level 1 are built by `assets/tools/farm_models.py` (Blender `bpy`): every board has UVs in metres
   for the photo textures of `Look.SURFACES`, ambient occlusion sits in the vertex colours, and all leaves share one atlas (`assets/tools/leaf_atlas.py`) drawn by
   `scripts/foliage.gdshader`. Run `python3 assets/tools/farm_models.py assets/models/world [name ...]`. The ground is one plane, `scripts/farm_ground.gdshader`, over a map painted by `farm.gd`.

@@ -14,6 +14,8 @@
 | Sound effects (`assets/sounds`): pick, coin, register, cash, pay, unlock, newpad, zone_pop, zone_sting, win, applause, lose, click, chop, splash, reap | SFX Kit by Wyzowl, from the npm package `@fastmotion/sfx` 0.7.0 | CC0 1.0 |
 | Sound effects (`assets/sounds`): drop_a–d | Kenney (kenney.nl), Starter Kit City Builder on GitHub | MIT, `assets/sounds/LICENSE-Kenney-Starter-Kit-City-Builder.md` |
 | Sound effect (`assets/sounds`): steps | Kenney (kenney.nl), Starter Kit 3D Platformer on GitHub | CC0 1.0 |
+| Sound effects of Zombie Squad (`assets/sounds`): shot_a–d, shotgun, rail, boom_a–c, groan_a–e, roar_a–b, splat_a–e, siren, zap, jet, reload, thunder, flame | npm package `game-sound-effects` (clips by Kenney, OpenGameArt and Freesound authors), mixed by `assets/tools/squad_sounds.py` | CC0 1.0 |
+| Gun drone and jet (`assets/models/world`), smoke, fire and blood (`assets/textures/fx_*.png`) | Made for this game with `assets/tools/squad_props.py` and `squad_fx.py` | Our own work |
 | Posters of the games (`assets/posters`, `web/site/posters`) and the app icon | Staged in this game's own scenes; drawn for this app | Our own work, models as listed here |
 | Icons of the interface (`assets/ui`) | Lucide 1.98.0, from the npm package `lucide-static` | ISC, `assets/ui/LICENSE-lucide.txt` |
 | Big Shoulders font (`assets/fonts`, cut down to Latin, also inlined in `web/shell.html`) | The Big Shoulders Project Authors, via Google Fonts | SIL Open Font License 1.1, `assets/fonts/OFL-BigShoulders.txt` |
@@ -38,7 +40,7 @@ Also from Poly Haven, CC0: modular_urban_apartments_facade (`house_a`, `house_b`
 
 ## People, soldiers, zombies and animals (Microsoft Rocketbox, MIT)
 
-`assets/models/people/`, `assets/models/crowd/` and `chicken`, `cow`, `pig` in `assets/models/real/` are made from avatars and animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox). They were decimated, their textures packed into one atlas each, zombies recoloured and the walk cycles baked into meshes.
+`assets/models/people/`, `assets/models/horde/` and `chicken`, `cow`, `pig` in `assets/models/real/` are made from avatars and animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox). They were decimated, their textures packed into one atlas each, zombies recoloured and their movements baked into textures (`assets/models/horde/`: Male_Adult_09, Male_Adult_20, Female_Adult_08, Military_Male_03, Business_Male_03, Medical_Male_01, Medical_Female_01, Construction_Male_02, Sports_Male_02, Sports_Male_04, Fire_Male_01, Fire_Male_03, Police_Male_02).
 
 > MIT License
 >

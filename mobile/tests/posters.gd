@@ -101,30 +101,30 @@ func _farm() -> void:
 			m.visible = false
 	look(Vector3(1.2, 1.05, 1.75), Vector3(1.62, 0.88, -1.0), 44.0, 3.0)
 
-## The squad marches at us, the horde and its boss right behind.
+## The squad storms at us out of a street full of zombies, the boss above all of them.
 func _squad() -> void:
 	g.set_process(false)
-	for gate in g.gates:
-		for n in gate.nodes:
-			n.visible = false
-	g.env.fog_density = 0.02
+	g.hud.visible = false
+	g.env.fog_density = 0.016
 	var z := -6.0
-	var list := []
-	for p in [Vector2(0.05, 0.5), Vector2(-0.85, -0.3), Vector2(0.95, -0.4), Vector2(-1.75, -1.2), Vector2(1.9, -1.3), Vector2(0.1, -1.4), Vector2(-0.9, -2.3), Vector2(1.0, -2.4), Vector2(-2.6, -2.4), Vector2(2.7, -2.5)]:
-		list.append([Transform3D(Basis(), Vector3(p.x, 0.0, z + p.y)), randf()])
-	g.squad_crowd.draw(list)
-	var hordes := [[], [], []]
-	for i in 120:
-		var at := Vector3(randf_range(-3.9, 3.9), 0.0, z - 4.2 - randf() * 18.0)
-		hordes[i % 3].append([Transform3D(Basis(Vector3.UP, randf_range(-0.35, 0.35)), at), randf()])
-	for i in 3:
-		g.zombie_crowds[i].draw(hordes[i])
-	g.boss_crowd.draw([[Transform3D(Basis().scaled(Vector3.ONE * 3.0), Vector3(-1.15, 0, z - 5.5)), 0.15]])
+	g.soldiers.begin()
+	g.boss_look.begin()
+	for p in g.people:
+		p.begin()
+	for p in [Vector2(0.1, 0.6), Vector2(-0.85, -0.2), Vector2(1.0, -0.3), Vector2(-1.8, -1.1), Vector2(1.95, -1.2), Vector2(0.15, -1.3), Vector2(-0.9, -2.2), Vector2(1.05, -2.3), Vector2(-2.7, -2.3), Vector2(2.8, -2.4)]:
+		g.soldiers.put(Transform3D(Basis(), Vector3(p.x, 0.0, z + p.y)), "walk", randf())
+	for i in 190:
+		var at := Vector3(randf_range(-3.9, 3.9), 0.0, z - 4.0 - randf() * 20.0)
+		var far := at.z < z - 10.0
+		g.people[i % 5 if i % 7 else 5].put(Transform3D(Basis(Vector3.UP, randf_range(-0.35, 0.35)), at), "walk", randf(), 0.0, far)
+	g.boss_look.put(Transform3D(Basis().scaled(Vector3.ONE * 2.6), Vector3(-0.9, 0, z - 6.5)), "roar", 0.45)
+	for h in g.people + [g.soldiers, g.boss_look]:
+		h.end()
 	g.env.adjustment_enabled = true
 	g.env.adjustment_saturation = 1.2
 	g.env.adjustment_contrast = 1.1
 	g.sun.light_energy = 2.6
-	look(Vector3(0.6, 1.75, z + 3.6), Vector3(0.0, 1.2, z - 2.0), 48.0, -4.0)
+	look(Vector3(0.6, 2.75, z + 4.0), Vector3(0.0, 1.05, z - 2.0), 47.0, -4.0)
 
 ## A red car nose to nose with the jam.
 func _cars() -> void:

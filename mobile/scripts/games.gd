@@ -4,8 +4,8 @@ class_name Games
 const LIST := [
 	{"id": "farm", "name": "Farm Rush", "tag": "Carry, sell and grow your farm", "accent": Color("#8fdc5a"), "scene": "res://farm.tscn", "save": "user://progress.json",
 		"tips": ["Meet the goals before the clock runs out to earn all three stars.", "Spend your stars on upgrades. They stay with you in every level.", "Finish a business again and its goods sell for more.", "Fill a delivery order and you get paid extra."]},
-	{"id": "squad", "name": "Zombie Squad", "tag": "Grow your squad, stop the horde", "accent": Color("#ff7d5c"), "scene": "res://squad.tscn", "save": "user://squad.json", "restart": "Restart",
-		"tips": ["Shoot at a gate to make it better before you walk through.", "Barrels blow up. Save them for the middle of the horde.", "You keep your coins even when the squad is lost.", "Crack the crates on the road for a stronger weapon."]},
+	{"id": "squad", "name": "Zombie Squad", "tag": "Break through the horde", "accent": Color("#ff7d5c"), "scene": "res://squad.tscn", "save": "user://squad.json", "restart": "Restart",
+		"tips": ["Shoot at a gate to make it better before you walk through.", "Barrels blow up. Save them for the middle of the horde.", "You keep your coins even when the squad is lost.", "Crack a crate for a new weapon. Every crate makes it stronger.", "A red mark on the road means a blow is coming. Get out of it.", "Kills charge the air strike. Keep one for the boss."]},
 	{"id": "parking", "name": "Car Out", "tag": "Clear the jammed parking lot", "accent": Color("#ffc738"), "scene": "res://cars.tscn", "save": "user://parking.json", "restart": "Restart",
 		"tips": ["Look for a car with a clear way out first.", "Every bump costs you stars.", "The arrow on the roof shows where the car will go."]},
 	{"id": "water", "name": "Water Sort", "tag": "One colour per tube", "accent": Color("#4fd8cf"), "scene": "res://water.tscn", "save": "user://water.json", "restart": "Restart",
