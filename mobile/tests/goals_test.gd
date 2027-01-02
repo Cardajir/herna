@@ -120,6 +120,38 @@ func _initialize() -> void:
 	g._save_json(g.SAVE_PATH, s)
 	await start(4, "farm", false)
 	check(l.done.order == 1 and l.done.sell == 0 and l.streak == 0, "an older save still loads")
+	# out of time: the level starts again, what was won for good stays, and there is a little more time
+	await play()
+	g.served = 50
+	l.stars = 7
+	l.perks.shoes = 2
+	var limit: float = g.TIME
+	g.t_left = 0.1
+	await secs(1.0)
+	check(g.state == "end" and not g.finished and not FileAccess.file_exists(g.SAVE_PATH), "the level is lost")
+	await shot("6_lose")
+	g._go_to("farm")
+	g.queue_free()
+	await process_frame
+	await start(4, "farm", false)
+	check(g.lvl == 4 and g.served == 0 and l.stars == 7 and l.perk("shoes") == 2, "same level from the start, stars and upgrades kept")
+	check(g.TIME > limit and l.tries == 1, "%d seconds more" % int(g.TIME - limit))
+	await shot("7_again")
+	await play()
+	g.t_left = 0.1
+	await secs(0.5)
+	g._go_to("deli")
+	var moved: Dictionary = g._load_json(g.PROG_PATH)
+	check(int(moved.lvl) == 4 and moved.theme == "deli", "another business after a loss is still level 4")
+	# a level in progress from before the limit is not lost at once
+	await start(4, "farm")
+	g._persist()
+	s = g._load_json(g.SAVE_PATH)
+	s.t_left = -400.0
+	s.erase("limit")
+	g._save_json(g.SAVE_PATH, s)
+	await start(4, "farm", false)
+	check(g.t_left >= 90.0, "an older save gets time to finish")
 	# express orders and money
 	await start(6, "diner")
 	await play()
